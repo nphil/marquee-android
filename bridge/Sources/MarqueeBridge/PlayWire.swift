@@ -193,6 +193,8 @@ struct PlanWire: Encodable {
     let probe: ProbeSpec?
     let intro: [MarkerWire]
     let credits: [MarkerWire]
+    /// The credits the title ends on (Core's `endingCredits`), which Up Next appears over; nil for none.
+    let endingCredits: MarkerWire?
     let chapters: [ChapterWire]
     let tracks: PlayTracksWire
     let isAnime: Bool

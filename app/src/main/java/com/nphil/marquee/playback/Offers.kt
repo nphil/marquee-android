@@ -36,13 +36,13 @@ data class Countdown(val startedAt: Long, val lengthMs: Long)
 
 /**
  * The offer the playhead at [seconds] calls for. Plex's markers are in milliseconds. Skip Intro shows inside an intro
- * marker until a second from its end, unless the intro was skipped already; Up Next shows from the credits marker
- * (the final one, else the last) when an episode follows and "Watch Credits" was not chosen.
+ * marker until a second from its end, unless the intro was skipped already; Up Next shows from [ending], the credits the
+ * title ends on (Core decides which), when an episode follows and "Watch Credits" was not chosen.
  */
 internal fun offerAt(
 	seconds: Double,
 	intro: List<Marker>,
-	credits: List<Marker>,
+	ending: Marker?,
 	introSkipped: Boolean,
 	creditsDismissed: Boolean,
 	upcoming: PlexItem?,
@@ -52,8 +52,7 @@ internal fun offerAt(
 		val marker = intro.firstOrNull { ms >= it.start && ms < it.end }
 		if (marker != null && marker.end / 1000.0 - seconds > 1) return Offer.SkipIntro(marker.end / 1000.0)
 	}
-	val finale = credits.firstOrNull { it.isFinal } ?: credits.lastOrNull()
-	if (!creditsDismissed && finale != null && ms >= finale.start && upcoming != null) return Offer.UpNext(upcoming)
+	if (!creditsDismissed && ending != null && ms >= ending.start && upcoming != null) return Offer.UpNext(upcoming)
 	return null
 }
 
@@ -92,7 +91,7 @@ internal class PlayerOffers(
 
 	private var session: String? = null
 	private var intro: List<Marker> = emptyList()
-	private var credits: List<Marker> = emptyList()
+	private var endingCredits: Marker? = null
 	private var introDelay = 0
 	private var atCredits = AtCredits.Card
 	private var creditsSeconds = 0
@@ -111,7 +110,7 @@ internal class PlayerOffers(
 	fun configure(plan: PlayPlan, introSkipDelay: Int, autoplay: AutoplayPlan) {
 		session = plan.session
 		intro = plan.intro
-		credits = plan.credits
+		endingCredits = plan.endingCredits
 		introDelay = introSkipDelay
 		atCredits = autoplay.atCredits
 		creditsSeconds = autoplay.seconds ?: 0
@@ -149,7 +148,7 @@ internal class PlayerOffers(
 
 	private fun update(movie: Double) {
 		skippedIntroEnd?.let { if (movie >= it - 1) skippedIntroEnd = null }
-		val wanted = offerAt(movie, intro, credits, skippedIntroEnd != null, creditsDismissed, upcoming)
+		val wanted = offerAt(movie, intro, endingCredits, skippedIntroEnd != null, creditsDismissed, upcoming)
 		if (wanted is Offer.UpNext && atCredits == AtCredits.PlayNow) {
 			// Binge mode: no card. The flag keeps later looks from repeating the jump; the next title clears it.
 			if (offer != null || !steady() || held()) return
