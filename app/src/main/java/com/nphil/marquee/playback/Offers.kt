@@ -28,8 +28,9 @@ sealed interface Offer {
 	data class SkipIntro(val end: Double, val manualOnly: Boolean = false) : Offer
 
 	/** The credits have begun and an episode follows. */
-	data class UpNext(val next: PlexItem, val marker: Marker, val carried: Boolean = false) : Offer {
-		val canCountDown get() = !carried && !marker.fromChapter
+	data class UpNext(val next: PlexItem, val marker: Marker) : Offer {
+		/** A chapter-derived ending offers the card but never takes itself. */
+		val canCountDown get() = !marker.fromChapter
 	}
 	data class SkipCredits(val marker: Marker, val finish: Boolean) : Offer
 }
@@ -39,30 +40,30 @@ data class Countdown(val startedAt: Long, val lengthMs: Long)
 
 /**
  * A real segment owns the offer. Never infer credits from time remaining: a scene may follow a non-final marker.
+ * [ending] is the credits the title ends on (Core decides which); only those count as final, so only over them does
+ * Up Next appear and a countdown run. Other credits offer a skip.
  */
 internal fun offerAt(
 	seconds: Double,
 	intro: List<Marker>,
 	credits: List<Marker>,
+	ending: Marker?,
 	introSkipped: Boolean,
 	dismissedCredits: Set<Int>,
 	upcoming: PlexItem?,
-	duration: Double = 0.0,
-	firstSeenCredits: Marker? = null,
 ): Offer? {
 	val ms = seconds * 1000
 	if (!introSkipped) {
 		val marker = intro.firstOrNull { ms >= it.start && ms < it.end }
 		if (marker != null && marker.end / 1000.0 - seconds > 1) return Offer.SkipIntro(marker.end / 1000.0, marker.fromChapter)
 	}
-	for (marker in credits) {
+	val all = if (ending != null && credits.none { it.start == ending.start }) credits + ending else credits
+	for (marker in all) {
 		if (marker.start < 0 || marker.end <= marker.start || ms < marker.start || marker.start in dismissedCredits) continue
-		val final = marker.isFinal || (!marker.fromChapter && duration > 0 && marker.end >= duration * 1000 - 2000)
+		val final = marker.start == ending?.start
 		if (!final && ms >= marker.end) continue
-		return if (upcoming == null) Offer.SkipCredits(marker, final) else Offer.UpNext(upcoming, marker)
+		return if (final && upcoming != null) Offer.UpNext(upcoming, marker) else Offer.SkipCredits(marker, final)
 	}
-	if (upcoming != null && firstSeenCredits != null && ms >= firstSeenCredits.start && firstSeenCredits.start !in dismissedCredits)
-		return Offer.UpNext(upcoming, firstSeenCredits, carried = true)
 	return null
 }
 
@@ -104,9 +105,8 @@ internal class PlayerOffers(
 	private var session: String? = null
 	private var intro: List<Marker> = emptyList()
 	private var credits: List<Marker> = emptyList()
-	private var duration = 0.0
+	private var endingCredits: Marker? = null
 	private val dismissedCredits = mutableSetOf<Int>()
-	private var firstSeenCredits: Marker? = null
 	private var introDelay = 0
 	private var atCredits = AtCredits.Card
 	private var creditsSeconds = 0
@@ -126,7 +126,7 @@ internal class PlayerOffers(
 		session = plan.session
 		intro = plan.intro
 		credits = plan.credits
-		duration = plan.duration
+		endingCredits = plan.endingCredits
 		introDelay = introSkipDelay
 		atCredits = autoplay.atCredits
 		creditsSeconds = autoplay.seconds ?: 0
@@ -145,7 +145,6 @@ internal class PlayerOffers(
 		skippedIntroEnd = null
 		creditsDismissed = false
 		dismissedCredits.clear()
-		firstSeenCredits = null
 		countdownStopped = false
 		checking = null
 		checkedAt = null
@@ -166,14 +165,10 @@ internal class PlayerOffers(
 
 	private fun update(movie: Double) {
 		skippedIntroEnd?.let { if (movie >= it - 1) skippedIntroEnd = null }
-		val wanted = offerAt(movie, intro, credits, skippedIntroEnd != null, dismissedCredits, upcoming, duration, firstSeenCredits)
-		if (firstSeenCredits == null) firstSeenCredits = when (wanted) {
-			is Offer.UpNext -> wanted.marker.takeIf { wanted.canCountDown }
-			is Offer.SkipCredits -> wanted.marker.takeUnless { it.fromChapter }
-			else -> null
-		}
+		val wanted = offerAt(movie, intro, credits, endingCredits, skippedIntroEnd != null, dismissedCredits, upcoming)
 		if (wanted is Offer.UpNext && wanted.canCountDown && !creditsDismissed && !countdownStopped && atCredits == AtCredits.PlayNow) {
-			if (!steady() || held()) return
+			// Binge mode: no card. The flag keeps later looks from repeating the jump; the next title clears it.
+			if (offer != null || !steady() || held()) return
 			creditsDismissed = true
 			Diag.notice(DiagCategory.Offers, "autoplay.now", "next" to wanted.next.ratingKey, "at" to movie)
 			advance()
@@ -221,7 +216,7 @@ internal class PlayerOffers(
 			if (!steady() || held()) return@launch
 			// The playhead may have crossed into the gag since the last one-second playback tick.
 			val at = positionMs() / 1000.0
-			if (offerAt(at, intro, credits, skippedIntroEnd != null, dismissedCredits, upcoming, duration) != original) {
+			if (offerAt(at, intro, credits, endingCredits, skippedIntroEnd != null, dismissedCredits, upcoming) != original) {
 				update(at)
 				return@launch
 			}
