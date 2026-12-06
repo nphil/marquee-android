@@ -80,7 +80,7 @@ class TelevisionActivity : ComponentActivity() {
             Text("Marquee", color = lucent.accentText, style = MaterialTheme.typography.titleLarge)
             when (val phase = state.phase) {
                 AppSession.Phase.Restoring -> CircularProgressIndicator()
-                AppSession.Phase.SignedOut -> Action("Link Plex account", session::signInWithCode)
+                AppSession.Phase.SignedOut -> PrimaryAction("Link Plex account", session::signInWithCode)
                 AppSession.Phase.SigningIn -> {
                     Text("Open plex.tv/link on your phone", color = lucent.ink)
                     Text(state.linkCode ?: "Getting code…", style = MaterialTheme.typography.displayMedium, color = lucent.ink)

@@ -74,6 +74,9 @@ data class PlexHomeUser(
 	@SerialName("guest") val isGuest: Boolean,
 )
 
+/** The picker's order: the account owner first, other members next, Guest accounts last. By role, never by name; plex.tv's order holds within a role. */
+fun List<PlexHomeUser>.byRole(): List<PlexHomeUser> = sortedBy { if (it.isAdmin) 0 else if (it.isGuest) 2 else 1 }
+
 /** How the tablet reaches a server, from one probe round. */
 @Serializable
 data class Reach(

@@ -13,8 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,13 +50,17 @@ private object TvSpace {
     val edge = 32.dp
     val gap = 10.dp
     val inset = 16.dp
-    val card = RoundedCornerShape(10.dp)
 }
 
-@Composable internal fun Action(title: String, run: () -> Unit) {
+@Composable internal fun Action(title: String, run: () -> Unit) = TvAction(title, TvTone.Tonal, run)
+
+/** The page's one primary action: filled. */
+@Composable internal fun PrimaryAction(title: String, run: () -> Unit) = TvAction(title, TvTone.Filled, run)
+
+@Composable private fun TvAction(title: String, tone: TvTone, run: () -> Unit) {
     var focus by remember { mutableStateOf(false) }
-    Text(title, Modifier.onFocusChanged { focus = it.isFocused }.clip(CircleShape).background(if (focus) lucent.glassRaised else lucent.sheet)
-        .clickable(onClick = run).padding(horizontal = TvSpace.inset, vertical = TvSpace.gap), color = if (focus) lucent.accentText else lucent.ink)
+    Text(title, Modifier.onFocusChanged { focus = it.isFocused }.tvButton(tone, focus)
+        .clickable(onClick = run).padding(horizontal = TvSpace.inset, vertical = TvSpace.gap), color = tvContent(tone, focus))
 }
 
 private fun LazyListState.fullyShows(index: Int): Boolean = layoutInfo.let { layout ->
@@ -133,12 +135,12 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
                     val strip = rememberLazyListState()
                     val col = page.focus.column(inRow = 0)
                     LaunchedEffect(col) { if (col in rows[0].tiles.indices && !strip.fullyShows(col)) strip.animateScrollToItem(col) }
-                    LazyRow(Modifier.weight(1f).clip(CircleShape).background(lucent.sheet), state = strip, contentPadding = PaddingValues(4.dp)) {
+                    LazyRow(Modifier.weight(1f).tvStrip(), state = strip, contentPadding = PaddingValues(4.dp)) {
                         itemsIndexed(rows[0].tiles, key = { _, t -> t.id }) { i, t ->
                             val active = index == 0 && col == i
-                            Text(t.title, Modifier.clip(CircleShape).background(if (active) lucent.glassRaised else lucent.sheet)
+                            Text(t.title, Modifier.tvButton(TvTone.Quiet, active, scaleTo = 1f)
                                 .semantics { selected = active }.clickable { page.focusOn(0, i); t.select() }
-                                .padding(horizontal = TvSpace.inset, vertical = 6.dp), color = if (active) lucent.accentText else lucent.ink)
+                                .padding(horizontal = TvSpace.inset, vertical = 6.dp), color = tvContent(TvTone.Quiet, active))
                         }
                     }
                 } else Text(page.title, color = lucent.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -203,7 +205,7 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
             progress != null -> stateDescription = "In progress"
         }
     }.clickable(onClick = select)) {
-        Box(Modifier.fillMaxWidth().height(height).clip(TvSpace.card).then(if (selected) Modifier.border(2.dp, lucent.accent, TvSpace.card) else Modifier).background(if (selected) lucent.glassRaised else lucent.sheet), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(height).tvTile(selected), contentAlignment = Alignment.Center) {
             when (val picture = t.art) {
                 is GlassesArt.Plex -> PlexArt(picture.path, width, height)
                 is GlassesArt.Symbol -> Icon(painterResource(picture.icon), contentDescription = t.title, tint = lucent.ink)
@@ -212,7 +214,7 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
             PosterBadge(remaining, watched)
             progress?.let { Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(it).height(3.dp).background(lucent.accent)) }
         }
-        if (t.art !is GlassesArt.None && labels?.showsTitle != false) Text(t.title, Modifier.padding(top = 3.dp), color = if (selected) lucent.accentText else lucent.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+        if (t.art !is GlassesArt.None && labels?.showsTitle != false) Text(t.title, Modifier.padding(top = 3.dp), color = if (selected) MaterialTheme.colorScheme.primary else lucent.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
         if (labels != null) remember(t, labels, sort) { t.captionItem?.posterLine(labels, sort, null) }?.let { line ->
             Text(line.text, color = lucent.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
         }
@@ -237,14 +239,13 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
 @Composable private fun TvPanel(panel: GlassesPanel, nav: GlassesNavigator) {
     val state = rememberLazyListState()
     LaunchedEffect(panel.focus) { if (panel.focus in panel.options.indices) state.reveal(panel.focus + 1) }
-    LazyColumn(Modifier.width(310.dp).fillMaxHeight().background(lucent.sheet).padding(TvSpace.inset), state = state) {
+    LazyColumn(Modifier.width(310.dp).fillMaxHeight().tvPanel().padding(TvSpace.inset), state = state) {
         item { Text(panel.title, color = lucent.ink, style = MaterialTheme.typography.titleLarge) }
         itemsIndexed(panel.options, key = { _, o -> o.id }) { i, o ->
-            Text((if (o.checked) "✓  " else "") + o.title, Modifier.fillMaxWidth().clip(TvSpace.card)
-                .background(if (i == panel.focus) lucent.glassRaised else lucent.sheet)
+            Text((if (o.checked) "✓  " else "") + o.title, Modifier.fillMaxWidth().tvButton(TvTone.Quiet, i == panel.focus, TvRowShape, scaleTo = 1f)
                 .semantics { selected = i == panel.focus }
                 .clickable { panel.focus = i; nav.handle(GlassesInput.Select) }
-                .padding(TvSpace.inset), color = if (i == panel.focus) lucent.accentText else lucent.ink)
+                .padding(TvSpace.inset), color = tvContent(TvTone.Quiet, i == panel.focus))
         }
     }
 }

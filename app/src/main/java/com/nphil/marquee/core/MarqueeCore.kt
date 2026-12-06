@@ -36,7 +36,7 @@ class MarqueeCore(private val identity: suspend () -> ClientIdentity) {
 	/** The account's servers, its Plex Home's and those shared with it. */
 	suspend fun servers(token: String): List<PlexServer> = call("plex.servers", tokenParams(token))
 
-	suspend fun homeUsers(token: String): List<PlexHomeUser> = call("plex.homeUsers", tokenParams(token))
+	suspend fun homeUsers(token: String): List<PlexHomeUser> = call<List<PlexHomeUser>>("plex.homeUsers", tokenParams(token)).byRole()
 
 	/** Switches to a Home profile and returns its token. A wrong [pin] throws `ProfilePinRejected`. */
 	suspend fun switchUser(token: String, user: PlexHomeUser, pin: String?): String =
