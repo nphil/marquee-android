@@ -639,10 +639,10 @@ private fun OfferButtons(tv: GlassesPlayerLink, offer: Offer) {
 
 @Composable
 private fun IntroButton(label: String, active: Boolean, press: () -> Unit, trailing: @Composable () -> Unit = {}) {
-	Row(Modifier.height(GlassesCanvas.OPTION.dp).clip(CircleShape).background(if (active) lucent.accent else lucent.sheet)
+	Row(Modifier.height(GlassesCanvas.OPTION.dp).tvButton(TvTone.Tonal, active)
 		.semantics { selected = active }.clickable(role = Role.Button, onClick = press).padding(horizontal = GlassesCanvas.TILE_GAP.dp),
 		horizontalArrangement = Arrangement.spacedBy(GlassesCanvas.TITLE_GAP.dp), verticalAlignment = Alignment.CenterVertically) {
-		GlassesLabel(label, GlassesText.Headline, if (active) lucent.accentInk else lucent.ink)
+		GlassesLabel(label, GlassesText.Headline, tvContent(TvTone.Tonal, active))
 		trailing()
 	}
 }
