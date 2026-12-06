@@ -20,7 +20,8 @@ class OffersTest {
 		dismissed: Set<Int> = emptySet(),
 		intro: List<Marker> = this.intro,
 		introSkipped: Boolean = false,
-	) = offerAt(s, intro, credits, ending, introSkipped, dismissed, upcoming)
+		seen: Marker? = null,
+	) = offerAt(s, intro, credits, ending, introSkipped, dismissed, upcoming, seen)
 
 	@Test
 	fun skipIntroShowsInsideTheIntroUntilASecondBeforeItsEnd() {
@@ -41,18 +42,32 @@ class OffersTest {
 	}
 
 	@Test
-	fun aNonEndingCreditsOnlyOffersASkipAndNeverNextDuringTheSceneAfterIt() {
+	fun aNonEndingCreditsOffersASkipWithoutAnEpisodeAndAManualNextWithOne() {
 		val early = Marker(100_000, 120_000)
 		val segments = listOf(early, ending)
-		assertEquals(Offer.SkipCredits(early, false), at(100.0, credits = segments))
+		assertEquals(Offer.SkipCredits(early, false), at(100.0, credits = segments, upcoming = null))
+		val card = at(110.0, credits = segments) as Offer.UpNext
+		assertEquals(false, card.canCountDown)
 		assertNull(at(120.0, credits = segments))
 		assertEquals(Offer.UpNext(next, ending), at(2_400.0, credits = segments, dismissed = setOf(early.start)))
-		assertEquals(Offer.SkipCredits(early, false), at(110.0, credits = listOf(early), ending = null))
+		assertEquals(true, (at(2_400.0, credits = segments, seen = early) as Offer.UpNext).canCountDown)
 	}
 
 	@Test
 	fun theEndingCreditsCountEvenWhenTheListLacksThem() {
 		assertEquals(Offer.UpNext(next, ending), at(2_400.0, credits = emptyList()))
+	}
+
+	@Test
+	fun onlyASeenNonEndingMarkerCarriesManualNextDuringTheGag() {
+		val seen = Marker(100_000, 120_000)
+		fun gag(s: Double, dismissed: Set<Int> = emptySet()) =
+			at(s, credits = listOf(seen, ending), seen = seen, dismissed = dismissed) as? Offer.UpNext
+		assertEquals(Offer.UpNext(next, seen, ending = false, carried = true), gag(120.0))
+		assertEquals(false, gag(500.0)?.canCountDown)
+		assertNull(at(99.0, credits = listOf(seen, ending), seen = seen))
+		assertNull(gag(121.0, setOf(seen.start)))
+		assertEquals(Offer.UpNext(next, ending), gag(2_400.0))
 	}
 
 	@Test
