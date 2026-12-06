@@ -101,6 +101,10 @@ internal class GlassesTile(
 	/** The title behind the tile, for Play from Start among the options. */
 	val item: PlexItem? = null,
 	val captionItem: PlexItem? = item,
+	/** The page's main action, drawn filled. */
+	val primary: Boolean = false,
+	/** Whether the tile shows [item]'s progress and watched marks; Play from Start does not. */
+	val marks: Boolean = true,
 	val select: () -> Unit,
 )
 
@@ -916,10 +920,10 @@ internal class GlassesNavigator(
 	private fun playActions(item: PlexItem, label: String? = null, episodeDetails: Boolean = false): GlassesRow {
 		val tiles = ArrayList<GlassesTile>()
 		if (item.viewOffset > 0) {
-			tiles += GlassesTile("resume", "Resume", label, GlassesArt.Symbol(R.drawable.ic_play_arrow), item = item) { play(item) }
-			tiles += GlassesTile("start", "Play from Start", art = GlassesArt.Symbol(R.drawable.ic_replay), item = item) { play(item, fromStart = true) }
+			tiles += GlassesTile("resume", "Resume", label, GlassesArt.Symbol(R.drawable.ic_play_arrow), item = item, primary = true) { play(item) }
+			tiles += GlassesTile("start", "Play from Start", art = GlassesArt.Symbol(R.drawable.ic_replay), item = item, marks = false) { play(item, fromStart = true) }
 		} else {
-			tiles += GlassesTile("play", "Play", label, GlassesArt.Symbol(R.drawable.ic_play_arrow), item = item) { play(item, fromStart = item.rewatchedAt != null) }
+			tiles += GlassesTile("play", "Play", label, GlassesArt.Symbol(R.drawable.ic_play_arrow), item = item, primary = true) { play(item, fromStart = item.rewatchedAt != null) }
 		}
 		if (episodeDetails && isTelevision && item.type == MediaType.Episode && item.grandparentRatingKey != null) {
 			tiles.add(1, GlassesTile("show", "Go to Show", art = GlassesArt.Symbol(R.drawable.ic_tv)) { goToShow(item) })

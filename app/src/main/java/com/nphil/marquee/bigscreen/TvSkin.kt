@@ -86,14 +86,29 @@ private fun Modifier.tvFocus(focused: Boolean, shape: Shape, scaleTo: Float): Mo
 internal fun Modifier.tvButton(tone: TvTone, focused: Boolean, shape: Shape = TvButtonShape, scaleTo: Float = 1.04f): Modifier =
 	tvFocus(focused, shape, scaleTo).clip(shape).background(tvContainer(tone, focused))
 
-/** A poster or control tile: a row-radius surface, ringed in the accent when selected. */
+/** What a tile is: a poster over artwork, a secondary control, or the page's primary action. */
+internal enum class TvTileKind { Poster, Control, Primary }
+
+/** A poster or control tile: a row-radius surface, ringed when selected. Controls take the button tones. */
 @Composable
-internal fun Modifier.tvTile(selected: Boolean): Modifier {
+internal fun Modifier.tvTile(kind: TvTileKind, selected: Boolean): Modifier {
 	val scheme = MaterialTheme.colorScheme
 	val shape = TvRowShape
-	val ring = animateColorAsState(if (selected) scheme.primary else Color.Transparent, if (selected) colorIn else colorOut, label = "tv tile ring").value
-	val fill = animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh, if (selected) colorIn else colorOut, label = "tv tile").value
+	val ringColor = if (kind == TvTileKind.Primary) scheme.onSurface else scheme.primary
+	val ring = animateColorAsState(if (selected) ringColor else Color.Transparent, if (selected) colorIn else colorOut, label = "tv tile ring").value
+	val target = when (kind) {
+		TvTileKind.Primary -> if (selected) lerp(scheme.primary, scheme.onPrimary, 0.16f) else scheme.primary
+		TvTileKind.Control -> if (selected) lerp(scheme.secondaryContainer, scheme.primary, 0.35f) else scheme.secondaryContainer
+		TvTileKind.Poster -> if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh
+	}
+	val fill = animateColorAsState(target, if (selected) colorIn else colorOut, label = "tv tile").value
 	return clip(shape).border(2.dp, ring, shape).background(fill)
+}
+
+/** The glyph and label colour on a tile of [kind]. */
+@Composable
+internal fun tvTileContent(kind: TvTileKind): Color = with(MaterialTheme.colorScheme) {
+	when (kind) { TvTileKind.Primary -> onPrimary; TvTileKind.Control -> onSecondaryContainer; TvTileKind.Poster -> onSurface }
 }
 
 /** The options panel's backing. */
