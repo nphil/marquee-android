@@ -1,7 +1,7 @@
 name: Android TV sideload
 on:
   push:
-    branches: [tv/onn]
+    branches: [tv/onn, tv/subs]
   workflow_dispatch:
 permissions:
   contents: read
