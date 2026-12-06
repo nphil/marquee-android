@@ -190,11 +190,12 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
 @Composable private fun TvTile(t: GlassesTile, selected: Boolean, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, poster: Boolean, sort: SectionQuery.Sort?, select: () -> Unit) {
     val labels = if (poster && t.captionItem != null) LocalPosterLabels.current else null
     val item = t.item
+    val kind = when { t.primary -> TvTileKind.Primary; t.art is GlassesArt.Plex -> TvTileKind.Poster; else -> TvTileKind.Control }
     val localMark = item?.let { LocalTvWatchedChanges.current[it.ratingKey] }
     val markedItem = if (item == null || localMark == null) item else remember(item, localMark) { item.marked(localMark) }
-    val progress = if (markedItem == null) t.progress else markedItem.progress
-    val remaining = markedItem?.unwatchedBadge
-    val watched = markedItem?.showsWatched == true
+    val progress = if (!t.marks) null else if (markedItem == null) t.progress else markedItem.progress
+    val remaining = markedItem?.unwatchedBadge.takeIf { t.marks }
+    val watched = t.marks && markedItem?.showsWatched == true
     val scale = animateFloatAsState(if (selected) 1.05f else 1f, if (selected) focusIn else focusOut, label = "remote focus")
     Column(Modifier.width(width).graphicsLayer { scaleX = scale.value; scaleY = scale.value }.semantics {
         this.selected = selected
@@ -205,11 +206,11 @@ internal val LocalTvWatchedChanges = staticCompositionLocalOf<Map<String, Boolea
             progress != null -> stateDescription = "In progress"
         }
     }.clickable(onClick = select)) {
-        Box(Modifier.fillMaxWidth().height(height).tvTile(selected), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(height).tvTile(kind, selected), contentAlignment = Alignment.Center) {
             when (val picture = t.art) {
                 is GlassesArt.Plex -> PlexArt(picture.path, width, height)
-                is GlassesArt.Symbol -> Icon(painterResource(picture.icon), contentDescription = t.title, tint = lucent.ink)
-                GlassesArt.None -> Text(t.title, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                is GlassesArt.Symbol -> Icon(painterResource(picture.icon), contentDescription = t.title, tint = tvTileContent(kind))
+                GlassesArt.None -> Text(t.title, color = tvTileContent(kind), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             PosterBadge(remaining, watched)
             progress?.let { Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(it).height(3.dp).background(lucent.accent)) }
