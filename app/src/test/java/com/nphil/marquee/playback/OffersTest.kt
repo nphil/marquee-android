@@ -9,54 +9,56 @@ import org.junit.Test
 class OffersTest {
 	private val next = PlexItem(ratingKey = "9", title = "Next")
 	private val intro = listOf(Marker(start = 30_000, end = 90_000))
-	private val credits = listOf(Marker(start = 2_400_000, end = 2_500_000, isFinal = true))
+	private val ending = Marker(start = 2_400_000, end = 2_500_000, isFinal = true)
+	private val credits = listOf(ending)
+
+	private fun at(
+		s: Double,
+		credits: List<Marker> = this.credits,
+		ending: Marker? = this.ending,
+		upcoming: PlexItem? = next,
+		dismissed: Set<Int> = emptySet(),
+		intro: List<Marker> = this.intro,
+		introSkipped: Boolean = false,
+	) = offerAt(s, intro, credits, ending, introSkipped, dismissed, upcoming)
 
 	@Test
 	fun skipIntroShowsInsideTheIntroUntilASecondBeforeItsEnd() {
-		assertNull(offerAt(29.9, intro, credits, false, emptySet(), next))
-		assertEquals(Offer.SkipIntro(90.0), offerAt(30.0, intro, credits, false, emptySet(), next))
-		assertEquals(Offer.SkipIntro(90.0), offerAt(88.9, intro, credits, false, emptySet(), next))
-		assertNull(offerAt(89.0, intro, credits, false, emptySet(), next))
+		assertNull(at(29.9))
+		assertEquals(Offer.SkipIntro(90.0), at(30.0))
+		assertEquals(Offer.SkipIntro(90.0), at(88.9))
+		assertNull(at(89.0))
+		assertNull("a skipped intro does not come back", at(40.0, introSkipped = true))
 	}
 
 	@Test
-	fun anIntroThatWasSkippedDoesNotComeBack() {
-		assertNull(offerAt(40.0, intro, credits, true, emptySet(), next))
+	fun upNextShowsOnlyOverTheEndingCreditsThatCoreNamed() {
+		assertNull(at(2_399.0))
+		assertEquals(Offer.UpNext(next, ending), at(2_400.0))
+		assertEquals(Offer.SkipCredits(ending, true), at(2_450.0, upcoming = null))
+		assertNull("Watch Credits keeps it away", at(2_450.0, dismissed = setOf(ending.start)))
+		assertNull("a finale with no ending credits plays out", at(2_450.0, ending = null, credits = emptyList()))
 	}
 
 	@Test
-	fun splitCreditsAllowNextOnEitherMarkerButNotDuringTheSceneBetweenThem() {
+	fun aNonEndingCreditsOnlyOffersASkipAndNeverNextDuringTheSceneAfterIt() {
 		val early = Marker(100_000, 120_000)
-		val final = credits.single()
-		val segments = listOf(early, final)
-		fun at(s: Double, dismissed: Set<Int> = emptySet()) = offerAt(s, intro, segments, false, dismissed, next)
-		assertEquals(Offer.UpNext(next, early), at(100.0))
-		assertNull(at(101.0, setOf(early.start)))
-		assertNull(at(120.0))
-		assertEquals(Offer.UpNext(next, final), at(2_400.0, setOf(early.start)))
+		val segments = listOf(early, ending)
+		assertEquals(Offer.SkipCredits(early, false), at(100.0, credits = segments))
+		assertNull(at(120.0, credits = segments))
+		assertEquals(Offer.UpNext(next, ending), at(2_400.0, credits = segments, dismissed = setOf(early.start)))
+		assertEquals(Offer.SkipCredits(early, false), at(110.0, credits = listOf(early), ending = null))
 	}
 
 	@Test
-	fun onlyASeenMarkerCanCarryManualNextDuringTheGag() {
-		val seen = Marker(100_000, 120_000)
-		fun at(s: Double, dismissed: Set<Int> = emptySet()) =
-			offerAt(s, emptyList(), listOf(seen), false, dismissed, next, firstSeenCredits = seen) as? Offer.UpNext
-		assertEquals(true, at(119.99)?.canCountDown)
-		assertEquals(false, at(120.0)?.canCountDown)
-		assertNull(at(99.0))
-		assertNull(at(121.0, setOf(seen.start)))
-		val chapter = seen.copy(fromChapter = true)
-		assertEquals(false, (offerAt(110.0, emptyList(), listOf(chapter), false, emptySet(), next) as Offer.UpNext).canCountDown)
+	fun theEndingCreditsCountEvenWhenTheListLacksThem() {
+		assertEquals(Offer.UpNext(next, ending), at(2_400.0, credits = emptyList()))
 	}
 
 	@Test
-	fun standaloneCreditsSkipOnlyTheMarkedSpanUnlessItEndsTheFilm() {
-		val early = Marker(100_000, 120_000)
-		val tail = Marker(220_000, 239_000)
-		fun at(s: Double) = offerAt(s, emptyList(), listOf(early, tail), false, emptySet(), null, duration = 240.0)
-		assertEquals(Offer.SkipCredits(early, false), at(110.0))
-		assertNull(at(120.0))
-		assertEquals(Offer.SkipCredits(tail, true), at(239.5))
-		assertNull(offerAt(239.5, emptyList(), emptyList(), false, emptySet(), null, duration = 240.0))
+	fun aChapterEndingOffersTheCardButNeverCountsDown() {
+		val chapter = Marker(100_000, 120_000, fromChapter = true)
+		assertEquals(false, (at(110.0, credits = listOf(chapter), ending = chapter) as Offer.UpNext).canCountDown)
+		assertEquals(true, (at(2_400.0) as Offer.UpNext).canCountDown)
 	}
 }

@@ -94,6 +94,8 @@ data class PlayPlan(
 	val probe: LinkProbe? = null,
 	val intro: List<Marker> = emptyList(),
 	val credits: List<Marker> = emptyList(),
+	/** The credits the title ends on, which Up Next appears over (Core's rule); null for none. */
+	val endingCredits: Marker? = null,
 	val chapters: List<Chapter> = emptyList(),
 	val tracks: PlayTracks = PlayTracks(),
 	val isAnime: Boolean = false,
