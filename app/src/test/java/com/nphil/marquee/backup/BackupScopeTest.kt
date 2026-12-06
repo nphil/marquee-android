@@ -42,7 +42,7 @@ class BackupScopeTest {
 	@Test
 	fun profilesAreCountedOnceHoweverManySettingsEachHas() {
 		val keys = listOf(
-			"playback.a.quality", "playback.a.trailers", "posters.title.a", "subtitles.a.look", "home.layout.a", "library.view.a.12",
+			"playback.a.quality", "playback.a.trailers", "posters.title.a", "subtitles.a.look", "subtitles.a.presets", "home.layout.a", "library.view.a.12",
 			"playback.b.quality", "library.hidden.b", "library.chosen.b",
 		)
 		val entries = keys.map { BackupEntry.of(BackupScope.SETTINGS, it, true, BackupGroup.PROFILES)!! } +

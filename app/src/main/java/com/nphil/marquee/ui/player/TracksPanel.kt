@@ -30,6 +30,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.nphil.marquee.data.PRESET_NAME_MAX
+import com.nphil.marquee.data.SubtitlePresetEditor
+import com.nphil.marquee.data.USER_PRESETS_MAX
+import com.nphil.marquee.data.UserSubtitlePreset
+import com.nphil.marquee.data.cleanPresetName
+import com.nphil.marquee.data.freshName
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -100,6 +117,8 @@ internal fun TracksPanel(
 	model: PlayerModel,
 	look: SubtitleLook,
 	onLook: ((SubtitleLook) -> SubtitleLook) -> Unit,
+	savedPresets: List<UserSubtitlePreset>,
+	presetEditor: SubtitlePresetEditor,
 	pages: List<TracksPage>,
 	aspect: PlayerAspect,
 	onAspect: (PlayerAspect) -> Unit,
@@ -138,9 +157,9 @@ internal fun TracksPanel(
 				}
 				Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 					when (shown) {
-						TracksPage.Subtitles -> SubtitlesPage(model, look, onPush, onClose)
+						TracksPage.Subtitles -> SubtitlesPage(model, look, savedPresets, onPush, onClose)
 						TracksPage.Audio -> AudioPage(model)
-						TracksPage.Style -> StylePage(look, onLook)
+						TracksPage.Style -> StylePage(look, onLook, savedPresets, presetEditor)
 						TracksPage.Advanced -> AdvancedPage(model, onClose)
 						TracksPage.More -> MorePage(model, pip, aspect, sleep, onPush, onClose)
 						TracksPage.Quality -> QualityPage(model)
@@ -185,7 +204,7 @@ private fun Header(page: TracksPage, onBack: (() -> Unit)?, onClose: () -> Unit)
 }
 
 @Composable
-private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, onPush: (TracksPage) -> Unit, onClose: () -> Unit) {
+private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, saved: List<UserSubtitlePreset>, onPush: (TracksPage) -> Unit, onClose: () -> Unit) {
 	val tracks = model.tracks
 	val showing = tracks.lists.subtitles.firstOrNull { it.id == tracks.subtitleId }
 	val casting = model.castReceiver != null
@@ -221,7 +240,7 @@ private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, onPush: (Track
 		}
 	}
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-		NavRow(0, 2, "Subtitle Style", look.preset.title.takeIf { look.isPreset } ?: "Custom") { onPush(TracksPage.Style) }
+		NavRow(0, 2, "Subtitle Style", saved.firstOrNull { it.isInUse(look) }?.name ?: look.preset.title.takeIf { look.isPreset } ?: "Custom") { onPush(TracksPage.Style) }
 		NavRow(1, 2, "Advanced", null) { onPush(TracksPage.Advanced) }
 	}
 }
@@ -266,8 +285,15 @@ private fun AdvancedPage(model: PlayerModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun StylePage(look: SubtitleLook, onLook: ((SubtitleLook) -> SubtitleLook) -> Unit) {
+private fun StylePage(
+	look: SubtitleLook,
+	onLook: ((SubtitleLook) -> SubtitleLook) -> Unit,
+	saved: List<UserSubtitlePreset>,
+	editor: SubtitlePresetEditor,
+) {
 	val presets = SubtitlePreset.entries
+	// Naming a preset: null while closed, a blank id for a new one, the preset's id to rename it.
+	var naming by remember { mutableStateOf<NameRequest?>(null) }
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
 		presets.forEachIndexed { index, preset ->
 			PickRow(index, presets.size, preset.title, selected = look.preset == preset && look.isPreset) {
@@ -275,6 +301,15 @@ private fun StylePage(look: SubtitleLook, onLook: ((SubtitleLook) -> SubtitleLoo
 			}
 		}
 	}
+	val full = saved.size >= USER_PRESETS_MAX
+	val undo = editor.undo
+	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+		val rows = saved.size + 1 + (if (undo != null) 1 else 0)
+		saved.forEachIndexed { index, preset -> SavedPresetRow(index, rows, preset, preset.isInUse(look), look, onLook, editor) { naming = NameRequest(preset) } }
+		if (undo != null) SettingsActionRow(saved.size, rows, R.drawable.ic_replay, "Undo: ${undo.note}", enabled = true, onClick = { editor.takeBack() })
+		SettingsActionRow(rows - 1, rows, R.drawable.ic_add, "Save this look as a preset", enabled = !full, onClick = { naming = NameRequest(null) })
+	}
+	if (full) SettingsFootnote("$USER_PRESETS_MAX presets are saved. Delete one to save another.")
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
 		ChoiceRow("Size", look.size, SubtitleLook.SIZES, { "$it%" }, 0, 6) { size -> onLook { it.copy(size = size) } }
 		ChoiceRow("Font", look.font, SubtitleFont.entries, { it.name }, 1, 6) { font -> onLook { it.copy(font = font) } }
@@ -286,6 +321,73 @@ private fun StylePage(look: SubtitleLook, onLook: ((SubtitleLook) -> SubtitleLoo
 	ChoiceRow("Reveal as Spoken", look.reveal, SubtitleReveal.entries, { it.title }, 0, 1) { mode ->
 		onLook { it.copy(reveal = mode) }
 	}
+	SettingsSwitchRow(0, 1, "Keep the file’s styling", look.keepFileStyle, enabled = true) { keep -> onLook { it.copy(keepFileStyle = keep) } }
+	SettingsFootnote(
+		"Every text subtitle takes this look, ASS and SSA included. Switch this on to draw ASS and SSA as their file styles them. Picture subtitles keep their own look.",
+	)
+	naming?.let { request ->
+		NamePresetDialog(
+			request.preset?.name ?: saved.freshName("My style"),
+			taken = { name -> saved.any { it.id != request.preset?.id && it.name.equals(name, ignoreCase = true) } },
+			onDismiss = { naming = null },
+		) { name ->
+			naming = null
+			if (request.preset == null) editor.save(name, look) else editor.rename(request.preset, name)
+		}
+	}
+}
+
+/** Who is being named: a saved preset being renamed, or (null) the current look being saved. */
+private class NameRequest(val preset: UserSubtitlePreset?)
+
+@Composable
+private fun SavedPresetRow(
+	index: Int,
+	count: Int,
+	preset: UserSubtitlePreset,
+	selected: Boolean,
+	look: SubtitleLook,
+	onLook: ((SubtitleLook) -> SubtitleLook) -> Unit,
+	editor: SubtitlePresetEditor,
+	onRename: () -> Unit,
+) {
+	var open by remember { mutableStateOf(false) }
+	GroupRow(index, count, selected = selected, onClick = { onLook { preset.applied(it) } }) {
+		Text(preset.name, style = MaterialTheme.typography.titleMedium, color = lucent.ink, modifier = Modifier.weight(1f))
+		if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = "Selected", modifier = Modifier.size(20.dp), tint = lucent.ink)
+		Box {
+			IconButton(onClick = { open = true }) { Icon(painterResource(R.drawable.ic_more_vert), contentDescription = "Options for ${preset.name}", tint = lucent.ink2) }
+			DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+				DropdownMenuItem(text = { Text("Rename") }, onClick = { open = false; onRename() })
+				DropdownMenuItem(
+					text = { Text("Update to the current look") },
+					enabled = !preset.look.sameStyling(look),
+					onClick = { open = false; editor.update(preset, look) },
+				)
+				DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; editor.delete(preset) })
+			}
+		}
+	}
+}
+
+@Composable
+private fun NamePresetDialog(initial: String, taken: (String) -> Boolean, onDismiss: () -> Unit, onName: (String) -> Unit) {
+	var text by remember { mutableStateOf(initial) }
+	val name = cleanPresetName(text)
+	AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text("Name this preset") },
+		text = {
+			OutlinedTextField(
+				text, { text = it.take(PRESET_NAME_MAX) }, singleLine = true,
+				supportingText = { Text(if (name != null && taken(name)) "A preset with this name exists: a number is added." else "Up to $PRESET_NAME_MAX characters.") },
+				keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+				keyboardActions = KeyboardActions(onDone = { name?.let(onName) }),
+			)
+		},
+		confirmButton = { TextButton(onClick = { name?.let(onName) }, enabled = name != null) { Text("Save") } },
+		dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+	)
 }
 
 private fun SubtitleEdge.title() = when (this) {

@@ -4,10 +4,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,6 +39,14 @@ private fun controlsLift(): Float {
 	return (clear / height - SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION).coerceAtLeast(0f)
 }
 
+/** The controls' lift of the lines, animated: zero while they are away. */
+@Composable
+private fun captionLift(controlsUp: Boolean): State<Float> = animateFloatAsState(
+	if (controlsUp) controlsLift() else 0f,
+	MaterialTheme.motionScheme.defaultSpatialSpec(),
+	label = "caption lift",
+)
+
 /** The soft shadow: black, see-through, so a line reads on a bright scene without a hard edge. */
 private const val SOFT_SHADOW = 0x99000000.toInt()
 
@@ -47,11 +58,7 @@ private const val SOFT_SHADOW = 0x99000000.toInt()
 @Composable
 internal fun CaptionView(cues: List<Cue>, look: SubtitleLook, controlsUp: Boolean, modifier: Modifier = Modifier) {
 	val style = remember(look) { look.captionStyle() }
-	val lift by animateFloatAsState(
-		if (controlsUp) controlsLift() else 0f,
-		MaterialTheme.motionScheme.defaultSpatialSpec(),
-		label = "caption lift",
-	)
+	val lift by captionLift(controlsUp)
 	val margin = (SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + look.inset.coerceIn(-4, 20) / 100f)
 	val single = cues.singleOrNull()
 	if (single != null && single.isPlainDialogue() &&
@@ -73,6 +80,46 @@ internal fun CaptionView(cues: List<Cue>, look: SubtitleLook, controlsUp: Boolea
 			view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * look.size / 100f)
 			view.setBottomPaddingFraction(margin + lift)
 			view.setCues(placed)
+		},
+		modifier = modifier,
+	)
+}
+
+/**
+ * Every kind of subtitle in one place: text in the viewer's look, an ASS/SSA [script] in it too (or, when the look keeps
+ * the file's styling, as its author set it), picture subtitles as they are. [tv] draws signs and vertical text apart.
+ */
+@Composable
+internal fun Subtitles(cues: List<Cue>, look: SubtitleLook, script: Boolean, controlsUp: Boolean, tv: Boolean, modifier: Modifier = Modifier) {
+	val drawn = remember(cues, look, script) { cues.drawnUnder(look, script) }
+	val inLook = @Composable { box: Modifier ->
+		if (tv) TvCaptions(drawn.look, look, controlsUp, box) else CaptionView(drawn.look, look, controlsUp, box)
+	}
+	if (drawn.file.isEmpty()) {
+		inLook(modifier)
+		return
+	}
+	Box(modifier) {
+		if (drawn.look.isNotEmpty()) inLook(Modifier.fillMaxSize())
+		FileCaptions(drawn.file, look.brightness, controlsUp, Modifier.fillMaxSize())
+	}
+}
+
+/** An ASS/SSA script's cues with their own colours and sizes. Media3 keeps no outline from a script: the one every script starts from is drawn. */
+@OptIn(UnstableApi::class)
+@Composable
+private fun FileCaptions(cues: List<Cue>, brightness: Int, controlsUp: Boolean, modifier: Modifier) {
+	val lift by captionLift(controlsUp)
+	val style = remember(brightness) {
+		val white = (255 * brightness.coerceIn(0, 100) / 100)
+		CaptionStyleCompat(Color.rgb(white, white, white), Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.DEFAULT_BOLD)
+	}
+	AndroidView(
+		factory = { SubtitleView(it) },
+		update = { view ->
+			view.setStyle(style)
+			view.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + lift)
+			view.setCues(cues)
 		},
 		modifier = modifier,
 	)

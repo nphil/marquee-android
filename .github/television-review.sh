@@ -293,6 +293,19 @@ key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_CENTER
 wait_for 'Blend with Video'
+capture settings-subtitles
+key KEYCODE_DPAD_DOWN
+key KEYCODE_DPAD_CENTER
+wait_for 'Save this look as a preset' focus-down
+capture subtitle-presets
+key KEYCODE_DPAD_CENTER
+wait_for 'Name this preset'
+wait_for 'Save' focus-down
+key KEYCODE_DPAD_CENTER
+wait_for 'My style 1'
+capture subtitle-preset-saved
+key KEYCODE_BACK
+wait_for 'Blend with Video'
 key KEYCODE_BACK
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_DOWN

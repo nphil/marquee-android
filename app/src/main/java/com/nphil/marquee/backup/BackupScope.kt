@@ -84,7 +84,8 @@ internal object BackupScope {
 	fun profileOf(key: String): String? = when {
 		key.startsWith("playback.") -> key.removePrefix("playback.").substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
 		key.startsWith("posters.") -> key.removePrefix("posters.").substringAfter('.', "").takeIf { it.isNotEmpty() }
-		key.startsWith("subtitles.") && key.endsWith(".look") -> key.removePrefix("subtitles.").removeSuffix(".look").takeIf { it.isNotEmpty() }
+		key.startsWith("subtitles.") && (key.endsWith(".look") || key.endsWith(".presets")) ->
+			key.removePrefix("subtitles.").substringBeforeLast('.').takeIf { it.isNotEmpty() }
 		key.startsWith("home.layout.") -> key.removePrefix("home.layout.").takeIf { it.isNotEmpty() }
 		key.startsWith("home.rewatchDismissed.") -> key.removePrefix("home.rewatchDismissed.").takeIf { it.isNotEmpty() }
 		key.startsWith("library.hidden.") -> key.removePrefix("library.hidden.").takeIf { it.isNotEmpty() }

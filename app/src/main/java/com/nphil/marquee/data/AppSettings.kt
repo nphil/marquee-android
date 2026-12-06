@@ -87,6 +87,18 @@ class AppSettings(context: Context) : BrowsePreferences {
 		store.edit { prefs -> prefs.setSubtitleLook(profile, change(prefs.subtitleLook(profile))) }
 	}
 
+	/** The looks a Home profile saved under a name, in the order saved. */
+	fun subtitlePresets(profile: String?): Flow<List<UserSubtitlePreset>> = store.data.map { it.subtitlePresets(profile) }.distinctUntilChanged()
+
+	/** Applies [change] to the profile's saved looks; the edit with the change that takes it back, or null when nothing changed. */
+	suspend fun editSubtitlePresets(profile: String, change: PresetChange): PresetEdit? {
+		var made: PresetEdit? = null
+		store.edit { prefs ->
+			made = prefs.subtitlePresets(profile).edited(change)?.also { prefs.setSubtitlePresets(profile, it.list) }
+		}
+		return made
+	}
+
 	/** SpeechDock is off while there is no service address on this device. */
 	internal val speechDockAddress: Flow<String?> = store.data.map { it[SPEECH_DOCK] }.distinctUntilChanged()
 
