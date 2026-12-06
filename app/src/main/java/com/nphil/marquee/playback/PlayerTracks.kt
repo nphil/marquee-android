@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -77,6 +79,10 @@ internal class PlayerTracks(
 
 	/** What the subtitle draws now. */
 	var cues: List<Cue> by mutableStateOf(emptyList(), referentialEqualityPolicy())
+		private set
+
+	/** The subtitle on screen is an ASS/SSA script: it brings its own fonts, colours and sizes. */
+	var script: Boolean by mutableStateOf(false)
 		private set
 
 	/** How the subtitle is delivered; only a local player draws cues. */
@@ -180,6 +186,7 @@ internal class PlayerTracks(
 		val inside = lists.subtitles.filter { !it.isExternal }
 		val shown = if (how == DELIVERY_IN_STREAM) inside.indexOfFirst { it.id == subtitleId } else -1
 		val text = pick(inside.map { it.language }, shown, groups.filter { it.type == C.TRACK_TYPE_TEXT })
+		script = shown >= 0 && text?.mediaTrackGroup?.getFormat(0)?.isScript() == true
 		val off = C.TRACK_TYPE_TEXT in engine.trackSelectionParameters.disabledTrackTypes
 		if (text != null && text.isTrackSupported(0)) {
 			if (off || !text.isSelected) {
@@ -206,6 +213,7 @@ internal class PlayerTracks(
 		timing.stop()
 		renderer.reset()
 		how = DELIVERY_NONE
+		script = false
 		cues = emptyList()
 	}
 
@@ -321,3 +329,7 @@ internal fun sameLanguage(a: String?, b: String?): Boolean {
 	val first = a?.substringBefore('-')?.lowercase()
 	return !first.isNullOrEmpty() && first != "und" && first == b?.substringBefore('-')?.lowercase()
 }
+
+/** Media3 turns a script into cues while reading the file and keeps the original type in the codecs. */
+@OptIn(UnstableApi::class)
+internal fun Format.isScript() = sampleMimeType == MimeTypes.TEXT_SSA || codecs == MimeTypes.TEXT_SSA

@@ -33,6 +33,9 @@ enum class SubtitleReveal(val title: String) {
 	Line("Line by Line"),
 }
 
+/** Whose styling a subtitle is drawn with: the viewer's look, the file's own, or (picture subtitles) the picture itself. */
+enum class CueStyling { Look, File, Picture }
+
 /** Text colours; the channels are the iPhone's, 0 to 1. */
 enum class SubtitleColour(val title: String, val red: Float, val green: Float, val blue: Float) {
 	White("White", 1f, 1f, 1f),
@@ -76,11 +79,34 @@ data class SubtitleLook(
 	val lineSpacing: Int = 100,
 	val boxRadius: Int = 0,
 	val boxPadding: Int = 8,
+	/**
+	 * A subtitle file that brings its own fonts, colours and sizes (ASS/SSA) is drawn as its author set it. A way the
+	 * player treats files, not part of a look: picking a preset keeps it.
+	 */
+	val keepFileStyle: Boolean = false,
 ) {
 	/** Reveal belongs to the text, independently of which visual preset is in use. */
 	val isPreset: Boolean get() = this == applying(preset)
 
-	fun applying(next: SubtitlePreset) = of(next, reveal).copy(brightness = brightness)
+	fun applying(next: SubtitlePreset) = of(next, reveal).copy(brightness = brightness, keepFileStyle = keepFileStyle)
+
+	/** The styling alone: not its label, the viewer's brightness, reveal or file-styling choice. */
+	private val styling: SubtitleLook get() = copy(preset = SubtitlePreset.Blend, brightness = 100, reveal = SubtitleReveal.Off, keepFileStyle = false)
+
+	fun sameStyling(other: SubtitleLook) = styling == other.styling
+
+	/**
+	 * Whether this look replaces the fonts, colours and sizes of an ASS/SSA file. Any look but the stock Blend one does,
+	 * unless the viewer keeps the file's own; the stock look leaves authored typesetting alone, as every earlier build did.
+	 */
+	val restylesFiles: Boolean get() = !keepFileStyle && !sameStyling(SubtitleLook())
+
+	/** How a subtitle of the given kind is drawn under this look. */
+	fun stylingOf(script: Boolean, picture: Boolean): CueStyling = when {
+		picture -> CueStyling.Picture
+		script && !restylesFiles -> CueStyling.File
+		else -> CueStyling.Look
+	}
 
 	/** The text colour as drawn: ARGB, the picked colour softened when [softens], at [opacity]. */
 	val textArgb: Int

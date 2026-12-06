@@ -76,6 +76,7 @@ import com.nphil.marquee.core.Marker
 import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.QualityPreset
 import com.nphil.marquee.data.SubtitleLook
+import com.nphil.marquee.data.SubtitlePresetEditor
 import com.nphil.marquee.playback.HideSystemBars
 import com.nphil.marquee.playback.PlayerModel
 import com.nphil.marquee.playback.PlayerPhase
@@ -233,6 +234,8 @@ internal fun PlayerScreen(
 	val sleep = rememberSaveable(saver = SleepTimer.Saver) { SleepTimer() }
 	val profile by remember(container) { container.session.state.map { it.user?.uuid }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
 	val look by remember(container, profile) { container.settings.subtitleLook(profile) }.collectAsStateWithLifecycle(SubtitleLook())
+	val savedPresets by remember(container, profile) { container.settings.subtitlePresets(profile) }.collectAsStateWithLifecycle(emptyList())
+	val presetEditor = remember(container, profile) { SubtitlePresetEditor(container.settings, profile, container.scope) }
 	LaunchedEffect(model, look.reveal) { model.tracks.setReveal(look.reveal) }
 	val sample = remember { listOf(Cue.Builder().setText("Subtitles look like this").build()) }
 	val focus = remember { FocusRequester() }
@@ -515,10 +518,12 @@ internal fun PlayerScreen(
 	) {
 		if (engine != null) {
 			// The subtitle lines are the app's own, over the picture and under the controls and the tap that brings them up.
-			CaptionView(
+			Subtitles(
 				cues = if (pages.lastOrNull() == TracksPage.Style && model.tracks.cues.isEmpty()) sample else model.tracks.cues,
 				look = look,
+				script = model.tracks.script,
 				controlsUp = chromeOn,
+				tv = false,
 				modifier = Modifier.fillMaxSize(),
 			)
 			if (!pip.active && full) {
@@ -663,6 +668,8 @@ internal fun PlayerScreen(
 					model = model,
 					look = look,
 					onLook = { change -> profile?.let { id -> container.scope.launch { container.settings.updateSubtitleLook(id, change) } } },
+					savedPresets = savedPresets,
+					presetEditor = presetEditor,
 					pages = pages.ifEmpty { lastPages[0] },
 					aspect = aspect,
 					onAspect = { changeAspect(it) },
