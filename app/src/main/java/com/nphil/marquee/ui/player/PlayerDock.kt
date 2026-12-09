@@ -43,6 +43,12 @@ internal fun PlayRequest.encoded(): String = Json.encodeToString(PlayRequest.ser
 internal fun decodedPlayRequest(text: String?): PlayRequest? =
 	text?.let { runCatching { Json.decodeFromString(PlayRequest.serializer(), it) }.getOrNull() }
 
+/** The request as it comes back after the app was killed: from where the title was, never from the start it was first asked for. */
+internal fun PlayRequest.resumed(): PlayRequest = when (this) {
+	is PlayRequest.Title -> copy(fromStart = false)
+	is PlayRequest.Channel -> this
+}
+
 /** One run of the player: [id] tells it from the next title that replaces it, so each gets its own models. */
 internal data class DockSession(val id: Long, val request: PlayRequest)
 
@@ -65,7 +71,7 @@ internal class PlayerDock(private val saved: SavedStateHandle) : ViewModel() {
 
 	init {
 		// After the process was killed the title comes back full screen, where the player was left.
-		decodedPlayRequest(saved.get<String>(SAVED))?.let(::open)
+		decodedPlayRequest(saved.get<String>(SAVED))?.resumed()?.let(::open)
 	}
 
 	/** Plays [request] full screen. The same request already open only returns to full screen, it does not restart. */

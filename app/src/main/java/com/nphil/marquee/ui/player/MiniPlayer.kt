@@ -90,6 +90,7 @@ import com.nphil.marquee.R
 import com.nphil.marquee.container
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
+import com.nphil.marquee.playback.CloseReason
 import com.nphil.marquee.playback.LocalPlaybackHttp
 import com.nphil.marquee.playback.PlayerModel
 import com.nphil.marquee.playback.PlayerPhase
@@ -157,7 +158,7 @@ private class TitleMedia(private val model: PlayerModel) : DockedMedia {
 	}
 
 	override fun stop() {
-		model.pause()
+		model.close(CloseReason.User)
 	}
 }
 
