@@ -55,6 +55,7 @@ import com.nphil.marquee.ui.browse.FailureKind
 import com.nphil.marquee.ui.browse.GridSkeleton
 import com.nphil.marquee.ui.browse.HubGridScreen
 import com.nphil.marquee.ui.browse.ItemPoster
+import com.nphil.marquee.ui.browse.rememberTitleMenu
 import com.nphil.marquee.ui.browse.MenuAction
 import com.nphil.marquee.ui.browse.OfflineBanner
 import com.nphil.marquee.ui.browse.PagedPosterGrid
@@ -281,15 +282,15 @@ private fun TitlesView(browser: SectionBrowser, options: LibraryOptions, place: 
 							}
 						},
 					) { item, width ->
-						ShowMenuPoster(
+						ItemPoster(
 							item = item,
 							width = width,
+							onClick = { navigator?.openItem(item.ratingKey) },
 							sort = query.sort,
 							clock = clock,
-							onOpen = { navigator?.openItem(item.ratingKey) },
-							onMark = { watched ->
+							menu = rememberTitleMenu(item, mark = { watched ->
 								actions.setWatched(watched, item) { now -> browser.patch(item.markedWatched(now)) }
-							},
+							}),
 						)
 					}
 				}
@@ -386,13 +387,13 @@ private fun RecommendedView(
 								onSeeAll = if (hub.more && hub.key != null) ({ onSeeAll(hub) }) else null,
 							)
 							ShelfRow(hub.items, key = { it.ratingKey }) { item ->
-								ShowMenuPoster(
+								ItemPoster(
 									item = item,
 									width = posterWidth,
-									onOpen = { navigator?.openItem(item.ratingKey) },
-									onMark = { watched ->
+									onClick = { navigator?.openItem(item.ratingKey) },
+									menu = rememberTitleMenu(item, mark = { watched ->
 										actions.setWatched(watched, item) { now -> browser.patch(item.markedWatched(now)) }
-									},
+									}),
 								)
 							}
 						}
@@ -403,40 +404,3 @@ private fun RecommendedView(
 	}
 }
 
-/** A poster; on a show a long press offers to mark it watched or unwatched. */
-@Composable
-private fun ShowMenuPoster(
-	item: PlexItem,
-	width: Dp,
-	onOpen: () -> Unit,
-	onMark: (watched: Boolean) -> Unit,
-	sort: SectionQuery.Sort? = null,
-	clock: DayClock? = null,
-) {
-	var menu by remember { mutableStateOf(false) }
-	val isShow = item.type == MediaType.Show
-	Box {
-		ItemPoster(
-			item = item,
-			width = width,
-			onClick = onOpen,
-			sort = sort,
-			clock = clock,
-			onLongClick = if (isShow) ({ menu = true }) else null,
-			onLongClickLabel = if (isShow) "More options" else null,
-		)
-		if (menu) {
-			ActionMenu(
-				expanded = true,
-				onDismiss = { menu = false },
-				actions = listOf(
-					if (item.isWatched) {
-						MenuAction(R.drawable.ic_radio_button_unchecked, "Mark Show Unwatched") { onMark(false) }
-					} else {
-						MenuAction(R.drawable.ic_check_circle, "Mark Show Watched") { onMark(true) }
-					},
-				),
-			)
-		}
-	}
-}

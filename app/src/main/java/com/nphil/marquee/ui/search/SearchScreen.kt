@@ -1,7 +1,9 @@
 package com.nphil.marquee.ui.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +67,8 @@ import com.nphil.marquee.core.progress
 import com.nphil.marquee.core.spokenSummary
 import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.browse.ItemPoster
+import com.nphil.marquee.ui.browse.TitleMenuBox
+import com.nphil.marquee.ui.browse.rememberTitleMenu
 import com.nphil.marquee.ui.browse.PosterGridMetrics
 import com.nphil.marquee.ui.browse.RowsSkeleton
 import com.nphil.marquee.ui.components.BackArrow
@@ -311,16 +315,20 @@ private fun ResultGrids(groups: List<PlexHub>, width: Dp, onOpen: (PlexItem) -> 
 				}
 				is ResultEntry.Episodes -> GridRow(cards.gutter) {
 					for (item in entry.items) {
-						EpisodeCard(
-							title = item.title,
-							artPath = item.thumb ?: item.art ?: item.grandparentArt,
-							width = cards.cellWidth,
-							line = item.kindLine,
-							progress = item.progress,
-							description = item.spokenSummary,
-							onClick = { onOpen(item) },
-							opens = item.ratingKey,
-						)
+						TitleMenuBox(item, rememberTitleMenu(item)) { onLongClick, label ->
+							EpisodeCard(
+								title = item.title,
+								artPath = item.thumb ?: item.art ?: item.grandparentArt,
+								width = cards.cellWidth,
+								line = item.kindLine,
+								progress = item.progress,
+								description = item.spokenSummary,
+								onClick = { onOpen(item) },
+								onLongClick = onLongClick,
+								onLongClickLabel = label,
+								opens = item.ratingKey,
+							)
+						}
 					}
 				}
 			}
@@ -337,10 +345,14 @@ private fun GridRow(gutter: Dp, content: @Composable () -> Unit) {
 	) { content() }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResultRow(item: PlexItem, onClick: () -> Unit) {
+	TitleMenuBox(item, rememberTitleMenu(item)) { onLongClick, label ->
 	Row(
-		Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${item.title}", onClick = onClick).padding(horizontal = Space.inset, vertical = Space.s2),
+		Modifier.fillMaxWidth()
+			.combinedClickable(onClickLabel = "Open ${item.title}", onLongClickLabel = label, onLongClick = onLongClick, onClick = onClick)
+			.padding(horizontal = Space.inset, vertical = Space.s2),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		PlexArt(item.posterPath, 56.dp, 84.dp, Modifier.clip(RoundedCornerShape(Radius.control)))
@@ -348,5 +360,6 @@ private fun ResultRow(item: PlexItem, onClick: () -> Unit) {
 			Text(item.title, style = MaterialTheme.typography.titleMedium, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
 			Text(item.kindLine, style = MaterialTheme.typography.bodySmall, color = lucent.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
+	}
 	}
 }

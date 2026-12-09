@@ -22,9 +22,9 @@ import com.nphil.marquee.browse.BrowseEnvironment
 import com.nphil.marquee.browse.BrowsePlace
 import com.nphil.marquee.browse.WatchlistModel
 import com.nphil.marquee.ui.LocalNavigator
-import com.nphil.marquee.ui.browse.ActionMenu
 import com.nphil.marquee.ui.browse.ItemPoster
 import com.nphil.marquee.ui.browse.MenuAction
+import com.nphil.marquee.ui.browse.TitleMenu
 import com.nphil.marquee.ui.browse.PagedPosterGrid
 import com.nphil.marquee.ui.components.BackArrow
 import com.nphil.marquee.ui.components.BrowseScaffold
@@ -75,26 +75,18 @@ fun WatchlistScreen(env: BrowseEnvironment, place: BrowsePlace, onSignIn: () -> 
 					}
 				},
 			) { item, width ->
-				var menu by remember { mutableStateOf(false) }
 				val removable = item.guid != null
-				Box {
-					ItemPoster(
-						item = item,
-						width = width,
-						onClick = { navigator?.openWatchlistTitle(item) },
-						onLongClick = if (removable) ({ menu = true }) else null,
-						onLongClickLabel = if (removable) "More options" else null,
-					)
-					if (menu) {
-						ActionMenu(
-							expanded = true,
-							onDismiss = { menu = false },
-							actions = listOf(
-								MenuAction(R.drawable.ic_bookmark_remove, "Remove from Watchlist", destructive = true) { model.remove(item) },
-							),
-						)
-					}
-				}
+				// A catalogue title may not be on the server, so it opens by the Watchlist's rule and cannot be marked.
+				ItemPoster(
+					item = item,
+					width = width,
+					onClick = { navigator?.openWatchlistTitle(item) },
+					menu = TitleMenu(
+						goTo = { navigator?.openWatchlistTitle(item) },
+						mark = null,
+						extras = if (removable) listOf(MenuAction(R.drawable.ic_bookmark_remove, "Remove from Watchlist", destructive = true) { model.remove(item) }) else emptyList(),
+					),
+				)
 			}
 		}
 	}

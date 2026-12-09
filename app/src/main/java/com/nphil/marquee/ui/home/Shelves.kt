@@ -24,6 +24,8 @@ import com.nphil.marquee.core.spokenSummary
 import com.nphil.marquee.ui.browse.ActionMenu
 import com.nphil.marquee.ui.browse.ItemPoster
 import com.nphil.marquee.ui.browse.MenuAction
+import com.nphil.marquee.ui.browse.TitleMenu
+import com.nphil.marquee.ui.browse.TitleMenuBox
 import com.nphil.marquee.ui.components.EpisodeCard
 import com.nphil.marquee.ui.components.SectionHeader
 import com.nphil.marquee.ui.components.ShelfRow
@@ -98,8 +100,13 @@ private fun ContinueCard(
 	width: Dp,
 	actions: HomeActions,
 ) {
-	var menu by remember { mutableStateOf(false) }
-	Box {
+	val menu = TitleMenu(
+		goTo = actions.openKey,
+		// A watched card leaves the row at once; unwatching one that is not listed has nothing to leave.
+		mark = { watched -> if (watched) actions.markWatched(item, index) else actions.setWatched(false, item) },
+		extras = continueExtras(item, index, cards, actions),
+	)
+	TitleMenuBox(item, menu) { onLongClick, label ->
 		EpisodeCard(
 			title = item.posterTitle,
 			artPath = item.cardArtPath,
@@ -108,39 +115,16 @@ private fun ContinueCard(
 			progress = item.progress,
 			description = item.spokenSummary,
 			onClick = { actions.play(item) },
-			onLongClick = { menu = true },
-			onLongClickLabel = "More options",
+			onLongClick = onLongClick,
+			onLongClickLabel = label,
 			opens = item.ratingKey,
 		)
-		if (menu) {
-			ActionMenu(
-				expanded = true,
-				onDismiss = { menu = false },
-				actions = continueMenu(item, index, cards, actions),
-			)
-		}
 	}
 }
 
-private fun continueMenu(item: PlexItem, index: Int, cards: List<IndexedValue<PlexItem>>, actions: HomeActions): List<MenuAction> {
+private fun continueExtras(item: PlexItem, index: Int, cards: List<IndexedValue<PlexItem>>, actions: HomeActions): List<MenuAction> {
 	val show = item.grandparentRatingKey
 	return buildList {
-		// Named for where each goes: an episode card reaches its own page, its season's and its show's.
-		when (item.type) {
-			MediaType.Episode -> {
-				add(MenuAction(R.drawable.ic_info, "Go to Episode") { actions.openKey(item.ratingKey) })
-				item.parentRatingKey?.let { add(MenuAction(R.drawable.ic_info, "Go to Season") { actions.openKey(it) }) }
-				show?.let { add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(it) }) }
-			}
-			MediaType.Season -> {
-				add(MenuAction(R.drawable.ic_info, "Go to Season") { actions.openKey(item.ratingKey) })
-				item.parentRatingKey?.let { add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(it) }) }
-			}
-			MediaType.Show -> add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(item.ratingKey) })
-			MediaType.Movie -> add(MenuAction(R.drawable.ic_movie, "Go to Movie") { actions.openKey(item.ratingKey) })
-			else -> add(MenuAction(R.drawable.ic_info, "Details") { actions.openKey(item.ratingKey) })
-		}
-		add(MenuAction(R.drawable.ic_check_circle, "Mark Watched") { actions.markWatched(item, index) })
 		if (item.type == MediaType.Episode && show != null) {
 			add(MenuAction(R.drawable.ic_check_circle_filled, "Mark Show Watched") {
 				// Every card of the show leaves at once, as the server drops its Continue Watching entries.
@@ -171,34 +155,11 @@ internal fun PosterShelf(row: HomeRow, posterWidth: Dp, actions: HomeActions, mo
 	Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 		ShelfTitle(row.title, onSeeAll = seeAll, actions = actions, row = row)
 		ShelfRow(row.hub.items, key = { it.ratingKey }) { item ->
-			ShowMenuPoster(item, posterWidth, actions)
-		}
-	}
-}
-
-@Composable
-private fun ShowMenuPoster(item: PlexItem, width: Dp, actions: HomeActions) {
-	var menu by remember { mutableStateOf(false) }
-	val isShow = item.type == MediaType.Show
-	Box {
-		ItemPoster(
-			item = item,
-			width = width,
-			onClick = { actions.open(item) },
-			onLongClick = if (isShow) ({ menu = true }) else null,
-			onLongClickLabel = if (isShow) "More options" else null,
-		)
-		if (menu) {
-			ActionMenu(
-				expanded = true,
-				onDismiss = { menu = false },
-				actions = listOf(
-					if (item.isWatched) {
-						MenuAction(R.drawable.ic_radio_button_unchecked, "Mark Show Unwatched") { actions.setWatched(false, item) }
-					} else {
-						MenuAction(R.drawable.ic_check_circle, "Mark Show Watched") { actions.setWatched(true, item) }
-					},
-				),
+			ItemPoster(
+				item = item,
+				width = posterWidth,
+				onClick = { actions.open(item) },
+				menu = TitleMenu(actions.openKey, { watched -> actions.setWatched(watched, item) }),
 			)
 		}
 	}
@@ -213,26 +174,18 @@ internal fun WatchlistShelf(titles: List<PlexItem>, more: Boolean, posterWidth: 
 	Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 		ShelfTitle("Watchlist", onSeeAll = if (more) actions.seeAllWatchlist else null, actions = actions, row = null)
 		ShelfRow(titles, key = { it.ratingKey }) { item ->
-			var menu by remember { mutableStateOf(false) }
 			val removable = item.guid != null
-			Box {
-				ItemPoster(
-					item = item,
-					width = posterWidth,
-					onClick = { actions.openWatchlistTitle(item) },
-					onLongClick = if (removable) ({ menu = true }) else null,
-					onLongClickLabel = if (removable) "More options" else null,
-				)
-				if (menu) {
-					ActionMenu(
-						expanded = true,
-						onDismiss = { menu = false },
-						actions = listOf(
-							MenuAction(R.drawable.ic_bookmark_remove, "Remove from Watchlist", destructive = true) { actions.removeFromWatchlist(item) },
-						),
-					)
-				}
-			}
+			// A catalogue title may not be on the server, so it opens by the Watchlist's rule and cannot be marked.
+			ItemPoster(
+				item = item,
+				width = posterWidth,
+				onClick = { actions.openWatchlistTitle(item) },
+				menu = TitleMenu(
+					goTo = { actions.openWatchlistTitle(item) },
+					mark = null,
+					extras = if (removable) listOf(MenuAction(R.drawable.ic_bookmark_remove, "Remove from Watchlist", destructive = true) { actions.removeFromWatchlist(item) }) else emptyList(),
+				),
+			)
 		}
 	}
 }
