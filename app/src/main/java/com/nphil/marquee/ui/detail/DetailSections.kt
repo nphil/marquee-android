@@ -58,6 +58,8 @@ import com.nphil.marquee.core.SubtitleChoice
 import com.nphil.marquee.core.versionLabel
 import com.nphil.marquee.ui.Navigator
 import com.nphil.marquee.ui.browse.ItemPoster
+import com.nphil.marquee.ui.browse.TitleMenu
+import com.nphil.marquee.ui.browse.rememberTitleMenu
 import com.nphil.marquee.ui.components.LocalPlexImages
 import com.nphil.marquee.ui.components.PlexArt
 import com.nphil.marquee.ui.components.SectionHeader
@@ -379,6 +381,11 @@ fun LazyListScope.relatedSection(state: DetailState, navigator: Navigator) {
 						item = related,
 						width = ShelfPoster,
 						onClick = { if (external) navigator.openWatchlistTitle(related) else navigator.openItem(related.ratingKey) },
+						menu = if (external) {
+							TitleMenu(goTo = { navigator.openWatchlistTitle(related) }, mark = null)
+						} else {
+							rememberTitleMenu(related, goTo = navigator::openItem)
+						},
 					)
 				}
 			}

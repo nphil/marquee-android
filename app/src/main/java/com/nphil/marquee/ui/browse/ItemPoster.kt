@@ -32,32 +32,32 @@ internal fun ItemPoster(
 	modifier: Modifier = Modifier,
 	sort: Sort? = null,
 	clock: DayClock? = null,
-	onLongClick: (() -> Unit)? = null,
-	onLongClickLabel: String? = null,
+	menu: TitleMenu = rememberTitleMenu(item),
 ) {
 	val labels = LocalPosterLabels.current
 	val reserveLine = labels.reservesLine(sort)
 	val line = if (reserveLine) remember(item, labels, sort, clock) {
 		item.posterLine(labels, sort, clock)
 	} else null
-	PosterCard(
-		title = item.posterTitle,
-		artPath = item.posterPath,
-		width = width,
-		modifier = modifier,
-		line = line?.text,
-		reserveLine = reserveLine,
-		quietLine = line?.quiet == true,
-		progress = item.progress,
-		watched = item.showsWatched,
-		unwatchedCount = item.unwatchedBadge,
-		description = remember(item, line) {
-			if (line == null) item.spokenSummary else "${item.spokenSummary}, ${line.text}"
-		},
-		onClick = onClick,
-		onLongClick = onLongClick,
-		onLongClickLabel = onLongClickLabel,
-		opens = if (onClick == null) null else item.ratingKey,
-		showsTitle = labels.showsTitle,
-	)
+	TitleMenuBox(item, menu, modifier) { onLongClick, label ->
+		PosterCard(
+			title = item.posterTitle,
+			artPath = item.posterPath,
+			width = width,
+			line = line?.text,
+			reserveLine = reserveLine,
+			quietLine = line?.quiet == true,
+			progress = item.progress,
+			watched = item.showsWatched,
+			unwatchedCount = item.unwatchedBadge,
+			description = remember(item, line) {
+				if (line == null) item.spokenSummary else "${item.spokenSummary}, ${line.text}"
+			},
+			onClick = onClick,
+			onLongClick = onLongClick,
+			onLongClickLabel = label,
+			opens = if (onClick == null) null else item.ratingKey,
+			showsTitle = labels.showsTitle,
+		)
+	}
 }
