@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import com.nphil.marquee.MainActivity
@@ -71,7 +72,8 @@ class PlaybackCoordinator {
 			context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
 			PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
 		)
-		val made = MediaSession.Builder(context, engine).setSessionActivity(open).build()
+		// Stop from the lock screen or a headset ends no title: it pauses, and an engine that goes idle by itself is a fault to heal.
+		val made = MediaSession.Builder(context, StopPauses(engine)).setSessionActivity(open).build()
 		session = made
 		val running = service
 		if (running != null) {
@@ -109,4 +111,8 @@ class PlaybackCoordinator {
 			onRelease()
 		}
 	}
+}
+
+private class StopPauses(player: Player) : ForwardingPlayer(player) {
+	override fun stop() = pause()
 }

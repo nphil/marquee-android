@@ -90,13 +90,13 @@ class PlayerDockTest {
 	}
 
 	@Test
-	fun whatWasPlayingComesBackFullScreenAfterTheProcessRestarts() {
+	fun whatWasPlayingComesBackFullScreenWhereItWasAfterTheProcessRestarts() {
 		val saved = SavedStateHandle()
 		val request = PlayRequest.Title("42", fromStart = true, downloadId = "d1")
 		PlayerDock(saved).open(request)
 		val restored = PlayerDock(saved)
 		assertEquals(DockState.Full, restored.state)
-		assertEquals(request, restored.session?.request)
+		assertEquals("a rewatch from the start does not start over again", request.copy(fromStart = false), restored.session?.request)
 	}
 
 	@Test

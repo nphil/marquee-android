@@ -226,12 +226,13 @@ class PlayerModel(
 	private var generation = 0
 	private var onDeviceFailed = false
 	private var everReady = false
-	private val reconnection = StreamReconnect()
+	private val machine = TitleMachine()
 
-	/** From a failure to the restarted stream playing. No report goes out meanwhile, so the server sees neither a stop nor a stale position. */
-	private var reconnecting = false
+	/** From a failure to the restarted stream playing ([TitleMachine.recovering]). No report goes out meanwhile, so the server sees neither a stop nor a stale position. */
+	private val reconnecting get() = machine.recovering
 	private var reconnectBeganAt = 0L
 	private var reconnectJob: Job? = null
+	private var neighborsJob: Job? = null
 	private var watched = false
 	private var reporting = false
 	private var lastMs = 0L
@@ -335,6 +336,7 @@ class PlayerModel(
 			when (playbackState) {
 				Player.STATE_READY -> ready()
 				Player.STATE_ENDED -> ended()
+				Player.STATE_IDLE -> stopped()
 			}
 			offers.stateChanged(isPlaying)
 			report()
@@ -345,6 +347,7 @@ class PlayerModel(
 				DiagCategory.Player, if (playWhenReady) "play" else "pause",
 				"reason" to playReason(reason), "at" to movieMs() / 1000.0,
 			)
+			send(PlaybackEvent.PlayChanged(playWhenReady, byUser = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE))
 		}
 
 		override fun onTracksChanged(available: Tracks) {
@@ -365,6 +368,9 @@ class PlayerModel(
 
 		override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
 			tracks.reposition()
+			if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+				send(PlaybackEvent.Landed(generation, newPosition.positionMs + (origin * 1000).toLong()))
+			}
 		}
 
 		override fun onPlayerError(error: PlaybackException) = failed(error)
@@ -394,7 +400,10 @@ class PlayerModel(
 
 	internal fun setPlaying(playing: Boolean) {
 		if (castReceiver != null && canControl) {
-			if (castTransport?.setPlaying(playing) == true) playWhenReady = playing
+			if (castTransport?.setPlaying(playing) == true) {
+				playWhenReady = playing
+				send(PlaybackEvent.PlayChanged(playing, byUser = true))
+			}
 		} else {
 			val engine = player ?: return
 			playWhenReady = playing
@@ -531,11 +540,21 @@ class PlayerModel(
 			castSeekUntil = SystemClock.elapsedRealtime() + CAST_SEEK_SETTLE_MS
 			return true
 		}
-		val engine = player ?: return false
+		val engine = player
+		if (engine == null) {
+			// The stream is still opening: the newest seek is where it opens, and the one in flight is dropped.
+			if (phase != PlayerPhase.Starting) return false
+			send(PlaybackEvent.SeekRequested((target * 1000).toLong()))
+			Diag.info(DiagCategory.Player, "seek", "from" to movieMs() / 1000.0, "to" to target, "restarts" to true)
+			val autoplay = wantsPlay()
+			viewModelScope.launch { open(startAt = target, autoplay = autoplay) }
+			return true
+		}
 		val local = target - origin
 		val length = engine.duration.takeIf { it != C.TIME_UNSET }?.let { it / 1000.0 } ?: plan.duration
 		val inStream = stream?.kind == PlayStream.StreamKind.File || staysInStream(local, length)
 		seekedAt = SystemClock.elapsedRealtime()
+		send(PlaybackEvent.SeekRequested((target * 1000).toLong()))
 		Diag.info(DiagCategory.Player, "seek", "from" to movieMs() / 1000.0, "to" to target, "restarts" to !inStream)
 		if (inStream) {
 			engine.seekTo((maxOf(0.0, local) * 1000).toLong())
@@ -591,26 +610,33 @@ class PlayerModel(
 	/** Opens the title again from where it was, after a failure. */
 	fun retry() {
 		reconnectJob?.cancel()
-		reconnection.reset()
+		playWhenReady = true
+		send(PlaybackEvent.RetryPressed)
 		reopen()
 	}
 
+	/** Opens where the title is: the cast position, the playhead, or before the first start the checkpoint the machine holds (null: the server's saved place). */
 	private fun reopen() {
 		if (castReceiver != null && castTransport?.connecting != null) return
-		val at = if (isOffline && plan == null) null else
-			((if (castReceiver != null) castTransport?.positionMs else null) ?: movieMs()) / 1000.0
+		val ms = when {
+			isOffline && plan == null -> null
+			castReceiver != null && castTransport?.positionMs != null -> castTransport?.positionMs
+			plan != null || player != null -> movieMs()
+			else -> machine.checkpointMs
+		}
 		val autoplay = wantsPlay()
-		viewModelScope.launch { open(startAt = at, autoplay = autoplay) }
+		viewModelScope.launch { open(startAt = ms?.let { it / 1000.0 }, autoplay = autoplay) }
 	}
 
 	private suspend fun open(startAt: Double?, autoplay: Boolean = true) {
-		val gen = ++generation
+		val gen = replaceItem()
 		val receiver = castReceiver
 		if (receiver == null) cancelCastConnect()
 		val mediaIndex = plan?.mediaIndex
 		stopEngine(keepService = receiver == null && castSession == null)
 		if (startAt != null) lastMs = (startAt * 1000).toLong()
 		playWhenReady = autoplay
+		send(PlaybackEvent.PlayChanged(autoplay, byUser = true))
 		phase = PlayerPhase.Starting
 		openedAt = SystemClock.elapsedRealtime()
 		plannedAt = 0
@@ -637,7 +663,7 @@ class PlayerModel(
 			val kind = (e as? CoreException)?.kind
 			Diag.warning(DiagCategory.Player, "play.start.failed", "error" to (kind?.name ?: e.javaClass.simpleName))
 			if (gen == generation) {
-				if (receiver == null && reconnecting && kind == CoreException.Kind.Unreachable && reconnectOpen(startAt, autoplay)) return
+				if (receiver == null && reconnecting && kind == CoreException.Kind.Unreachable && healOpen(gen, startAt)) return
 				val message = when {
 					e is DownloadFailure -> e.message ?: "This download is unavailable."
 					isOffline -> "This download could not be opened."
@@ -814,10 +840,11 @@ class PlayerModel(
 					val autoplay = result.player == "playing"
 					val position = transport.positionMs ?: at
 					check(transport.activate())
-					val gen = ++generation
+					val gen = replaceItem()
 					stopEngine()
 					phase = PlayerPhase.Starting
 					playWhenReady = autoplay
+					send(PlaybackEvent.PlayChanged(autoplay, byUser = true))
 					castReceiver = receiver
 					receiverFailed = converted
 					trackStarted(cast.plan)
@@ -931,7 +958,7 @@ class PlayerModel(
 			is CastEvent.Switching -> {
 				event.positionMs?.let { lastMs = it }
 				queueStop()
-				generation++
+				replaceItem()
 				stopEngine()
 				phase = PlayerPhase.Starting
 				viewModelScope.launch {
@@ -1079,6 +1106,7 @@ class PlayerModel(
 		subtitle = if (chosen.item.grandparentTitle == null) null else listOfNotNull(chosen.item.episodeCode, chosen.item.title).joinToString(" · ")
 		durationMs = (chosen.duration * 1000).toLong()
 		lastMs = (chosen.startAt * 1000).toLong()
+		send(PlaybackEvent.Opened(generation, durationMs, lastMs))
 		tracks.begin(chosen, isFile = !hls, online = onlineSubtitleSource)
 		offers.configure(chosen, prefs.introSkipDelay, rule)
 		loadNeighbors(chosen)
@@ -1176,7 +1204,9 @@ class PlayerModel(
 	private fun uptime() = SystemClock.elapsedRealtime() / 1000.0
 
 	private fun ready() {
-		if (reconnecting) reconnected()
+		val resumed = reconnecting
+		send(PlaybackEvent.Landed(generation, movieMs()))
+		if (resumed) reconnected()
 		if (everReady) return
 		everReady = true
 		readyAt = SystemClock.elapsedRealtime()
@@ -1194,30 +1224,43 @@ class PlayerModel(
 		}
 	}
 
+	/**
+	 * The engine or the receiver says the item is over. Whether the title is over is [TitleMachine]'s to say, by the
+	 * stream's own length when the engine reports a complete one (a window still growing has none), not only Plex's.
+	 */
 	private fun ended() {
-		val upcoming = next.takeUnless { sleepsAtEnd }
+		val own = player?.takeIf { it.duration != C.TIME_UNSET && !it.isCurrentMediaItemDynamic }
+			?.let { it.duration + (origin * 1000).toLong() } ?: 0L
+		send(PlaybackEvent.Ended(generation, movieMs(), own, canReplan = castReceiver == null && stream?.kind == PlayStream.StreamKind.Hls))
+	}
+
+	/** The engine went idle with no error and nothing here asked it to: an unexpected stop, healed like a failure. */
+	private fun stopped() {
+		val engine = player ?: return
+		if (!everReady || engine.playerError != null || castReceiver != null) return
+		send(PlaybackEvent.Stopped(generation, movieMs()))
+	}
+
+	/** The title's end is confirmed: on to the next episode, or finished. */
+	private fun titleEnded() {
 		Diag.notice(
 			DiagCategory.Player, "ended",
-			"at" to movieMs() / 1000.0, "next" to upcoming?.ratingKey, "countdown" to offers.upNextCounting,
+			"at" to movieMs() / 1000.0, "next" to next?.ratingKey, "countdown" to offers.upNextCounting,
 		)
-		when {
-			upcoming == null -> finish()
-			offers.upNextCounting -> {
+		val gen = generation
+		viewModelScope.launch {
+			// The queue's neighbours may still be loading; going on is decided with them, not without.
+			withTimeoutOrNull(NEIGHBORS_WAIT_MS) { neighborsJob?.join() }
+			if (gen != generation) return@launch
+			val upcoming = next.takeUnless { sleepsAtEnd }
+			val playsNext = upcoming != null && !offers.upNextCounting && autoplayRule(offers.creditsDismissed).playsNextAtEnd
+			if (gen != generation) return@launch
+			val outcome = endOutcome(upcoming != null, sleepsAtEnd, offers.upNextCounting, playsNext)
+			if (upcoming != null && outcome == EndOutcome.Advance) {
 				markWatched()
 				go(upcoming)
-			}
-			else -> {
-				val gen = generation
-				viewModelScope.launch {
-					val playsNext = autoplayRule(offers.creditsDismissed).playsNextAtEnd
-					if (gen != generation) return@launch
-					if (playsNext) {
-						markWatched()
-						go(upcoming)
-					} else {
-						finish()
-					}
-				}
+			} else {
+				finish()
 			}
 		}
 	}
@@ -1225,7 +1268,60 @@ class PlayerModel(
 	private fun finish() {
 		markWatched()
 		offers.stop()
-		finished = true
+		close(CloseReason.TitleEnd)
+	}
+
+	/**
+	 * The one way the title closes: [CloseReason.User] by Close, Stop or a replacement, [CloseReason.TitleEnd] when it
+	 * ended, [CloseReason.SessionEnded] when the screen is destroyed under it. A stream or the picture-in-picture window
+	 * going away is not one.
+	 */
+	fun close(reason: CloseReason) {
+		if (machine.closed != null) return
+		perform(machine.handle(PlaybackEvent.CloseRequested(reason), now()))
+	}
+
+	private fun release(reason: CloseReason) {
+		Diag.notice(DiagCategory.Player, "close", "reason" to reason.label, "at" to movieMs() / 1000.0)
+		reconnectJob?.cancel()
+		when (reason) {
+			CloseReason.User -> setPlaying(false)
+			CloseReason.TitleEnd -> finished = true
+			CloseReason.SessionEnded -> Unit
+		}
+	}
+
+	private fun now() = SystemClock.elapsedRealtime()
+
+	private fun send(event: PlaybackEvent) = perform(machine.handle(event, now()))
+
+	/** Another stream of the same title: the position, the intent and the queue stay, and the events of the old one are ignored. */
+	private fun replaceItem(): Int {
+		generation++
+		send(PlaybackEvent.Replaced(generation))
+		return generation
+	}
+
+	private fun newTitle() {
+		generation++
+		send(PlaybackEvent.NewTitle(generation))
+	}
+
+	private fun perform(actions: List<PlaybackAction>) {
+		for (action in actions) when (action) {
+			is PlaybackAction.Heal -> heal(action)
+			is PlaybackAction.Resume -> resume(action)
+			is PlaybackAction.GiveUp -> fail(
+				when (action.reason) {
+					HealReason.PrematureEnd -> "The video stopped before its end."
+					HealReason.EngineStopped -> "Playback stopped."
+					else -> "This video could not be played."
+				},
+			)
+			is PlaybackAction.Finish -> titleEnded()
+			PlaybackAction.CancelHeal -> reconnectJob?.cancel()
+			is PlaybackAction.Release -> release(action.reason)
+		}
 	}
 
 	/** What the profile's autoplay rule does at the credits and at the end. A failed call leaves the card to a tap. */
@@ -1277,7 +1373,7 @@ class PlayerModel(
 		Diag.beginPlayback()
 		if (castReceiver == null) cancelCastConnect()
 		if (!isOffline) queueStop()
-		generation++
+		newTitle()
 		stopEngine(keepService = castReceiver == null)
 		if (isOffline) {
 			leaveDownload(time)
@@ -1334,7 +1430,7 @@ class PlayerModel(
 			offers.follow(next.takeUnless { sleepsAtEnd })
 			return
 		}
-		viewModelScope.launch {
+		neighborsJob = viewModelScope.launch {
 			val found = attempt("queue") { server, remembered -> container.core.playNeighbors(server, remembered, chosen.session) }
 			if (neighborsOf != chosen.item.ratingKey || neighborsSession != chosen.session) return@launch
 			next = found?.next
@@ -1384,55 +1480,71 @@ class PlayerModel(
 		val chosen = plan
 		Diag.warning(DiagCategory.Player, "play.failed", "code" to error.errorCodeName, "route" to chosen?.route?.kind?.name)
 		if (enhance.failed(error)) return
-		if (reconnect(error)) return
-		if (!isOffline && chosen?.route?.kind == RouteKind.DirectPlay && !onDeviceFailed) {
+		val canFallBack = !isOffline && chosen?.route?.kind == RouteKind.DirectPlay && !onDeviceFailed
+		val healable = (everReady || reconnecting) && castReceiver == null
+		val healing = if (healable) {
+			healPlan(error.errorCode, StreamReconnect.httpStatus(error), stream?.kind == PlayStream.StreamKind.Hls, canFallBack)
+		} else {
+			null
+		}
+		if (healing != null) {
+			// Read while the failed player still holds the position.
+			val actions = machine.handle(PlaybackEvent.Failed(generation, healing, movieMs()), now())
+			if (actions.none { it is PlaybackAction.GiveUp }) {
+				perform(actions)
+				return
+			}
+		}
+		if (canFallBack) {
 			// The tablet could not play the file itself: the server converts it, from where it stopped.
 			onDeviceFailed = true
 			fallback = "The tablet could not play the file (${error.errorCodeName}); the server converts it from where it stopped."
 			val at = movieMs() / 1000.0
+			val autoplay = wantsPlay()
 			Diag.notice(DiagCategory.Player, "fallback", "code" to error.errorCodeName, "at" to at)
-			viewModelScope.launch { open(startAt = at) }
+			viewModelScope.launch { open(startAt = at, autoplay = autoplay) }
 		} else {
 			fail("This video could not be played.")
 		}
 	}
 
+	/** A new session that could not reach the server is tried again within the same budget. False when the budget is spent. */
+	private fun healOpen(gen: Int, startAt: Double?): Boolean {
+		val plan = HealPlan(HealReason.Unreachable, replan = true)
+		val actions = machine.handle(PlaybackEvent.Failed(gen, plan, ((startAt ?: 0.0) * 1000).toLong()), now())
+		if (actions.none { it is PlaybackAction.Heal }) return false
+		perform(actions)
+		return true
+	}
+
 	/**
-	 * A stream that fails while it plays starts again at the last played position, after a growing wait, and shows as
-	 * buffering throughout: on the same player, or by a new session when the server lost the conversion. False when
-	 * the failure is a refusal that stays or the budget is spent, and the failure then takes the way it always did.
+	 * One recovery attempt, shown as buffering: the title resumes at the checkpoint after a growing wait, on the same
+	 * player or by a new session when the server lost the conversion.
 	 */
-	private fun reconnect(error: PlaybackException): Boolean {
-		val chosen = plan ?: return false
-		val engine = player ?: return false
-		if ((!everReady && !reconnecting) || isOffline || castReceiver != null) return false
-		val status = StreamReconnect.httpStatus(error)
-		val replan = stream?.kind == PlayStream.StreamKind.Hls && StreamReconnect.sessionLost(status)
-		if (!replan && !StreamReconnect.isRetryable(error.errorCode, status)) return false
-		// Read while the failed player still holds the position.
-		val at = movieMs()
-		val now = SystemClock.elapsedRealtime()
-		val step = reconnection.failed(now) as? StreamReconnect.Step.Reconnect
-		if (step == null) {
-			reconnecting = false
-			return false
-		}
+	private fun heal(action: PlaybackAction.Heal) {
 		Diag.warning(
-			DiagCategory.Player, "stream.reconnect",
-			"n" to step.attempt, "after" to step.afterMs / 1000.0, "reason" to "${error.errorCodeName} ${status ?: ""}".trim(),
-			"route" to chosen.route.kind.name, "at" to at / 1000.0,
+			DiagCategory.Player, "heal",
+			"reason" to action.reason.label, "at" to action.atMs / 1000.0, "n" to action.attempt,
+			"after" to action.afterMs / 1000.0, "route" to plan?.route?.kind?.name,
 		)
-		if (!reconnecting) reconnectBeganAt = now
-		reconnecting = true
+		if (action.attempt == 1) reconnectBeganAt = now()
 		isBuffering = true
 		reconnectJob?.cancel()
-		val gen = generation
 		reconnectJob = viewModelScope.launch {
-			delay(step.afterMs)
-			if (gen != generation) return@launch
-			if (replan) open(startAt = at / 1000.0, autoplay = wantsPlay()) else reprepare(engine, chosen, at)
+			delay(action.afterMs)
+			send(PlaybackEvent.HealDue(action.item, action.attempt))
 		}
-		return true
+	}
+
+	private fun resume(action: PlaybackAction.Resume) {
+		val engine = player
+		val chosen = plan
+		if (action.replan || engine == null || chosen == null || castReceiver != null) {
+			viewModelScope.launch { open(startAt = action.atMs / 1000.0, autoplay = action.play) }
+		} else {
+			engine.playWhenReady = action.play
+			reprepare(engine, chosen, action.atMs)
+		}
 	}
 
 	/** The same stream again on the same player, from [atMs] on the title's clock. */
@@ -1447,33 +1559,15 @@ class PlayerModel(
 		engine.prepare()
 	}
 
-	/** A new session that could not reach the server is tried again within the same budget. */
-	private fun reconnectOpen(startAt: Double?, autoplay: Boolean): Boolean {
-		val step = reconnection.failed(SystemClock.elapsedRealtime()) as? StreamReconnect.Step.Reconnect ?: return false
-		Diag.warning(
-			DiagCategory.Player, "stream.reconnect",
-			"n" to step.attempt, "after" to step.afterMs / 1000.0, "reason" to "server unreachable",
-			"route" to plan?.route?.kind?.name, "at" to startAt,
-		)
-		reconnectJob = viewModelScope.launch {
-			delay(step.afterMs)
-			open(startAt, autoplay)
-		}
-		return true
-	}
-
 	private fun reconnected() {
-		reconnecting = false
-		reconnection.landed(movieMs())
 		Diag.notice(
 			DiagCategory.Player, "stream.reconnected",
-			"n" to reconnection.attempts, "at" to movieMs() / 1000.0, "ms" to SystemClock.elapsedRealtime() - reconnectBeganAt,
+			"n" to machine.attempts, "at" to movieMs() / 1000.0, "ms" to now() - reconnectBeganAt,
 			"route" to plan?.route?.kind?.name,
 		)
 	}
 
 	private fun fail(message: String) {
-		reconnecting = false
 		reconnectJob?.cancel()
 		// Reads the position while the player still exists, so Try Again and the final stop know where it was.
 		movieMs()
@@ -1519,7 +1613,7 @@ class PlayerModel(
 			while (true) {
 				delay(REPORT_INTERVAL_MS)
 				report()
-				reconnection.playing(movieMs())
+				send(PlaybackEvent.Ticked(generation, movieMs(), steady()))
 				val chosen = plan
 				if (chosen != null && chosen.duration > 0 && movieMs() >= chosen.duration * WATCHED_AT * 1000) markWatched()
 				offers.tick(movieMs() / 1000.0)
@@ -1698,6 +1792,11 @@ class PlayerModel(
 	override fun onCleared() {
 		val time = ((if (castReceiver != null) castTransport?.positionMs else null) ?: movieMs()).toInt()
 		generation++
+		if (machine.closed == null) {
+			// The screen is gone and nothing closed the title first: not the person's choice (Close and replacements close it as user).
+			machine.handle(PlaybackEvent.CloseRequested(CloseReason.SessionEnded), now())
+			Diag.notice(DiagCategory.Player, "close", "reason" to CloseReason.SessionEnded.label, "at" to time / 1000.0, "source" to "release")
+		}
 		cancelHandoff()
 		castTransport?.playerClosed(castEvents)
 		stopEngine()
@@ -1726,6 +1825,7 @@ class PlayerModel(
 		const val CAST_PROGRESS_INTERVAL_MS = 500L
 		const val CAST_SEEK_SETTLE_MS = 2_000L
 		const val START_DEADLINE_MS = 30_000L
+		const val NEIGHBORS_WAIT_MS = 3_000L
 		const val SKIP_SETTLE_MS = 400L
 		const val SKIP_FEEDBACK_MS = 700L
 

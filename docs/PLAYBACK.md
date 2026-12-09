@@ -1,0 +1,56 @@
+# Playback on Android
+
+The contract is `docs/PLAYBACK-STATES.md` in the marquee-ios repository (the same file ships in `core/docs`): the
+states a title can be in, who may change each, and the fixture families every platform replays. This page names what
+owns each part on Android and where Android differs.
+
+## Owners
+
+| Part | Owner |
+| --- | --- |
+| Decisions (close, titleEnd, recovery, intent, checkpoint) | `TitleMachine` in `playback/TitleMachine.kt`: state and events in, actions out, no Android types, unit tested on a fake clock |
+| Running the actions, engine, cast, reports | `PlayerModel` |
+| Backoff budget | `StreamReconnect` |
+| Which errors heal | `healPlan` |
+| Where the picture is (full screen, mini, PiP, background) | `PlayerDock`, `DockMotion`, `BackgroundPlaybackEffect`: presentation only, never an event that closes |
+| Lock screen and headset controls | `PlaybackCoordinator`: the session's Stop pauses |
+
+## Rules
+
+- A title closes by `CloseReason.User` (Close, a replacement), `CloseReason.TitleEnd`, or `CloseReason.SessionEnded`
+  (the screen was destroyed or the session cleared under it: not the person's choice). `PlayerModel.close` logs
+  `player close reason=…` and runs once.
+- The item's end is the title's end when it is the current item, no seek is still to land, and the clock is within 2 s
+  of the stream's own length: the engine's duration, when it is known and the window is complete (not growing).
+  Plex's listed length is used only when the engine has none, and can run past the stream. With no length at all an
+  authoritative end is enough. A short title accepts half its length at most.
+- Backstop: an end far from the length that comes back at the same place (within 1 s) after a heal, and again after a
+  second heal by a new session, is the stream's end. A cut that survives two fresh streams is not a hiccup, and the
+  title goes on to the next episode instead of ending in Retry and Close.
+- A route, quality, audio or far-seek replacement keeps position, intent and queue; events of the replaced item are
+  ignored.
+- A premature end, a failed item and an engine that went idle by itself resume at the checkpoint (the pending seek,
+  else the last confirmed time) after 1, 2, 4 and 8 s, within the 15 s budget of `StreamReconnect` plus the load
+  retries of the stream, so about 30 s. 20 s of steady play restarts the budget. Past it Retry and Close show and the
+  checkpoint stays. Each attempt logs one `player heal reason=… at=…` line.
+- A pause, a newer seek and Close beat a recovery. A pause set by an interruption (audio focus, headphones out) is not
+  resumed over.
+- Which errors heal: the link (network, timeouts, 5xx), a lost conversion (HLS 404 or 410, by a new session), the
+  device's audio output failing, and a decoder failing once the server's conversion was tried. A decoder failure on
+  a direct play goes to the server's conversion first. A refusal that stays (401, 403) or an unsupported file does
+  not heal.
+- Audio focus: Media3 requests it again on every `play()`, so a heal's `play()` takes it back.
+
+## Replays
+
+`PlaybackReplayTest` replays these families as events: `ApothecaryS2E24`, `OPMS1E9`, `LastEpisode`, `CrashResume`,
+`BluetoothInterruption` and `PiPFarSeek`. `RewatchResume` and `CrashResume` also run through
+`PlayerDockTest` (a restored request never restarts from the beginning). `OPMS3E4` (rejected audio) is
+`healPlan`'s decoder case. `PiPOrientation` is a manifest and activity matter with no decision logic.
+
+## Known limits
+
+- Silent audio with no engine error, and a frozen picture, are not detected: the engine reports neither.
+- The activity being destroyed without a configuration change (the system reclaiming it) clears the player's model;
+  `onCleared` logs `player close reason=sessionEnded source=release`. The title then comes back from the saved request.
+- Picture-in-picture pauses when its window is dismissed (`ON_STOP`); it does not close the title.
