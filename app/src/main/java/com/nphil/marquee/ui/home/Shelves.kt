@@ -33,6 +33,8 @@ import com.nphil.marquee.ui.theme.Space
 @Stable
 class HomeActions(
 	val open: (PlexItem) -> Unit,
+	/** Opens the page of the title with this key: a card's own, its season's or its show's. */
+	val openKey: (String) -> Unit,
 	/** Plays the title, where it was left. */
 	val play: (PlexItem) -> Unit,
 	val openWatchlistTitle: (PlexItem) -> Unit,
@@ -123,7 +125,21 @@ private fun ContinueCard(
 private fun continueMenu(item: PlexItem, index: Int, cards: List<IndexedValue<PlexItem>>, actions: HomeActions): List<MenuAction> {
 	val show = item.grandparentRatingKey
 	return buildList {
-		add(MenuAction(R.drawable.ic_info, "Details") { actions.open(item) })
+		// Named for where each goes: an episode card reaches its own page, its season's and its show's.
+		when (item.type) {
+			MediaType.Episode -> {
+				add(MenuAction(R.drawable.ic_info, "Go to Episode") { actions.openKey(item.ratingKey) })
+				item.parentRatingKey?.let { add(MenuAction(R.drawable.ic_info, "Go to Season") { actions.openKey(it) }) }
+				show?.let { add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(it) }) }
+			}
+			MediaType.Season -> {
+				add(MenuAction(R.drawable.ic_info, "Go to Season") { actions.openKey(item.ratingKey) })
+				item.parentRatingKey?.let { add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(it) }) }
+			}
+			MediaType.Show -> add(MenuAction(R.drawable.ic_tv, "Go to Show") { actions.openKey(item.ratingKey) })
+			MediaType.Movie -> add(MenuAction(R.drawable.ic_movie, "Go to Movie") { actions.openKey(item.ratingKey) })
+			else -> add(MenuAction(R.drawable.ic_info, "Details") { actions.openKey(item.ratingKey) })
+		}
 		add(MenuAction(R.drawable.ic_check_circle, "Mark Watched") { actions.markWatched(item, index) })
 		if (item.type == MediaType.Episode && show != null) {
 			add(MenuAction(R.drawable.ic_check_circle_filled, "Mark Show Watched") {

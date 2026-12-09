@@ -84,6 +84,7 @@ fun HomeScreen(
 	val actions = remember(model, navigator) {
 		HomeActions(
 			open = { navigator?.openItem(it.ratingKey) },
+			openKey = { navigator?.openItem(it) },
 			play = { navigator?.openPlayer(it) },
 			openWatchlistTitle = { navigator?.openWatchlistTitle(it) },
 			seeAll = { row ->
