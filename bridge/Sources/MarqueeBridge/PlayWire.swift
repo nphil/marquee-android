@@ -17,6 +17,8 @@ struct StartCall: Decodable {
     /// Where to start; nil resumes from the server's place.
     let startAt: Double?
     let fromStart: Bool?
+    /// The item was reached by going on from another (Up Next, binge, Next): a watched one starts over.
+    let continuing: Bool?
     let mediaIndex: Int?
     let recordingMediaID: Int?
     let quality: QualitySetting

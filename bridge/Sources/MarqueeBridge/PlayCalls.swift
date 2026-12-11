@@ -258,6 +258,11 @@ enum PlayCalls {
         if let startAt = call.startAt { return max(0, startAt) }
         if call.fromStart == true { return 0 }
         let offset = Double(item.viewOffset) / 1000
+        if call.continuing == true {
+            return PlaybackLifecycle.continuingOffset(
+                offset: offset, duration: duration, viewCount: item.viewCount,
+                endingCreditsStart: item.endingCredits.map { Double($0.start) / 1000 })
+        }
         return offset > 0 && (duration == 0 || offset < duration * 0.95) ? offset : 0
     }
 

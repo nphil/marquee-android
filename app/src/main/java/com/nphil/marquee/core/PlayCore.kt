@@ -51,6 +51,8 @@ internal data class StartRequest(
 	/** Where to start, in seconds; null resumes from the server's place. */
 	val startAt: Double? = null,
 	val fromStart: Boolean? = null,
+	/** Reached by going on from another item: a watched one starts over. */
+	val continuing: Boolean? = null,
 	val mediaIndex: Int? = null,
 	/** [QualityPreset.AUTO], 0 for Original, or a ceiling in kbit/s. */
 	val quality: Int,

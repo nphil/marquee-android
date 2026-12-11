@@ -130,6 +130,8 @@ class PlayerModel(
 	downloadId: String? = null,
 	private var recordingMediaID: Int? = null,
 ) : ViewModel() {
+	/** The open title was reached by going on from another, not picked: set by [go]. */
+	private var continuing = false
 	private val app = context.applicationContext
 	private val factory = PlaybackFactory(app, http)
 
@@ -685,6 +687,7 @@ class PlayerModel(
 			session = session,
 			startAt = startAt,
 			fromStart = if (startAt == null && fromStart) true else null,
+			continuing = continuing.takeIf { it },
 			mediaIndex = mediaIndex,
 			quality = quality,
 			savesData = prefs.savesData,
@@ -759,6 +762,7 @@ class PlayerModel(
 			session = playSession,
 			startAt = startAt,
 			fromStart = (startAt == null && fromStart).takeIf { it },
+			continuing = continuing.takeIf { it },
 			mediaIndex = mediaIndex,
 			quality = quality,
 			directPlay = prefs.directPlay,
@@ -1258,7 +1262,7 @@ class PlayerModel(
 			val outcome = endOutcome(upcoming != null, sleepsAtEnd, offers.upNextCounting, playsNext)
 			if (upcoming != null && outcome == EndOutcome.Advance) {
 				markWatched()
-				go(upcoming)
+				go(upcoming, goingOn = true)
 			} else {
 				finish()
 			}
@@ -1346,7 +1350,7 @@ class PlayerModel(
 		val upcoming = next ?: return
 		// Going on from the credits counts as having watched the episode.
 		if (offers.offer is Offer.UpNext) markWatched()
-		go(upcoming)
+		go(upcoming, goingOn = true)
 	}
 
 	/**
@@ -1365,7 +1369,7 @@ class PlayerModel(
 	}
 
 	/** Plays [target] in this player's place: the title stops where it is, and the session and its queue carry on. */
-	private fun go(target: PlexItem, restart: Boolean = false) {
+	private fun go(target: PlexItem, restart: Boolean = false, goingOn: Boolean = false) {
 		if (isOffline && localNext == null) return
 		val time = movieMs().toInt()
 		Diag.notice(DiagCategory.Player, "go", "item" to target.ratingKey, "from" to ratingKey, "at" to time / 1000.0)
@@ -1387,6 +1391,7 @@ class PlayerModel(
 		ratingKey = target.ratingKey
 		titleKey = target.grandparentRatingKey ?: target.ratingKey
 		fromStart = restart
+		continuing = goingOn
 		recordingMediaID = null
 		plan = null
 		stream = null
