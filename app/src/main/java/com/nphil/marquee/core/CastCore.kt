@@ -15,6 +15,7 @@ internal class CastStartRequest(
 	val session: String?,
 	val startAt: Double?,
 	val fromStart: Boolean?,
+	val continuing: Boolean? = null,
 	val mediaIndex: Int?,
 	val quality: Int,
 	val directPlay: DirectPlayMode,
