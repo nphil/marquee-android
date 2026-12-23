@@ -15,11 +15,11 @@ class TunerTakeoverTest {
 	fun onlyThisClientsRecentEntryMatches() {
 		val body = status(
 			"""{"ip":"192.0.2.9","name":"NatePad","by":"Kitchen iPad","byKind":"app","at":${now - 10_000},"channel":"2.1"},
-			{"name":"nphil’s iPhone","by":"","byKind":"tv","at":${now - 5_000}},
+			{"name":"Nphil’s iPhone","by":"","byKind":"tv","at":${now - 5_000}},
 			{"name":"NatePad","by":"Old","byKind":"app","at":${now - 70_000}}""",
 		)
 		assertEquals("Kitchen iPad is now using the TV tuner.", TunerTakeover.match(body, " NatePad ", now)?.message)
-		assertEquals("The TV is now using its tuner.", TunerTakeover.match(body, "nphil’s iPhone", now)?.message)
+		assertEquals("The TV is now using its tuner.", TunerTakeover.match(body, "Nphil’s iPhone", now)?.message)
 		assertNull(TunerTakeover.match(body, "Other", now))
 		assertNull(TunerTakeover.match(body, "NatePad", now + 120_000))
 	}

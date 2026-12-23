@@ -42,7 +42,7 @@ class DownloadRangeTest {
 
 	@Test
 	fun transferPreservesTheNonAsciiPlexDeviceName() {
-		val device = "nphil’s Pad"
+		val device = "Nphil’s Pad"
 		val request = downloadRequest("https://plex.example.test/media", mapOf("X-Plex-Device-Name" to device)).build()
 		assertEquals(device, request.header("X-Plex-Device-Name"))
 	}

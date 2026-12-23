@@ -75,9 +75,9 @@ class DiagTextTest {
 	fun namesFallBackToTheProfileAndTheKindOfDevice() {
 		assertEquals("Android tablet", DiagNames.default(null, true))
 		assertEquals("Android phone", DiagNames.default("  ", false))
-		assertEquals("nphil’s tablet", DiagNames.default("nphil", true))
-		assertEquals("Lounge", DiagNames.device(" Lounge ", "nphil", true))
-		assertEquals("nphil’s tablet", DiagNames.device("", "nphil", true))
+		assertEquals("Nphil’s tablet", DiagNames.default("Nphil", true))
+		assertEquals("Lounge", DiagNames.device(" Lounge ", "Nphil", true))
+		assertEquals("Nphil’s tablet", DiagNames.device("", "Nphil", true))
 		assertEquals("Marquee 0.2.0 · Lounge", DiagNames.title("0.2.0", "Lounge"))
 	}
 }

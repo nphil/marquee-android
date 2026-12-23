@@ -72,7 +72,7 @@ class NativeTransport(private val client: OkHttpClient, private val sink: Sink =
 			.followSslRedirects(!restricted)
 			.build()
 		val headers = Headers.Builder().apply {
-			// Device names such as "nphil’s Pad" go out as they are, as URLSession sends them.
+			// Device names such as "Nphil’s Pad" go out as they are, as URLSession sends them.
 			wire.headers.forEach { (name, value) -> addUnsafeNonAscii(name, value) }
 		}.build()
 		val requestBody = when {
