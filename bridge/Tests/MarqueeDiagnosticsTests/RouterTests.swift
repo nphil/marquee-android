@@ -94,10 +94,10 @@ extension Diagnostics {
             try await r.start(offset: 3600)
             try await r.events([RouterHarness.event(
                 "http", level: 2, category: "net", at: RouterHarness.born + 12_500,
-                [["status", 200], ["ok", true], ["ms", 12.5], ["note", NSNull()], ["path", "/library/sections"], ["who", "Indigo Moon"]]
+                [["status", 200], ["ok", true], ["ms", 12.5], ["note", NSNull()], ["path", "/library/sections"], ["who", "Indigo Lane"]]
             )])
             #expect(try await r.journal() == [
-                "23:13:32.500 +12.5s N net http status=200 ok=yes ms=12.5 note=- path=/library/sections who=\"Indigo Moon\"",
+                "23:13:32.500 +12.5s N net http status=200 ok=yes ms=12.5 note=- path=/library/sections who=\"Indigo Lane\"",
             ])
         }
 

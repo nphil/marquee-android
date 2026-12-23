@@ -19,9 +19,9 @@ extension Diagnostics {
         @Test func aLineCarriesTheDeviceClockUptimeLevelCategoryNameAndFields() async {
             let h = Harness(offset: 3600)
             h.executor.advance(by: 12.5)
-            h.note("open", .notice, .net, ["status": 200, "ok": true, "path": "/library/sections", "who": "Indigo Moon", "gone": nil])
+            h.note("open", .notice, .net, ["status": 200, "ok": true, "path": "/library/sections", "who": "Indigo Lane", "gone": nil])
             #expect(await h.journalLines() == [
-                "23:13:32.500 +12.5s N net open status=200 ok=yes path=/library/sections who=\"Indigo Moon\" gone=-",
+                "23:13:32.500 +12.5s N net open status=200 ok=yes path=/library/sections who=\"Indigo Lane\" gone=-",
             ])
         }
 
