@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +46,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
+import com.nphil.marquee.core.SeerrBadge
 import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.SeerrPlexLookup
 import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.ErrorLine
@@ -76,6 +82,13 @@ internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, 
 	val model = viewModel { TitleModel(container.seerr, kind, tmdbId) }
 	val state by model.state.collectAsStateWithLifecycle()
 	var requesting by rememberSaveable { mutableStateOf(false) }
+	val plex by model.plex.collectAsStateWithLifecycle()
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	val details = (state as? TitleModel.State.Loaded)?.details
+	LaunchedEffect(details) {
+		// Stops with the page, and while the app is in the background.
+		if (details != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.findInPlex(details) }
+	}
 	BrowseScaffold(
 		topBar = {
 			TopAppBar(
@@ -103,7 +116,7 @@ internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, 
 					)
 				}
 				is TitleModel.State.Loaded -> {
-					TitlePage(shown.details, wide, maxWidth, padding.calculateBottomPadding()) { requesting = true }
+					TitlePage(shown.details, plex, wide, maxWidth, padding.calculateBottomPadding()) { requesting = true }
 					if (requesting && shown.details.canRequestAny) {
 						RequestSheet(
 							details = shown.details,
@@ -122,8 +135,14 @@ internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, 
 }
 
 @Composable
-private fun TitlePage(details: SeerrDetails, wide: Boolean, windowWidth: Dp, bottom: Dp, onRequest: () -> Unit) {
+private fun TitlePage(
+	details: SeerrDetails, plex: SeerrPlexLookup?, wide: Boolean, windowWidth: Dp, bottom: Dp, onRequest: () -> Unit,
+) {
 	val title = details.title
+	// A link naming this server opens at once; the lookup's answer replaces it.
+	val ratingKey = if (plex != null) plex.ratingKey else details.plexLink?.takeIf { it.confirmed }?.ratingKey
+	// Seerr can call a title available before the library lists it.
+	val waiting = plex != null && plex.ratingKey == null
 	val meta = remember(details) { RequestsRules.metaLine(details) }
 	// The art is asked of TMDB at the pixels it takes, so it needs the width it will be drawn at.
 	val column = windowWidth - Space.inset * 2
@@ -137,8 +156,8 @@ private fun TitlePage(details: SeerrDetails, wide: Boolean, windowWidth: Dp, bot
 				TmdbArt(title.posterPath, POSTER_PANE, posterHeight(POSTER_PANE), Modifier.clip(RoundedCornerShape(Radius.tile)))
 				Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
 					Banner(title.backdropPath, minOf(column - POSTER_PANE - Space.s6, 640.dp))
-					Header(details, meta)
-					Actions(details, onRequest)
+					Header(details, meta, waiting)
+					Actions(details, ratingKey, onRequest)
 					Notes(details)
 				}
 			}
@@ -146,9 +165,9 @@ private fun TitlePage(details: SeerrDetails, wide: Boolean, windowWidth: Dp, bot
 			Banner(title.backdropPath, column)
 			Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
 				TmdbArt(title.posterPath, COMPACT_POSTER, posterHeight(COMPACT_POSTER), Modifier.clip(RoundedCornerShape(Radius.tile)))
-				Column(Modifier.weight(1f)) { Header(details, meta) }
+				Column(Modifier.weight(1f)) { Header(details, meta, waiting) }
 			}
-			Actions(details, onRequest)
+			Actions(details, ratingKey, onRequest)
 			Notes(details)
 		}
 		Box(Modifier.padding(bottom = bottom + Space.inset))
@@ -163,7 +182,7 @@ private fun Banner(path: String?, width: Dp) {
 }
 
 @Composable
-private fun Header(details: SeerrDetails, meta: String) {
+private fun Header(details: SeerrDetails, meta: String, waiting: Boolean) {
 	Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
 		Text(
 			details.title.name,
@@ -172,17 +191,24 @@ private fun Header(details: SeerrDetails, meta: String) {
 			modifier = Modifier.semantics { heading() },
 		)
 		if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
-		details.status?.let { StatusLine(it.badge, suffix = it.requestedBy?.let { name -> "Requested by $name" }) }
-		details.status4K?.let { StatusLine(it.badge, prefix = "4K", suffix = it.requestedBy?.let { name -> "Requested by $name" }) }
+		details.status?.let { StatusLine(it.badge.listed(!waiting), suffix = it.requestedBy?.let { name -> "Requested by $name" }) }
+		details.status4K?.let { StatusLine(it.badge.listed(!waiting), prefix = "4K", suffix = it.requestedBy?.let { name -> "Requested by $name" }) }
 	}
 }
 
+/** A title Seerr calls available that the library does not list yet says so instead. */
+private fun SeerrBadge.listed(listed: Boolean): SeerrBadge =
+	if (listed || (name != "available" && name != "partiallyAvailable")) {
+		this
+	} else {
+		SeerrBadge("approved", "Waiting for Plex to list it…")
+	}
+
 @Composable
-private fun Actions(details: SeerrDetails, onRequest: () -> Unit) {
-	val plex = details.plexItem
+private fun Actions(details: SeerrDetails, ratingKey: String?, onRequest: () -> Unit) {
 	val navigator = LocalNavigator.current
 	val request = details.canRequestAny
-	val open = plex != null && navigator != null
+	val open = ratingKey != null && navigator != null
 	if (!request && !open) return
 	Column(Modifier.widthIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
 		if (request) {
@@ -190,9 +216,9 @@ private fun Actions(details: SeerrDetails, onRequest: () -> Unit) {
 				Text("Request", style = MaterialTheme.typography.labelLarge)
 			}
 		}
-		if (plex != null && navigator != null) {
+		if (ratingKey != null && navigator != null) {
 			FilledTonalButton(
-				onClick = { navigator.openItem(plex.ratingKey) },
+				onClick = { navigator.openItem(ratingKey) },
 				modifier = Modifier.fillMaxWidth().heightIn(min = Size.target),
 			) { Text("Open in Plex", style = MaterialTheme.typography.labelLarge) }
 		}

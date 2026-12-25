@@ -89,8 +89,13 @@ data class SeerrRequest(
 @Serializable
 data class SeerrStatus(val badge: SeerrBadge, val requestedBy: String? = null)
 
+/** The Plex item Seerr links a title to; [confirmed] when the link names the signed-in server. */
 @Serializable
-data class SeerrPlexItem(val ratingKey: String)
+data class SeerrPlexLink(val ratingKey: String, val confirmed: Boolean)
+
+/** What [seerrFind] answers: the library's item, or how long until it is worth asking again. */
+@Serializable
+data class SeerrPlexLookup(val ratingKey: String? = null, val retryAfterMs: Long? = null)
 
 /** A title page, with the account's rules already applied. */
 @Serializable
@@ -108,8 +113,9 @@ data class SeerrDetails(
 	val seasonChoices4K: List<SeerrSeason> = emptyList(),
 	val partialRequests: Boolean = true,
 	val watchlistAddRequests: Boolean = false,
-	/** The title on the signed-in Plex server, when Seerr links it there. */
-	val plexItem: SeerrPlexItem? = null,
+	/** Seerr calls the title available, so the Plex library should hold it: [seerrFind] gets the item. */
+	val inPlex: Boolean = false,
+	val plexLink: SeerrPlexLink? = null,
 ) {
 	/** Whether either quality can be requested: the Request button. */
 	val canRequestAny: Boolean get() = canRequest || canRequest4K

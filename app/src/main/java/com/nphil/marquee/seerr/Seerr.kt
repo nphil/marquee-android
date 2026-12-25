@@ -13,6 +13,8 @@ import com.nphil.marquee.core.SeerrLink
 import com.nphil.marquee.core.SeerrNamed
 import com.nphil.marquee.core.SeerrPage
 import com.nphil.marquee.core.SeerrParsed
+import com.nphil.marquee.core.SeerrPlexLink
+import com.nphil.marquee.core.SeerrPlexLookup
 import com.nphil.marquee.core.SeerrProvider
 import com.nphil.marquee.core.SeerrReply
 import com.nphil.marquee.core.SeerrRequest
@@ -21,6 +23,7 @@ import com.nphil.marquee.core.seerrBrowse
 import com.nphil.marquee.core.seerrCatalogue
 import com.nphil.marquee.core.seerrDetails
 import com.nphil.marquee.core.seerrDiscover
+import com.nphil.marquee.core.seerrFind
 import com.nphil.marquee.core.seerrGenreCards
 import com.nphil.marquee.core.seerrGenres
 import com.nphil.marquee.core.seerrLanguages
@@ -221,6 +224,12 @@ class Seerr(
 		val pulsarr = mutableConfig.value.pulsarr
 		val server = session.state.value.server?.clientIdentifier
 		return call("details") { core.seerrDetails(it, kind, tmdbId, pulsarr, server) }
+	}
+
+	/** The signed-in server's item for a title Seerr calls available, or when to ask again; null with no server. */
+	suspend fun find(kind: SeerrKind, tmdbId: Int, link: SeerrPlexLink?): SeerrPlexLookup? {
+		if (session.state.value.server == null) return null
+		return session.onServer { server, remembered -> core.seerrFind(server, remembered, kind, tmdbId, link) }
 	}
 
 	/**

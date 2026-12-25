@@ -136,9 +136,18 @@ struct SeerrStatusWire: Encodable {
     let requestedBy: String?
 }
 
-/// The Plex item a title is, when Seerr links one on the signed-in server.
+/// The Plex item Seerr links a title to; `confirmed` when the link names the signed-in server.
 struct SeerrPlexLinkWire: Encodable {
     let ratingKey: String
+    let confirmed: Bool
+
+    init?(_ link: SeerrPlexLink?) {
+        switch link {
+        case .item(let key)?: (ratingKey, confirmed) = (key, true)
+        case .unconfirmed(let key)?: (ratingKey, confirmed) = (key, false)
+        case nil: return nil
+        }
+    }
 }
 
 /// A title page: Seerr's details with the account's rules applied, so Kotlin shows them as they are.
@@ -156,7 +165,9 @@ struct SeerrTitlePageWire: Encodable {
     let seasonChoices4K: [SeerrSeasonWire]
     let partialRequests: Bool
     let watchlistAddRequests: Bool
-    let plexItem: SeerrPlexLinkWire?
+    /// Seerr calls the title available: `seerr.find` gets the library's item for it.
+    let inPlex: Bool
+    let plexLink: SeerrPlexLinkWire?
 
     init(_ details: SeerrDetails, user: SeerrUser, settings: SeerrServerSettings, pulsarr: Bool, serverID: String?) {
         let media = details.title.media
@@ -173,11 +184,8 @@ struct SeerrTitlePageWire: Encodable {
         seasonChoices4K = Self.choices(details, is4K: true, settings: settings)
         partialRequests = settings.partialRequestsEnabled
         watchlistAddRequests = details.watchlistAddRequests(user: user, pulsarr: pulsarr)
-        if case .item(let key)? = media?.plexLink(serverID: serverID) {
-            plexItem = SeerrPlexLinkWire(ratingKey: key)
-        } else {
-            plexItem = nil
-        }
+        inPlex = media?.isAvailable ?? false
+        plexLink = SeerrPlexLinkWire(media?.plexLink(serverID: serverID))
     }
 
     private static func status(_ media: SeerrMedia?, is4K: Bool) -> SeerrStatusWire? {

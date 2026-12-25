@@ -117,6 +117,10 @@ Each phase ends with a release installed on the tablet.
      title's answer arrives. The tracks sheet is read-only and there is no Play or
      Resume until the player. An episode row swipes from the start edge to mark it watched or unwatched, as
      on the iPhone; the check and the More menu do the same.
+   - Requests: Seerr can call a title available before Plex lists it. A title page then asks `seerr.find`
+     (Core's `SeerrPlexFinder`, bridge's `SeerrCalls`) for the library's item, shows "Waiting for Plex to
+     list it…" instead of Available until there is one, and asks again only while the page is on screen, at
+     most every 20 s. "Open in Plex" opens what it found.
    - Deleting a title is two bridge calls, so the title can leave every list at once. `detail.delete` asks the
      Plex server alone and returns a ticket; `MediaDeletions` then records the deletion and runs
      `detail.cleanUp` in the background: the Watchlist, Radarr or Sonarr (removed with its files and added to

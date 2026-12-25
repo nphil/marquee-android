@@ -10,6 +10,7 @@ import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrFeed
 import com.nphil.marquee.core.SeerrGenre
 import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.SeerrPlexLookup
 import com.nphil.marquee.core.SeerrNamed
 import com.nphil.marquee.core.SeerrPager
 import com.nphil.marquee.core.SeerrProvider
@@ -378,6 +379,30 @@ class TitleModel(private val seerr: Seerr, private val kind: SeerrKind, private 
 	private val mutableState = MutableStateFlow<State>(State.Loading)
 	val state: StateFlow<State> = mutableState.asStateFlow()
 	private var job: Job? = null
+
+	private val mutablePlex = MutableStateFlow<SeerrPlexLookup?>(null)
+	/** The library's item for an available title, or that it is not listed yet; null until asked. */
+	val plex: StateFlow<SeerrPlexLookup?> = mutablePlex.asStateFlow()
+
+	/** Asks until the library lists the title. The page runs this only while it is on screen. */
+	suspend fun findInPlex(details: SeerrDetails) {
+		if (!details.inPlex) {
+			mutablePlex.value = null
+			return
+		}
+		while (true) {
+			val found = try {
+				seerr.find(kind, tmdbId, details.plexLink)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				// The session has handled a rejected sign-in; the page keeps what it shows.
+				return
+			}
+			mutablePlex.value = found
+			delay(found?.retryAfterMs ?: return)
+		}
+	}
 
 	init {
 		load()

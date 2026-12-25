@@ -84,6 +84,21 @@ suspend fun MarqueeCore.seerrDetails(
 	},
 )
 
+/** The library's item for a title Seerr calls available ([SeerrDetails.inPlex]), or when to ask again. */
+suspend fun MarqueeCore.seerrFind(
+	server: PlexServer, remembered: String?, kind: SeerrKind, tmdbId: Int, link: SeerrPlexLink?,
+): SeerrPlexLookup = call(
+	"seerr.find",
+	serverParams(server, remembered) {
+		put("kind", kind.wire)
+		put("tmdbID", tmdbId)
+		if (link != null) {
+			put("ratingKey", link.ratingKey)
+			put("confirmed", link.confirmed)
+		}
+	},
+)
+
 /** Asks Seerr for a title. For a series, [seasons] are the ones chosen; Core drops the ones that cannot be requested. */
 suspend fun MarqueeCore.seerrRequest(
 	link: SeerrLink, kind: SeerrKind, tmdbId: Int, seasons: Set<Int>, is4K: Boolean,

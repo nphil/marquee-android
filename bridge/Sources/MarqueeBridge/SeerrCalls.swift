@@ -10,15 +10,36 @@ enum SeerrCalls {
     private static let names: Set<String> = [
         "seerr.parse", "seerr.catalogue", "seerr.version", "seerr.signIn", "seerr.me", "seerr.serverSettings",
         "seerr.discover", "seerr.browse", "seerr.genres", "seerr.genreCards", "seerr.languages", "seerr.watchRegions",
-        "seerr.watchProviders", "seerr.search", "seerr.details", "seerr.request", "seerr.requests",
+        "seerr.watchProviders", "seerr.search", "seerr.details", "seerr.request", "seerr.requests", "seerr.find",
     ]
+    /// One for the app, so its limits on how often a server is asked hold across title pages.
+    private static let finder = SeerrPlexFinder()
 
     static func handles(_ method: String) -> Bool {
         names.contains(method)
     }
 
     static func handle(_ method: String, _ payload: Data, on methods: Methods) async throws -> Data {
-        try await handle(method, payload, through: OkHttpTransport.shared, clients: .shared)
+        // Asks the Plex server, not Seerr.
+        if method == "seerr.find" {
+            let library = try methods.library(for: decode(ServerCall.self, payload))
+            return try await find(payload, in: library, finder: finder)
+        }
+        return try await handle(method, payload, through: OkHttpTransport.shared, clients: .shared)
+    }
+
+    /// The library's item for a title Seerr calls available, or how long until it is worth asking again.
+    static func find(_ payload: Data, in library: PlexLibrary, finder: SeerrPlexFinder) async throws -> Data {
+        let call = try decode(FindCall.self, payload)
+        let link = call.ratingKey.map { key in
+            call.confirmed == true ? SeerrPlexLink.item(ratingKey: key) : .unconfirmed(ratingKey: key)
+        }
+        switch await finder.find(call.kind, tmdbID: call.tmdbID, link: link, in: library) {
+        case .found(let item):
+            return try Reply.ok(Found(ratingKey: item.ratingKey, retryAfterMs: nil))
+        case .waiting(let delay):
+            return try Reply.ok(Found(ratingKey: nil, retryAfterMs: Int((delay / .milliseconds(1)).rounded(.up))))
+        }
     }
 
     static func handle(_ method: String, _ payload: Data, through transport: any PlexTransport, clients: SeerrClients) async throws -> Data {
@@ -142,6 +163,18 @@ enum SeerrCalls {
         let tmdbID: Int
         let pulsarr: Bool?
         let serverID: String?
+    }
+
+    private struct FindCall: Decodable {
+        let kind: SeerrMediaKind
+        let tmdbID: Int
+        let ratingKey: String?
+        let confirmed: Bool?
+    }
+
+    private struct Found: Encodable {
+        let ratingKey: String?
+        let retryAfterMs: Int?
     }
 
     private struct RequestCall: Decodable {

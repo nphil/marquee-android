@@ -143,4 +143,39 @@ import Testing
         #expect((failure["error"] as? [String: Any])?["kind"] as? String == "seerr")
         #expect((failure["error"] as? [String: Any])?["failure"] as? String == "badKey")
     }
+
+    @Test func findAnswersTheLibrarysItemOrWhenToAskAgain() async throws {
+        let server = PlexServer(
+            name: "Home", clientIdentifier: "machine-1", accessToken: "server-token",
+            connections: [PlexConnection(uri: URL(string: "http://10.0.0.2:32400")!, isLocal: true)]
+        )
+        let identity = PlexClientIdentity(
+            clientIdentifier: "test", product: "Marquee", version: "1", platform: "Android",
+            platformVersion: "1", device: "test", deviceName: "test"
+        )
+        let library = PlexLibrary(server: server, identity: identity, transport: Item())
+        let finder = SeerrPlexFinder()
+        func find(_ params: [String: Any]) async throws -> [String: Any] {
+            let payload = try JSONSerialization.data(withJSONObject: params)
+            let data = try await SeerrCalls.find(payload, in: library, finder: finder)
+            let reply = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return try #require(reply["ok"] as? [String: Any])
+        }
+        let found = try await find(["kind": "movie", "tmdbID": 603, "ratingKey": "9", "confirmed": true])
+        #expect(found["ratingKey"] as? String == "9")
+        let missing = try await find(["kind": "movie", "tmdbID": 604])
+        #expect(missing["ratingKey"] == nil && missing["retryAfterMs"] as? Int == 20_000)
+    }
+
+    /// A server holding one film, `9`, and no libraries to look through.
+    private struct Item: PlexTransport {
+        func send(_ request: PlexRequest) async throws -> PlexHTTPResponse {
+            let body = switch request.url.path {
+            case "/identity": #"{"MediaContainer":{"machineIdentifier":"machine-1"}}"#
+            case "/library/metadata/9": #"{"MediaContainer":{"Metadata":[{"ratingKey":"9","type":"movie","title":"Film"}]}}"#
+            default: #"{"MediaContainer":{}}"#
+            }
+            return PlexHTTPResponse(status: 200, body: Data(body.utf8))
+        }
+    }
 }
