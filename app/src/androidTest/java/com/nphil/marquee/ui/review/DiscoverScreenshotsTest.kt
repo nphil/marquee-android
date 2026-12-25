@@ -40,7 +40,8 @@ class DiscoverScreenshotsTest {
 	fun discoverItsViewSheetSearchAndA4KOnlyTitle() {
 		runBlocking {
 			val seerr = app.container.seerr
-			seerr.save("http://seerr.local:5055", "key")
+			// Core accepts a key of 16 to 128 characters.
+			seerr.save("http://seerr.local:5055", "k".repeat(40))
 			seerr.setRealFilmsOnly(true)
 			seerr.setOn(true)
 			seerr.setVerified(true)
