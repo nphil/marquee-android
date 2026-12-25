@@ -119,11 +119,10 @@ internal object BackupScope {
 		}
 		val found = linkedMapOf<String, BackupIntegration>()
 		text(SETTINGS, "marquee.seerr.address")?.let { address ->
-			val pulsarr = byKey[SETTINGS to "marquee.seerr.pulsarr"]?.bool()
-			found[Names.SEERR] = BackupIntegration(
-				address, text(secretStore("seerr"), "marquee.seerr.key"),
-				if (pulsarr == null) emptyMap() else mapOf("pulsarr" to pulsarr.toString()),
-			)
+			val options = listOf("pulsarr", "realFilms").mapNotNull { option ->
+				byKey[SETTINGS to "marquee.seerr.$option"]?.bool()?.let { option to it.toString() }
+			}.toMap()
+			found[Names.SEERR] = BackupIntegration(address, text(secretStore("seerr"), "marquee.seerr.key"), options)
 		}
 		link(secretStore("arr_services"), "radarr", "apiKey")?.let { found[Names.RADARR] = it }
 		link(secretStore("arr_services"), "sonarr", "apiKey")?.let { found[Names.SONARR] = it }
@@ -159,7 +158,9 @@ internal object BackupScope {
 		integrations[Names.SEERR]?.let { seerr ->
 			val address = seerr.address ?: return@let
 			add(SETTINGS, "marquee.seerr.address", address)
-			seerr.options["pulsarr"]?.let { it.toBooleanStrictOrNull()?.let { on -> add(SETTINGS, "marquee.seerr.pulsarr", on) } }
+			for (option in listOf("pulsarr", "realFilms")) {
+				seerr.options[option]?.toBooleanStrictOrNull()?.let { add(SETTINGS, "marquee.seerr.$option", it) }
+			}
 			seerr.secret?.let { add(secretStore("seerr"), "marquee.seerr.key", it) }
 		}
 		link(Names.RADARR, "arr_services", "radarr", "apiKey")

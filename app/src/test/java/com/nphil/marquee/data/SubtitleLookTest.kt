@@ -20,6 +20,9 @@ class SubtitleLookTest {
 	fun aPresetIsOnlyTickedWhileNothingIsChangedFromIt() {
 		SubtitlePreset.entries.forEach { assertTrue(SubtitleLook.of(it, SubtitleReveal.Line).isPreset) }
 		assertFalse(SubtitleLook.of(SubtitlePreset.Netflix).copy(size = 130).isPreset)
+		// Keeping the file's styling is off until asked for, and is no change to a preset.
+		assertFalse(SubtitleLook().keepsFileStyling)
+		assertTrue(SubtitleLook().copy(keepsFileStyling = true).isPreset)
 	}
 
 	@Test

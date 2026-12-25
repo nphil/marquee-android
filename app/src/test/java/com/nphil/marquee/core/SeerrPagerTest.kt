@@ -59,6 +59,24 @@ class SeerrPagerTest {
 	}
 
 	@Test
+	fun pagesLeftEmptyByTheFiltersAreReadPastButNotForever() = runBlocking {
+		val asked = mutableListOf<Int>()
+		val pager = SeerrPager()
+		pager.reload { n ->
+			asked += n
+			if (n < 3) SeerrPage(emptyList(), n, 40) else page(n, 1..2, total = 40)
+		}
+		assertEquals(listOf(1, 2, 3), asked)
+		assertEquals(listOf(1, 2), pager.ids)
+		asked.clear()
+		pager.reload { n ->
+			asked += n
+			SeerrPage(emptyList(), n, 40)
+		}
+		assertEquals((1..SeerrPager.EMPTY_PAGES).toList(), asked)
+	}
+
+	@Test
 	fun aLaterFailureKeepsTheTitlesAndRetries() = runBlocking {
 		var failing = true
 		val pager = SeerrPager()

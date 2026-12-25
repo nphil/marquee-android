@@ -65,7 +65,7 @@ class SeerrBridgeTest {
 
 	@Test
 	fun aTitleIsFoundAndRequested() = runBlocking {
-		val found = core.seerrSearch(link, "Wing").value
+		val found = core.seerrSearch(link, "Wing", realFilmsOnly = true).value
 		assertEquals(listOf(9101), found.map { it.tmdbId })
 
 		val before = core.seerrDetails(link, SeerrKind.Movie, 9101, pulsarr = false, serverId = null).value
@@ -80,6 +80,6 @@ class SeerrBridgeTest {
 
 	@Test
 	fun theTrendingShelfHoldsTitles() = runBlocking {
-		assertTrue(core.seerrDiscover(link, "trending").value.isNotEmpty())
+		assertTrue(core.seerrDiscover(link, "trending", realFilmsOnly = true).value.isNotEmpty())
 	}
 }

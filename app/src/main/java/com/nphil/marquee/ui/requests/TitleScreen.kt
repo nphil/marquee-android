@@ -213,7 +213,7 @@ private fun Actions(details: SeerrDetails, ratingKey: String?, onRequest: () -> 
 	Column(Modifier.widthIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
 		if (request) {
 			Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().heightIn(min = Size.target)) {
-				Text("Request", style = MaterialTheme.typography.labelLarge)
+				Text(details.requestLabel ?: "Request", style = MaterialTheme.typography.labelLarge)
 			}
 		}
 		if (ratingKey != null && navigator != null) {

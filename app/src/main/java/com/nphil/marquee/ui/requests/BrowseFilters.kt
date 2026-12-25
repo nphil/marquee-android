@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -54,6 +56,8 @@ internal fun BrowseFilters(
 	onRegion: (String) -> Unit,
 	onStreaming: (provider: Int?, region: String) -> Unit,
 	onClear: () -> Unit,
+	realFilmsOnly: Boolean,
+	onRealFilms: (Boolean) -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val sort = catalogue.sorts.firstOrNull { it.id == query.sort }
@@ -100,7 +104,8 @@ internal fun BrowseFilters(
 		) { id -> onStreaming(id?.toInt(), region) }
 		Spacer()
 
-		SwitchRow(query.upcoming) { on -> onEdit { it.copy(upcoming = on) } }
+		SwitchRow(0, 2, "Upcoming Only", query.upcoming) { on -> onEdit { it.copy(upcoming = on) } }
+		RealFilmsRow(1, 2, realFilmsOnly, onRealFilms)
 		if (query.hasMenuFilters) TextAction("Clear Filters", onClear)
 	}
 }
@@ -159,9 +164,33 @@ private fun OrderRow(index: Int, count: Int, sort: SeerrCatalogue.Sort?, reverse
 }
 
 @Composable
-private fun SwitchRow(checked: Boolean, onChange: (Boolean) -> Unit) {
-	GroupRow(0, 1, modifier = Modifier.fillMaxWidth(), onClick = { onChange(!checked) }) {
-		Text("Upcoming Only", style = MaterialTheme.typography.titleMedium, color = lucent.ink, modifier = Modifier.weight(1f))
+private fun SwitchRow(index: Int, count: Int, label: String, checked: Boolean, note: String? = null, onChange: (Boolean) -> Unit) {
+	GroupRow(index, count, modifier = Modifier.fillMaxWidth(), onClick = { onChange(!checked) }) {
+		Column(Modifier.weight(1f).padding(end = Space.s3)) {
+			Text(label, style = MaterialTheme.typography.titleMedium, color = lucent.ink)
+			if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = lucent.ink2)
+		}
 		Switch(checked = checked, onCheckedChange = null)
+	}
+}
+
+/** "Real films only", shared by every View sheet of Discover and kept for next time. */
+@Composable
+private fun RealFilmsRow(index: Int, count: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+	SwitchRow(index, count, "Real Films Only", checked, "No short films, TV movies or barely rated films", onChange)
+}
+
+/** Discover's one option that holds everywhere in it, for the pages without their own filters. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DiscoverViewSheet(realFilmsOnly: Boolean, onRealFilms: (Boolean) -> Unit, onDismiss: () -> Unit) {
+	ModalBottomSheet(onDismissRequest = onDismiss, containerColor = lucent.canvas) {
+		Column(
+			Modifier.padding(start = Space.inset, end = Space.inset, bottom = Space.s6),
+			verticalArrangement = Arrangement.spacedBy(GroupGap),
+		) {
+			Text("View", style = MaterialTheme.typography.titleLarge, color = lucent.ink, modifier = Modifier.padding(bottom = Space.s2))
+			RealFilmsRow(0, 1, realFilmsOnly, onRealFilms)
+		}
 	}
 }

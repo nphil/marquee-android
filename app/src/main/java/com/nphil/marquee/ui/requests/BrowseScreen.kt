@@ -80,6 +80,7 @@ internal fun BrowseScreen(container: AppContainer, feed: SeerrFeed, nav: Request
 	val picked by model.pickedRegion.collectAsStateWithLifecycle()
 	val page by model.pager.state.collectAsStateWithLifecycle()
 	var sheet by rememberSaveable { mutableStateOf(false) }
+	val realFilms by container.seerr.realFilmsOnly.collectAsStateWithLifecycle()
 	var pulled by remember { mutableStateOf(false) }
 	LaunchedEffect(page.isLoading) { if (!page.isLoading) pulled = false }
 	val current = query
@@ -96,14 +97,13 @@ internal fun BrowseScreen(container: AppContainer, feed: SeerrFeed, nav: Request
 					IconButton(onClick = nav::back) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") }
 				},
 				actions = {
-					if (current != null) {
-						IconButton(onClick = { sheet = true }) {
-							Icon(
-								painterResource(R.drawable.ic_filter_list),
-								contentDescription = if (current.hasMenuFilters) "View, filters on" else "View",
-								tint = if (current.hasMenuFilters) MaterialTheme.colorScheme.primary else lucent.ink,
-							)
-						}
+					val filtered = current?.hasMenuFilters == true
+					IconButton(onClick = { sheet = true }) {
+						Icon(
+							painterResource(R.drawable.ic_filter_list),
+							contentDescription = if (filtered) "View, filters on" else "View",
+							tint = if (filtered) MaterialTheme.colorScheme.primary else lucent.ink,
+						)
 					}
 				},
 			)
@@ -125,6 +125,8 @@ internal fun BrowseScreen(container: AppContainer, feed: SeerrFeed, nav: Request
 						onRegion = model::setRegion,
 						onStreaming = model::setStreaming,
 						onClear = model::clearFilters,
+						realFilmsOnly = realFilms,
+						onRealFilms = container.seerr::setRealFilmsOnly,
 						modifier = modifier,
 					)
 				}
@@ -174,7 +176,9 @@ internal fun BrowseScreen(container: AppContainer, feed: SeerrFeed, nav: Request
 					filters(Modifier.width(PANEL_WIDTH).verticalScroll(rememberScrollState()).padding(bottom = bottom + Space.inset))
 				}
 			}
-			if (sheet && !wide) {
+			// Trending has no filters of its own, so it gets the sheet at any width.
+			if (sheet && current == null) DiscoverViewSheet(realFilms, container.seerr::setRealFilmsOnly) { sheet = false }
+			if (sheet && !wide && current != null) {
 				ModalBottomSheet(
 					onDismissRequest = { sheet = false },
 					sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -100,7 +100,7 @@ object SeerrText {
 
 	const val ABOUT = "Request movies and series, and hand them to Radarr and Sonarr, through Seerr."
 	const val INTRO =
-		"Seerr takes requests for movies and series and hands them to Radarr and Sonarr. With its address, Requests can find titles and ask for them."
+		"Seerr takes requests for movies and series and hands them to Radarr and Sonarr. With its address, Discover can find titles and ask for them."
 	const val PLEX_NOTE =
 		"Signs in as the Plex profile in use, like Seerr's own Sign In with Plex, so requests are that profile's."
 	const val KEY_NOTE =
@@ -108,5 +108,5 @@ object SeerrText {
 	const val PULSARR_NOTE =
 		"Turn on when Pulsarr requests whatever goes on a Plex Watchlist. Title pages then say when adding a title to the Watchlist requests it too."
 	const val FORGET_TITLE = "Forget Seerr?"
-	const val FORGET_MESSAGE = "The address, sign-in and API key are removed from this tablet, and Requests goes away."
+	const val FORGET_MESSAGE = "The address, sign-in and API key are removed from this tablet, and Discover goes away."
 }

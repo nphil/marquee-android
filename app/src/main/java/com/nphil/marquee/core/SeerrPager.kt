@@ -60,13 +60,15 @@ class SeerrPager {
 		try {
 			val titles = mutableListOf<SeerrTitle>()
 			var last: SeerrPage? = null
-			for (number in 1..pages) {
+			var number = 0
+			do {
+				number += 1
 				val page = fetch(number)
 				if (current != generation) return
 				titles += page.titles
 				last = page
-				if (!page.hasMore) break
-			}
+				// With nothing yet to show, no tile can appear and ask for the next page.
+			} while (page.hasMore && (number < pages || titles.isEmpty() && number < EMPTY_PAGES))
 			if (last != null) {
 				nextPage = last.page + 1
 				mutableState.update { it.copy(items = unique(titles), hasMore = last.hasMore, hasLoaded = true) }
@@ -126,6 +128,9 @@ class SeerrPager {
 	}
 
 	companion object {
+		/** How many pages a list reads while Discover's filters leave nothing to show. */
+		const val EMPTY_PAGES = 10
+
 		/** How many titles from the end the next page starts: three rows of the widest grid. */
 		const val LEAD = 9
 	}

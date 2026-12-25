@@ -117,6 +117,12 @@ Each phase ends with a release installed on the tablet.
      title's answer arrives. The tracks sheet is read-only and there is no Play or
      Resume until the player. An episode row swipes from the start edge to mark it watched or unwatched, as
      on the iPhone; the check and the More menu do the same.
+   - Discover (the Seerr tab; "My Requests" is the page listing what was asked for): search shows only what
+     Plex does not have yet, and titles without a poster are left out. "Real Films Only", in the View sheets,
+     is on by default and kept in `marquee.seerr.realFilms` (backups carry it); the rules and the Request
+     button's words ("Request in 4K" when only that copy is left) are Core's. The player's track list marks
+     Captions and Audio description, and subtitle style has "Keep the File's Styling", off by default: off
+     draws a styled file in the chosen look, keeping italics and bold.
    - Requests: Seerr can call a title available before Plex lists it. A title page then asks `seerr.find`
      (Core's `SeerrPlexFinder`, bridge's `SeerrCalls`) for the library's item, shows "Waiting for Plex to
      list it…" instead of Available until there is one, and asks again only while the page is on screen, at

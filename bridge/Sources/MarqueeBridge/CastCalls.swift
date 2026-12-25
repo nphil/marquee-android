@@ -89,11 +89,11 @@ enum CastCalls {
             item.playQueueItemID = await session.queued(item) ?? item.playQueueItemID
         }
         let lists = PlayTracksWire(
-            audio: tracks.audio.map { PlayAudioWire(id: $0.id, label: $0.label, language: $0.language.code, isDefault: $0.isDefault) },
+            audio: tracks.audio.map { PlayAudioWire(id: $0.id, label: $0.label, language: $0.language.code, isDefault: $0.isDefault, badges: $0.badges.map(\.rawValue)) },
             subtitles: tracks.subtitles.map { track in
                 PlaySubtitleWire(
                     id: track.id, label: track.label, language: track.language.code, isDefault: track.isDefault,
-                    isExternal: track.isExternal, isHidden: track.isHidden,
+                    isExternal: track.isExternal, isHidden: track.isHidden, badges: track.badges.map(\.rawValue),
                     delivery: airPlay ? "notShown" : DeliveryWire(decide(SubtitleDecision(track: track, source: .handPick)).subtitle).kind,
                     url: nil
                 )

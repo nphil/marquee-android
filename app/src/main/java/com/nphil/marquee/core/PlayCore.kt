@@ -241,7 +241,14 @@ data class PlayTracks(
 }
 
 @Serializable
-data class AudioOption(val id: Int, val label: String, val language: String? = null, val isDefault: Boolean = false)
+data class AudioOption(
+	val id: Int,
+	val label: String,
+	val language: String? = null,
+	val isDefault: Boolean = false,
+	/** Core's marks: "Audio description". */
+	val badges: List<String> = emptyList(),
+)
 
 @Serializable
 data class SubtitleOption(
@@ -251,6 +258,8 @@ data class SubtitleOption(
 	val isDefault: Boolean = false,
 	val isExternal: Boolean = false,
 	val isHidden: Boolean = false,
+	/** Core's marks: "Captions". */
+	val badges: List<String> = emptyList(),
 	/** How it shows on this route if picked: `sidecar` (a file the app loads), `inStream` (inside the played file) or `notShown`. */
 	val delivery: String = DELIVERY_NOT_SHOWN,
 	/** Where a separate text file downloads as SRT; null for a track inside the file and for pictures. */

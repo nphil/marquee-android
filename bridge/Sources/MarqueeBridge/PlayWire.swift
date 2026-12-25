@@ -394,6 +394,8 @@ struct PlayAudioWire: Encodable {
     let label: String
     let language: String?
     let isDefault: Bool
+    /// Core's marks for the menu's second line: "Audio description".
+    let badges: [String]
 }
 
 struct PlaySubtitleWire: Encodable {
@@ -403,6 +405,8 @@ struct PlaySubtitleWire: Encodable {
     let isDefault: Bool
     let isExternal: Bool
     let isHidden: Bool
+    /// Core's marks for the menu's second line: "Captions".
+    let badges: [String]
     /// How the track shows on this route if it is picked: `sidecar`, `inStream` or `notShown`.
     let delivery: String
     /// Where a separate text file downloads as SRT; nil for a track inside the file and for pictures.

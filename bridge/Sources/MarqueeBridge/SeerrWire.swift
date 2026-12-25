@@ -161,6 +161,8 @@ struct SeerrTitlePageWire: Encodable {
     let status4K: SeerrStatusWire?
     let canRequest: Bool
     let canRequest4K: Bool
+    /// Core's words for the Request button; nil when there is nothing to request.
+    let requestLabel: String?
     let seasonChoices: [SeerrSeasonWire]
     let seasonChoices4K: [SeerrSeasonWire]
     let partialRequests: Bool
@@ -180,6 +182,7 @@ struct SeerrTitlePageWire: Encodable {
         status4K = Self.status(media, is4K: true)
         canRequest = details.canRequest(is4K: false, user: user, settings: settings)
         canRequest4K = details.canRequest(is4K: true, user: user, settings: settings)
+        requestLabel = details.requestLabel(user: user, settings: settings)
         seasonChoices = Self.choices(details, is4K: false, settings: settings)
         seasonChoices4K = Self.choices(details, is4K: true, settings: settings)
         partialRequests = settings.partialRequestsEnabled

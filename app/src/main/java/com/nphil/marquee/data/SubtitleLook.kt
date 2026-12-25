@@ -63,9 +63,11 @@ data class SubtitleLook(
 	/** The colour is lifted off pure white a little: see [textArgb]. */
 	val softens: Boolean = true,
 	val reveal: SubtitleReveal = SubtitleReveal.Off,
+	/** A styled file's own colours and fonts are drawn; off draws it in this look too, keeping italics and bold. */
+	val keepsFileStyling: Boolean = false,
 ) {
-	/** Reveal belongs to the text, independently of which visual preset is in use. */
-	val isPreset: Boolean get() = this == of(preset, reveal)
+	/** Reveal and the file's styling belong to the text, independently of which visual preset is in use. */
+	val isPreset: Boolean get() = this == of(preset, reveal).copy(keepsFileStyling = keepsFileStyling)
 
 	/** The text colour as drawn: ARGB, the picked colour softened when [softens], at [opacity]. */
 	val textArgb: Int

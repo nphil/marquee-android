@@ -2,6 +2,13 @@ package com.nphil.marquee.ui.player
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.WindowInsets
@@ -60,10 +67,25 @@ internal fun CaptionView(cues: List<Cue>, look: SubtitleLook, controlsUp: Boolea
 			view.setStyle(style)
 			view.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * look.size / 100f)
 			view.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION + lift)
-			view.setCues(cues)
+			view.setCues(if (look.keepsFileStyling) cues else cues.map { it.inTheLook() })
 		},
 		modifier = modifier,
 	)
+}
+
+/** The file's colours, fonts and boxes give way to the look; italics and bold stay, since they carry meaning. */
+@OptIn(UnstableApi::class)
+private fun Cue.inTheLook(): Cue {
+	val plain = buildUpon().clearWindowColor()
+	val styled = text as? Spanned ?: return plain.build()
+	val copy = SpannableString(styled)
+	copy.getSpans(0, copy.length, Any::class.java)
+		.filter {
+			it is ForegroundColorSpan || it is BackgroundColorSpan || it is TypefaceSpan ||
+				it is AbsoluteSizeSpan || it is RelativeSizeSpan
+		}
+		.forEach(copy::removeSpan)
+	return plain.setText(copy).build()
 }
 
 @OptIn(UnstableApi::class)

@@ -109,6 +109,8 @@ data class SeerrDetails(
 	val status4K: SeerrStatus? = null,
 	val canRequest: Boolean = false,
 	val canRequest4K: Boolean = false,
+	/** The Request button's words; null when there is nothing to request. */
+	val requestLabel: String? = null,
 	val seasonChoices: List<SeerrSeason> = emptyList(),
 	val seasonChoices4K: List<SeerrSeason> = emptyList(),
 	val partialRequests: Boolean = true,

@@ -43,14 +43,15 @@ suspend fun MarqueeCore.seerrServerSettings(link: SeerrLink): SeerrReply<SeerrSe
 	call("seerr.serverSettings", link.params())
 
 /** One Discover shelf, by [SeerrCatalogue.Row.shelf]. */
-suspend fun MarqueeCore.seerrDiscover(link: SeerrLink, shelf: String, page: Int = 1): SeerrReply<List<SeerrTitle>> =
-	call("seerr.discover", link.params { put("shelf", shelf); put("page", page) })
+suspend fun MarqueeCore.seerrDiscover(link: SeerrLink, shelf: String, realFilmsOnly: Boolean): SeerrReply<List<SeerrTitle>> =
+	call("seerr.discover", link.params { put("shelf", shelf); put("realFilmsOnly", realFilmsOnly) })
 
-suspend fun MarqueeCore.seerrBrowse(link: SeerrLink, feed: SeerrFeed, page: Int): SeerrReply<SeerrPage> = call(
+suspend fun MarqueeCore.seerrBrowse(link: SeerrLink, feed: SeerrFeed, page: Int, realFilmsOnly: Boolean): SeerrReply<SeerrPage> = call(
 	"seerr.browse",
 	link.params {
 		put("feed", CoreJson.encodeToJsonElement(SeerrFeed.serializer(), feed))
 		put("page", page)
+		put("realFilmsOnly", realFilmsOnly)
 	},
 )
 
@@ -68,8 +69,9 @@ suspend fun MarqueeCore.seerrWatchRegions(link: SeerrLink): SeerrReply<List<Seer
 suspend fun MarqueeCore.seerrWatchProviders(link: SeerrLink, kind: SeerrKind, region: String): SeerrReply<List<SeerrProvider>> =
 	call("seerr.watchProviders", link.params { put("kind", kind.wire); put("region", region) })
 
-suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String, page: Int = 1): SeerrReply<List<SeerrTitle>> =
-	call("seerr.search", link.params { put("text", text); put("page", page) })
+/** What matches [text] and Plex does not have yet. */
+suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String, realFilmsOnly: Boolean): SeerrReply<List<SeerrTitle>> =
+	call("seerr.search", link.params { put("text", text); put("realFilmsOnly", realFilmsOnly) })
 
 /** A title page: Seerr's details, this account and the server's settings read together and the rules applied. */
 suspend fun MarqueeCore.seerrDetails(

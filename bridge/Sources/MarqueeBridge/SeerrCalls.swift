@@ -71,11 +71,11 @@ enum SeerrCalls {
         case "seerr.discover":
             let call = try decode(DiscoverCall.self, payload)
             guard let shelf = SeerrShelf(rawValue: call.shelf) else { throw BridgeError.unknownMethod("\(method) \(call.shelf)") }
-            return try slot.reply(await client.discover(shelf, page: call.page ?? 1).map(SeerrTitleWire.init))
+            return try slot.reply(await client.discover(shelf, page: call.page ?? 1, realFilmsOnly: call.realFilmsOnly ?? true).map(SeerrTitleWire.init))
         case "seerr.browse":
             let call = try decode(BrowseCall.self, payload)
             guard let feed = call.feed.feed else { throw BridgeError.unknownMethod("\(method) feed") }
-            return try slot.reply(SeerrPageWire(await client.browse(feed, page: call.page ?? 1)))
+            return try slot.reply(SeerrPageWire(await client.browse(feed, page: call.page ?? 1, realFilmsOnly: call.realFilmsOnly ?? true)))
         case "seerr.genres":
             return try slot.reply(await client.genres(decode(KindCall.self, payload).kind).map(SeerrGenreWire.init))
         case "seerr.genreCards":
@@ -89,7 +89,7 @@ enum SeerrCalls {
             return try slot.reply(await client.watchProviders(call.kind, region: call.region).map { SeerrProviderWire(id: $0.id, name: $0.name) })
         case "seerr.search":
             let call = try decode(SearchCall.self, payload)
-            return try slot.reply(await client.search(call.text, page: call.page ?? 1).map(SeerrTitleWire.init))
+            return try slot.reply(await client.search(call.text, realFilmsOnly: call.realFilmsOnly ?? true).map(SeerrTitleWire.init))
         case "seerr.details":
             let call = try decode(DetailsCall.self, payload)
             async let details = client.details(call.kind, tmdbID: call.tmdbID)
@@ -137,11 +137,13 @@ enum SeerrCalls {
     private struct DiscoverCall: Decodable {
         let shelf: String
         let page: Int?
+        let realFilmsOnly: Bool?
     }
 
     private struct BrowseCall: Decodable {
         let feed: SeerrFeedWire
         let page: Int?
+        let realFilmsOnly: Bool?
     }
 
     private struct KindCall: Decodable {
@@ -155,7 +157,7 @@ enum SeerrCalls {
 
     private struct SearchCall: Decodable {
         let text: String
-        let page: Int?
+        let realFilmsOnly: Bool?
     }
 
     private struct DetailsCall: Decodable {

@@ -62,6 +62,7 @@ class BackupScopeTest {
 			entries(
 				Triple(BackupScope.SETTINGS, "marquee.seerr.address", "https://seerr.example"),
 				Triple(BackupScope.SETTINGS, "marquee.seerr.pulsarr", true),
+				Triple(BackupScope.SETTINGS, "marquee.seerr.realFilms", false),
 				Triple(BackupScope.secretStore("seerr"), "marquee.seerr.key", "seerr-key"),
 				Triple(BackupScope.secretStore("arr_services"), "radarr", """{"address":"https://radarr.example","apiKey":"r-key"}"""),
 				Triple(BackupScope.secretStore("homelabber"), "homelabber", """{"address":"https://hl.example","token":"t"}"""),
@@ -72,7 +73,7 @@ class BackupScopeTest {
 				Triple(BackupScope.secretStore("arr_services"), "sonarr", """{"address":"https://sonarr.example"}"""),
 			),
 		)
-		assertEquals(BackupIntegration("https://seerr.example", "seerr-key", mapOf("pulsarr" to "true")), found["seerr"])
+		assertEquals(BackupIntegration("https://seerr.example", "seerr-key", mapOf("pulsarr" to "true", "realFilms" to "false")), found["seerr"])
 		assertEquals(BackupIntegration("https://radarr.example", "r-key"), found["radarr"])
 		assertEquals(BackupIntegration("https://hl.example", "t"), found["homeLabber"])
 		assertEquals("http://mray.local:8080", found["mray"]?.address)
@@ -84,7 +85,7 @@ class BackupScopeTest {
 	@Test
 	fun anIphonesIntegrationsComeToTheSameStoresAndBackAgain() {
 		val phone = mapOf(
-			"seerr" to BackupIntegration("https://seerr.example", "k", mapOf("pulsarr" to "false")),
+			"seerr" to BackupIntegration("https://seerr.example", "k", mapOf("pulsarr" to "false", "realFilms" to "false")),
 			"bazarr" to BackupIntegration("https://bazarr.example", "b"),
 			"speechDock" to BackupIntegration("https://speech.example"),
 			"mray" to BackupIntegration("http://mray.local:8080", "m", mapOf("enabled" to "true")),

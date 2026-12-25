@@ -81,6 +81,7 @@ class Seerr(
 		val address: String = "",
 		val apiKey: String? = null,
 		val pulsarr: Boolean = false,
+		val realFilmsOnly: Boolean = true,
 		val on: Boolean = false,
 		/** The saved connection was last tested and worked. */
 		val verified: Boolean = false,
@@ -102,6 +103,10 @@ class Seerr(
 	/** Whether Requests exists: on, with an address. */
 	val enabled: StateFlow<Boolean> = config.map { it.enabled }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false)
 
+	/** Discover's "Real films only"; lists load again when it changes. */
+	val realFilmsOnly: StateFlow<Boolean> =
+		config.map { it.realFilmsOnly }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, true)
+
 	private val mutableSent = MutableStateFlow(0)
 
 	/** Counts the requests sent, answered or already made; lists showing badges load again when it changes. */
@@ -118,7 +123,9 @@ class Seerr(
 			val prefs = settings.seerr.first()
 			val (key, cookie) = withContext(Dispatchers.IO) { secrets.read(KEY) to secrets.read(SESSION) }
 			kept = cookie?.let { runCatching { CoreJson.decodeFromString(Kept.serializer(), it) }.getOrNull() }
-			mutableConfig.value = Config(prefs.address, key, prefs.pulsarr, prefs.enabled, prefs.verified, loaded = true)
+			mutableConfig.value = Config(
+				prefs.address, key, prefs.pulsarr, prefs.realFilmsOnly, prefs.enabled, prefs.verified, loaded = true,
+			)
 			loadedConfig.complete(Unit)
 		}
 	}
@@ -172,6 +179,17 @@ class Seerr(
 		}
 	}
 
+	/** Set from a View sheet, which can close before the write is done. */
+	fun setRealFilmsOnly(on: Boolean) {
+		scope.launch {
+			loadedConfig.await()
+			writes.withLock {
+				mutableConfig.update { it.copy(realFilmsOnly = on) }
+				settings.updateSeerr { it.copy(realFilmsOnly = on) }
+			}
+		}
+	}
+
 	/** Removes the address, the key, the kept sign-in and the switches; Requests goes away. */
 	suspend fun forget() {
 		loadedConfig.await()
@@ -202,9 +220,15 @@ class Seerr(
 	/** The Discover rows in order, and the names the browse menu uses. Core fixes them; Seerr is not asked. */
 	suspend fun catalogue(): SeerrCatalogue = catalogue.await()
 
-	suspend fun discover(shelf: String): List<SeerrTitle> = call("discover") { core.seerrDiscover(it, shelf) }
+	suspend fun discover(shelf: String): List<SeerrTitle> {
+		val realFilms = realFilms()
+		return call("discover") { core.seerrDiscover(it, shelf, realFilms) }
+	}
 
-	suspend fun browse(feed: SeerrFeed, page: Int): SeerrPage = call("browse") { core.seerrBrowse(it, feed, page) }
+	suspend fun browse(feed: SeerrFeed, page: Int): SeerrPage {
+		val realFilms = realFilms()
+		return call("browse") { core.seerrBrowse(it, feed, page, realFilms) }
+	}
 
 	suspend fun genreCards(kind: SeerrKind): List<SeerrGenre> = call("genreCards") { core.seerrGenreCards(it, kind) }
 
@@ -217,7 +241,15 @@ class Seerr(
 	suspend fun watchProviders(kind: SeerrKind, region: String): List<SeerrProvider> =
 		call("watchProviders") { core.seerrWatchProviders(it, kind, region) }
 
-	suspend fun search(text: String): List<SeerrTitle> = call("search") { core.seerrSearch(it, text) }
+	suspend fun search(text: String): List<SeerrTitle> {
+		val realFilms = realFilms()
+		return call("search") { core.seerrSearch(it, text, realFilms) }
+	}
+
+	private suspend fun realFilms(): Boolean {
+		loadedConfig.await()
+		return mutableConfig.value.realFilmsOnly
+	}
 
 	suspend fun details(kind: SeerrKind, tmdbId: Int): SeerrDetails {
 		loadedConfig.await()

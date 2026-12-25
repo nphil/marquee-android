@@ -32,7 +32,7 @@ val Destination.title: String
 		Destination.LiveTv -> "Live TV"
 		Destination.Watchlist -> "Watchlist"
 		Destination.Search -> "Search"
-		Destination.Requests -> "Requests"
+		Destination.Requests -> "Discover"
 		Destination.Downloads -> "Downloads"
 	}
 

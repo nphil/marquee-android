@@ -327,7 +327,7 @@ enum PlayCalls {
         capabilities: DeviceCapabilities, limits: RouteLimits, base: URL?, headers: [String: String], localFiles: [Int: String] = [:]
     ) -> PlayTracksWire {
         let audio = tracks.audio.map {
-            PlayAudioWire(id: $0.id, label: $0.label, language: $0.language.code, isDefault: $0.isDefault)
+            PlayAudioWire(id: $0.id, label: $0.label, language: $0.language.code, isDefault: $0.isDefault, badges: $0.badges.map(\.rawValue))
         }
         let subtitles = tracks.subtitles.map { track in
             let alone = SubtitleDecision(track: track, source: .handPick)
@@ -341,7 +341,7 @@ enum PlayCalls {
             } else { nil }
             return PlaySubtitleWire(
                 id: track.id, label: track.label, language: track.language.code, isDefault: track.isDefault,
-                isExternal: track.isExternal, isHidden: track.isHidden,
+                isExternal: track.isExternal, isHidden: track.isHidden, badges: track.badges.map(\.rawValue),
                 delivery: DeliveryWire(route.subtitle).kind, url: download?.absoluteString
             )
         }

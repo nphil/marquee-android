@@ -208,7 +208,7 @@ private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, onPush: (Track
 		PickRow(
 			1, 2, "On",
 			selected = showing != null,
-			detail = (showing ?: automatic)?.label ?: if (model.canFindSubtitles) "Find English subtitles" else "None available",
+			detail = (showing ?: automatic)?.let { trackDetail(listOf(it.label) + it.badges) } ?: if (model.canFindSubtitles) "Find English subtitles" else "None available",
 			enabled = showing != null || automatic != null || canFind,
 		) {
 			if (showing == null) {
@@ -232,7 +232,11 @@ private fun AudioPage(model: PlayerModel) {
 	val options = tracks.lists.audio
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
 		options.forEachIndexed { index, option ->
-			PickRow(index, options.size, option.label, selected = option.id == tracks.audioId) { model.pickAudio(option.id) }
+			PickRow(
+				index, options.size, option.label,
+				selected = option.id == tracks.audioId,
+				detail = trackDetail(option.badges),
+			) { model.pickAudio(option.id) }
 		}
 	}
 }
@@ -252,7 +256,9 @@ private fun AdvancedPage(model: PlayerModel, onClose: () -> Unit) {
 			PickRow(
 				index, options.size, option.label,
 				selected = option.id == tracks.subtitleId,
-				detail = if (shown) null else if (casting) "Not shown while casting" else "Not shown on this tablet",
+				detail = trackDetail(
+					option.badges + listOfNotNull(if (shown) null else if (casting) "Not shown while casting" else "Not shown on this tablet"),
+				),
 				enabled = shown,
 			) { model.pickSubtitle(SubtitlePick.track(option.id)) }
 		}
@@ -271,17 +277,20 @@ private fun StylePage(look: SubtitleLook, onLook: ((SubtitleLook) -> SubtitleLoo
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
 		presets.forEachIndexed { index, preset ->
 			PickRow(index, presets.size, preset.title, selected = look.preset == preset && look.isPreset) {
-				onLook { SubtitleLook.of(preset, reveal = it.reveal) }
+				onLook { SubtitleLook.of(preset, reveal = it.reveal).copy(keepsFileStyling = it.keepsFileStyling) }
 			}
 		}
 	}
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-		ChoiceRow("Size", look.size, SubtitleLook.SIZES, { "$it%" }, 0, 6) { size -> onLook { it.copy(size = size) } }
-		ChoiceRow("Font", look.font, SubtitleFont.entries, { it.name }, 1, 6) { font -> onLook { it.copy(font = font) } }
-		ChoiceRow("Colour", look.colour, SubtitleColour.entries, { it.title }, 2, 6) { colour -> onLook { it.copy(colour = colour) } }
-		ChoiceRow("Edge", look.edge, SubtitleEdge.entries, { it.title() }, 3, 6) { edge -> onLook { it.copy(edge = edge) } }
-		SettingsSwitchRow(4, 6, "Bold", look.bold, enabled = true) { bold -> onLook { it.copy(bold = bold) } }
-		SettingsSwitchRow(5, 6, "Background", look.box, enabled = true) { box -> onLook { it.copy(box = box) } }
+		ChoiceRow("Size", look.size, SubtitleLook.SIZES, { "$it%" }, 0, 7) { size -> onLook { it.copy(size = size) } }
+		ChoiceRow("Font", look.font, SubtitleFont.entries, { it.name }, 1, 7) { font -> onLook { it.copy(font = font) } }
+		ChoiceRow("Colour", look.colour, SubtitleColour.entries, { it.title }, 2, 7) { colour -> onLook { it.copy(colour = colour) } }
+		ChoiceRow("Edge", look.edge, SubtitleEdge.entries, { it.title() }, 3, 7) { edge -> onLook { it.copy(edge = edge) } }
+		SettingsSwitchRow(4, 7, "Bold", look.bold, enabled = true) { bold -> onLook { it.copy(bold = bold) } }
+		SettingsSwitchRow(5, 7, "Background", look.box, enabled = true) { box -> onLook { it.copy(box = box) } }
+		SettingsSwitchRow(6, 7, "Keep the File's Styling", look.keepsFileStyling, enabled = true) { keep ->
+			onLook { it.copy(keepsFileStyling = keep) }
+		}
 	}
 	ChoiceRow("Reveal as Spoken", look.reveal, SubtitleReveal.entries, { it.title }, 0, 1) { mode ->
 		onLook { it.copy(reveal = mode) }
@@ -294,6 +303,9 @@ private fun SubtitleEdge.title() = when (this) {
 	SubtitleEdge.DropShadow -> "Drop Shadow"
 	SubtitleEdge.SoftShadow -> "Soft Shadow"
 }
+
+/** A track row's second line, such as "Captions", or null with nothing to say. */
+private fun trackDetail(words: List<String>): String? = words.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
 /** A row of a list of choices: the chosen one is marked, and one that cannot be chosen is dimmed. */
 @Composable

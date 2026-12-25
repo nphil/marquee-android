@@ -89,8 +89,23 @@ internal fun RequestsHomeScreen(container: AppContainer, nav: RequestsNav, onBac
 	val text by search.text.collectAsStateWithLifecycle()
 	var tab by rememberSaveable { mutableIntStateOf(0) }
 	val searching = text.isNotBlank()
+	var viewSheet by rememberSaveable { mutableStateOf(false) }
+	val realFilms by seerr.realFilmsOnly.collectAsStateWithLifecycle()
+	if (viewSheet) DiscoverViewSheet(realFilms, seerr::setRealFilmsOnly) { viewSheet = false }
 	BrowseScaffold(
-		topBar = { TopAppBar(title = { Text("Requests") }, navigationIcon = { if (onBack != null) BackArrow(onBack) }) },
+		topBar = {
+			TopAppBar(
+				title = { Text("Discover") },
+				navigationIcon = { if (onBack != null) BackArrow(onBack) },
+				actions = {
+					if (tab == 0 || searching) {
+						IconButton(onClick = { viewSheet = true }) {
+							Icon(painterResource(R.drawable.ic_filter_list), contentDescription = "View", tint = lucent.ink)
+						}
+					}
+				},
+			)
+		},
 	) { padding ->
 		BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).then(padding.sides())) {
 			val wide = maxWidth >= WideBreakpoint

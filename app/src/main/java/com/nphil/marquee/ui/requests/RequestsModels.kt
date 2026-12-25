@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -65,6 +66,7 @@ class DiscoverModel(private val seerr: Seerr) : ViewModel() {
 	init {
 		// A request changes badges on every shelf.
 		viewModelScope.launch { seerr.requestsSent.drop(1).collect { load(force = true) } }
+		viewModelScope.launch { seerr.realFilmsOnly.drop(1).collect { load(force = true) } }
 	}
 
 	/** Loads the rows unless they are fresh: the screen asks every time it appears. */
@@ -185,9 +187,9 @@ class SearchModel(private val seerr: Seerr) : ViewModel() {
 					search(query)
 				}
 		}
-		// A request changes the badges on the titles shown.
+		// A request changes the badges on the titles shown, "Real films only" which titles there are.
 		viewModelScope.launch {
-			seerr.requestsSent.drop(1).collect {
+			merge(seerr.requestsSent.drop(1), seerr.realFilmsOnly.drop(1)).collect {
 				val shown = mutableState.value as? State.Found ?: return@collect
 				try {
 					mutableState.value = State.Found(shown.query, seerr.search(shown.query))
@@ -270,6 +272,7 @@ class BrowseModel(private val seerr: Seerr, private val initial: SeerrFeed) : Vi
 		loadGenres()
 		// A request changes the badges of the titles already shown; the list keeps its length and place.
 		viewModelScope.launch { seerr.requestsSent.drop(1).collect { pager.refreshLoaded() } }
+		viewModelScope.launch { seerr.realFilmsOnly.drop(1).collect { reload() } }
 	}
 
 	private fun feed(): SeerrFeed = mutableQuery.value?.let { SeerrFeed(query = it) } ?: initial
