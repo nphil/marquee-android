@@ -25,6 +25,7 @@ import com.nphil.marquee.core.NativeTransport
 import com.nphil.marquee.data.AppSettings
 import com.nphil.marquee.data.ArrServices
 import com.nphil.marquee.data.HomeLabberStore
+import com.nphil.marquee.data.MRayStore
 import com.nphil.marquee.data.SecretStore
 import com.nphil.marquee.data.SubtitleServices
 import com.nphil.marquee.diagnostics.Diag
@@ -71,6 +72,9 @@ class AppContainer(
 	val seerr = Seerr(core, settings, SecretStore(context, "seerr"), session, scope)
 	internal val subtitleServices = SubtitleServices(settings, SecretStore(context, "subtitle_services"), scope)
 	internal val homeLabber = HomeLabberStore(SecretStore(context, "homelabber"), scope)
+
+	/** M-Ray, who is on screen while a title is paused: off until Settings › Integrations › M-Ray turns it on. */
+	internal val mray = MRayStore(core, settings, SecretStore(context, "mray"), scope)
 	internal val arrServices = ArrServices(SecretStore(context, "arr_services"), scope)
 	internal val tvRemote by lazy { TvRemote(context.applicationContext, scope) }
 
@@ -80,7 +84,7 @@ class AppContainer(
 		AndroidBackupStore(settings.store, Diag.settings.store, context.getSharedPreferences("tv_remote", Context.MODE_PRIVATE), context.applicationContext),
 		changes = {
 			merge(
-				settings.store.data, Diag.settings.store.data, homeLabber.link, subtitleServices.bazarr, seerr.config,
+				settings.store.data, Diag.settings.store.data, homeLabber.link, mray.link, subtitleServices.bazarr, seerr.config,
 				arrServices.saved(ArrKind.Radarr), arrServices.saved(ArrKind.Sonarr),
 			)
 		},

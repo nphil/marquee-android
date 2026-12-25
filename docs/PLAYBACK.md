@@ -13,6 +13,7 @@ owns each part on Android and where Android differs.
 | Backoff budget | `StreamReconnect` |
 | Which errors heal | `healPlan` |
 | Where the picture is (full screen, mini, PiP, background) | `PlayerDock`, `DockMotion`, `BackgroundPlaybackEffect`: presentation only, never an event that closes |
+| M-Ray's reports and what the pause screen shows | `PlayerMRay`, from Core's state; `MRayLayer` draws it in the places of `MRayFrame` |
 | Lock screen and headset controls | `PlaybackCoordinator`: the session's Stop pauses |
 
 ## Rules
@@ -40,6 +41,21 @@ owns each part on Android and where Android differs.
   a direct play goes to the server's conversion first. A refusal that stays (401, 403) or an unsupported file does
   not heal.
 - Audio focus: Media3 requests it again on every `play()`, so a heal's `play()` takes it back.
+
+## The paused screen
+
+- With M-Ray on, its layer takes the place of the controls a second after a pause: names on the faces, the cast, the
+  trivia, the time bar and Play, which nothing covers. Playing again removes it at once. ⋯ or a tap on the picture
+  brings the usual controls back until the next pause. While the server cannot answer, the title's own cast stands
+  there; with no cast either, the usual controls stay.
+- It is there only for a title this screen plays: not in picture in picture, in the mini bar, on a receiver, or for a
+  downloaded title. With M-Ray off the player reports nothing and nothing is asked.
+- Upright, the picture moves to the top and the people are listed under it. Subtitles move above the cards, and are
+  left out where they would reach Play.
+- A tap on a name opens the person's card. "See all" opens the Plex person page; there is no Discover person page on
+  Android.
+- Two minutes paused and untouched dim the whole player to a fifth (`IdleDim`), with M-Ray on or off. The touch or key
+  that brings it back does nothing else.
 
 ## Replays
 

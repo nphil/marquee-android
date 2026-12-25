@@ -298,7 +298,7 @@ private fun SeekRow(state: ChromeState, actions: ChromeActions, scrub: ScrubStat
 
 /** The right-hand time: tapping it swaps the time left for the length. */
 @Composable
-private fun TimeToggle(text: String, onClick: () -> Unit) {
+internal fun TimeToggle(text: String, onClick: () -> Unit) {
 	val source = remember { MutableInteractionSource() }
 	val pressed by source.collectIsPressedAsState()
 	Box(

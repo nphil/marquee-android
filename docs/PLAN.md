@@ -160,6 +160,10 @@ Each phase ends with a release installed on the tablet.
      floating window (`resizeableActivity`, layouts that hold at small window sizes).
 4. **The rest.** Downloads, Live TV (guide, DVR, direct from tuner), casting, linked phones, the
    LumaTV remote, glasses, the HomeLabber quality map.
+   - M-Ray (Settings, off by default) names the people on screen while a title is paused, from the M-Ray server in
+     the settings: `data/MRayStore.kt` keeps the server and its token, Core asks it, times the states and places the
+     names (`core/MRayCore.kt`), and `ui/player/MRayLayer.kt` draws them. While it is off nothing is asked. How it
+     behaves on the paused player is in `docs/PLAYBACK.md`.
    - Big Screen (Settings > Integrations, off by default) follows the iPhone's v0.1.70 plugin: a connected external
      display (DisplayManager, shown through `Presentation`) gets Marquee's own 1080-high canvas, with the player's
      picture, Subtitles/Audio options and Next Episode, and the phone becomes the remote (touchpad, hold-to-scrub,

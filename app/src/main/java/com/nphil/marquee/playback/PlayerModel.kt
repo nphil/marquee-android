@@ -153,6 +153,12 @@ class PlayerModel(
 	/** Skip Intro and Up Next over the picture. */
 	internal val offers = PlayerOffers(viewModelScope, container.core, ::steady, { menusOpen || scrubbing }, ::seekTo, ::playNext)
 
+	/** The screen shows the title's picture full size, itself: not the bar, picture in picture or a glasses display. */
+	internal var showsPicture by mutableStateOf(false)
+
+	/** Counts the places a paused title was moved to. */
+	private var seeks by mutableIntStateOf(0)
+
 	var phase: PlayerPhase by mutableStateOf(PlayerPhase.Starting)
 		private set
 
@@ -175,6 +181,10 @@ class PlayerModel(
 		private set
 
 	var isBuffering by mutableStateOf(true)
+		private set
+
+	/** Paused by the person or the system, not merely waiting for data. */
+	var isPaused by mutableStateOf(false)
 		private set
 
 	/** The title's length in milliseconds; 0 until the server says. */
@@ -207,10 +217,13 @@ class PlayerModel(
 			if (value) offers.interrupt()
 		}
 
+	private var dragsBar by mutableStateOf(false)
+
 	/** The seek bar is being dragged. */
-	var scrubbing = false
+	var scrubbing
+		get() = dragsBar
 		set(value) {
-			field = value
+			dragsBar = value
 			if (value) offers.interrupt()
 		}
 
@@ -345,6 +358,7 @@ class PlayerModel(
 		}
 
 		override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+			isPaused = !playWhenReady
 			Diag.info(
 				DiagCategory.Player, if (playWhenReady) "play" else "pause",
 				"reason" to playReason(reason), "at" to movieMs() / 1000.0,
@@ -371,6 +385,7 @@ class PlayerModel(
 		override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
 			tracks.reposition()
 			if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+				seeks++
 				send(PlaybackEvent.Landed(generation, newPosition.positionMs + (origin * 1000).toLong()))
 			}
 		}
@@ -380,6 +395,9 @@ class PlayerModel(
 
 	/** Enhance Picture for the open title; the screen tells it when the picture is on show. */
 	private val enhance = EnhanceController(app) { reopen() }
+
+	/** Who is on screen while the title is paused; does nothing while M-Ray is off. It reads the player at once, so it comes after everything it reads. */
+	internal val mray = PlayerMRay(viewModelScope, container.core, container.mray.on, ::mrayMoment, ::movieMs)
 
 	init {
 		Diag.beginPlayback()
@@ -392,6 +410,17 @@ class PlayerModel(
 	fun movieMs(): Long {
 		player?.let { lastMs = it.currentPosition + (origin * 1000).toLong() }
 		return lastMs
+	}
+
+	/** A title on a receiver or from this device is not for M-Ray, nor is one this screen does not show. */
+	private fun mrayMoment(): PlayerMRay.Moment {
+		val open = plan
+		return when {
+			open == null || isOffline || castReceiver != null || !showsPicture || phase is PlayerPhase.Failed -> PlayerMRay.Moment.Away
+			!isPaused -> PlayerMRay.Moment.Playing(open.session)
+			player == null || isBuffering || scrubbing -> PlayerMRay.Moment.Moving
+			else -> PlayerMRay.Moment.Paused(open.session, seeks)
+		}
 	}
 
 	private fun wantsPlay(): Boolean = player?.playWhenReady ?: playWhenReady
@@ -1134,6 +1163,7 @@ class PlayerModel(
 		if (hls) engine.setMediaSource(source) else engine.setMediaSource(source, (chosen.startAt * 1000).toLong())
 		enhance.attach(engine, chosen.item.ratingKey, prefs.pictureEnhance, chosen)
 		engine.playWhenReady = autoplay
+		isPaused = !autoplay
 		engine.prepare()
 		player = engine
 		phase = PlayerPhase.Playing
@@ -1804,6 +1834,7 @@ class PlayerModel(
 		}
 		cancelHandoff()
 		castTransport?.playerClosed(castEvents)
+		mray.closed(container.scope)
 		stopEngine()
 		Diag.endPlayback()
 		if (isOffline) {

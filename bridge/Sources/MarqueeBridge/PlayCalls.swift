@@ -458,7 +458,7 @@ actor PlaySession {
     private(set) var adaptive: AdaptiveQuality?
     /// The server address the stream comes from, for readings of the link.
     private(set) var address: URL?
-    private var item: PlexMetadata?
+    private(set) var item: PlexMetadata?
     private var unboundTracks: MediaTracks?
     var subtitleFile: PlayingSubtitleFile?
     var subtitleSearch = SubtitleSearchState()

@@ -47,6 +47,10 @@ private const val HOLD_SECONDS = 60L
 class FakePlexServer private constructor(fixtures: Fixtures) {
 	val router = FakePlexRouter(fixtures)
 
+	/** Asked before [router]: the answers of a server the fixtures do not hold. Null leaves the request to [router]. */
+	@Volatile
+	var stand: ((FakeRequest) -> FakeReply?)? = null
+
 	private val log = CopyOnWriteArrayList<String>()
 
 	private val mock = MockWebServer().apply {
@@ -127,16 +131,14 @@ class FakePlexServer private constructor(fixtures: Fixtures) {
 		val target = original.toHttpUrl()
 		log += "${request.method} $original"
 		val headers = request.headers.toMultimap().mapValues { it.value.first() }
-		val reply = router.answer(
-			FakeRequest(
-				method = request.method.orEmpty(),
-				host = target.host,
-				path = "/" + target.pathSegments.joinToString("/"),
-				query = (0 until target.querySize).map { target.queryParameterName(it) to target.queryParameterValue(it) },
-				headers = headers,
-			),
-		) ?: return MockResponse().setResponseCode(502)
-		return response(reply)
+		val asked = FakeRequest(
+			method = request.method.orEmpty(),
+			host = target.host,
+			path = "/" + target.pathSegments.joinToString("/"),
+			query = (0 until target.querySize).map { target.queryParameterName(it) to target.queryParameterValue(it) },
+			headers = headers,
+		)
+		return response(stand?.invoke(asked) ?: router.answer(asked) ?: return MockResponse().setResponseCode(502))
 	}
 
 	private fun response(reply: FakeReply) = MockResponse().apply {

@@ -65,6 +65,7 @@ class BackupScopeTest {
 				Triple(BackupScope.secretStore("seerr"), "marquee.seerr.key", "seerr-key"),
 				Triple(BackupScope.secretStore("arr_services"), "radarr", """{"address":"https://radarr.example","apiKey":"r-key"}"""),
 				Triple(BackupScope.secretStore("homelabber"), "homelabber", """{"address":"https://hl.example","token":"t"}"""),
+				Triple(BackupScope.secretStore("mray"), "mray", """{"address":"http://mray.local:8080","token":"m"}"""),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.server", "https://ntfy.example"),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.topic", "marquee"),
 				// Sonarr's key is missing: an integration without what it needs is left out.
@@ -74,6 +75,8 @@ class BackupScopeTest {
 		assertEquals(BackupIntegration("https://seerr.example", "seerr-key", mapOf("pulsarr" to "true")), found["seerr"])
 		assertEquals(BackupIntegration("https://radarr.example", "r-key"), found["radarr"])
 		assertEquals(BackupIntegration("https://hl.example", "t"), found["homeLabber"])
+		assertEquals("http://mray.local:8080", found["mray"]?.address)
+		assertEquals("m", found["mray"]?.secret)
 		assertEquals(BackupIntegration("https://ntfy.example", null, mapOf("topic" to "marquee")), found["diagnostics"])
 		assertFalse("sonarr" in found)
 	}
@@ -84,6 +87,7 @@ class BackupScopeTest {
 			"seerr" to BackupIntegration("https://seerr.example", "k", mapOf("pulsarr" to "false")),
 			"bazarr" to BackupIntegration("https://bazarr.example", "b"),
 			"speechDock" to BackupIntegration("https://speech.example"),
+			"mray" to BackupIntegration("http://mray.local:8080", "m", mapOf("enabled" to "true")),
 			"sonarr" to BackupIntegration("https://sonarr.example", null),
 		)
 		val entries = BackupScope.entriesFrom(phone)
@@ -94,6 +98,7 @@ class BackupScopeTest {
 		assertEquals(phone["seerr"], again["seerr"])
 		assertEquals(phone["bazarr"], again["bazarr"])
 		assertEquals(phone["speechDock"], again["speechDock"])
+		assertEquals(phone["mray"], again["mray"])
 		assertNotNull(entries.single { it.key == "marquee.seerr.pulsarr" }.bool())
 	}
 

@@ -96,6 +96,13 @@ class AppSettings(context: Context) : BrowsePreferences {
 		store.edit { prefs -> prefs.setBigScreenPrefs(change(prefs.bigScreenPrefs())) }
 	}
 
+	/** M-Ray's switch; its server and token are secrets ([MRayStore]). */
+	internal val mrayEnabled = store.data.map { it[MRAY_ENABLED] ?: false }.distinctUntilChanged()
+
+	internal suspend fun setMRayEnabled(on: Boolean) {
+		store.edit { it[MRAY_ENABLED] = on }
+	}
+
 	/** Receiver discovery is a device setting, not a setting of the Plex profile. */
 	internal val castEnabled = store.data.map { it[CAST_ENABLED] ?: false }.distinctUntilChanged()
 
@@ -274,6 +281,7 @@ class AppSettings(context: Context) : BrowsePreferences {
 		val TAB_SHOWN = stringPreferencesKey("shell.tabsShown")
 		val TAB_BAR = stringPreferencesKey("shell.tabBarBehavior")
 		val CAST_ENABLED = booleanPreferencesKey("cast.enabled")
+		val MRAY_ENABLED = booleanPreferencesKey("marquee.mray.enabled")
 		val AIRPLAY_ENABLED = booleanPreferencesKey("airplay.enabled")
 
 		fun homeLayoutKey(profile: String) = stringPreferencesKey("home.layout.$profile")

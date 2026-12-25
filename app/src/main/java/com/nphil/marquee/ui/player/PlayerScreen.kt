@@ -8,6 +8,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -22,9 +24,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LoadingIndicator
@@ -33,6 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -54,12 +62,16 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,27 +81,36 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
+import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
+import com.nphil.marquee.cast.CastProvider
 import com.nphil.marquee.container
 import com.nphil.marquee.core.Chapter
+import com.nphil.marquee.core.CoreException
+import com.nphil.marquee.core.MRayPerson
 import com.nphil.marquee.core.Marker
 import com.nphil.marquee.core.MediaType
+import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.core.PlexRole
 import com.nphil.marquee.core.QualityPreset
+import com.nphil.marquee.core.titlesOf
 import com.nphil.marquee.data.SubtitleLook
+import com.nphil.marquee.diagnostics.Diag
+import com.nphil.marquee.diagnostics.DiagCategory
 import com.nphil.marquee.playback.HideSystemBars
 import com.nphil.marquee.playback.PlayerModel
 import com.nphil.marquee.playback.PlayerPhase
-import com.nphil.marquee.cast.CastProvider
 import com.nphil.marquee.ui.cast.CastChooser
 import com.nphil.marquee.ui.cast.LookForCastDevices
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.util.Locale
-import kotlin.math.abs
 
 /** How long the controls stay up after the last touch while the title plays, then they hide: a bright overlay does not sit on the picture. */
 private const val CONTROLS_DWELL_MS = 3_000L
@@ -173,13 +194,16 @@ internal fun markRanges(spans: List<Marker>): List<LongRange> = spans.map { it.s
  * The player's screen: the picture, and over it the controls, which a tap shows and which hide 3 s after the last
  * touch while it plays. They stay up while it is paused, loading or has failed, while the bar is scrubbed and while a
  * menu is open. Closing stops the title and tells the server. [dock] moves the screen between the full screen and the
- * mini bar; the controls, the system bars, the keys and Back belong to the full screen only.
+ * mini bar; the controls, the system bars, the keys and Back belong to the full screen only. [onTitle] and [onPerson]
+ * open a page of the app from M-Ray's person card, behind the player.
  */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun PlayerScreen(
 	model: PlayerModel,
 	dock: DockMotion,
+	onTitle: (String) -> Unit = {},
+	onPerson: (PlexRole) -> Unit = {},
 	onClose: () -> Unit,
 ) {
 	val context = LocalContext.current
@@ -244,10 +268,25 @@ internal fun PlayerScreen(
 	val episodesSheet = !wide && pages.lastOrNull() == TracksPage.Episodes
 	val menuOpen = panelOpen || choosingCast
 
+	val drawsHere = !container.glasses.drawsPicture
+	SideEffect { model.showsPicture = full && !pip.active && drawsHere }
+	// M-Ray has the paused screen in place of the usual controls, which a tap on the picture or its … brings back.
+	val mrayUp = model.mray.up && model.isPaused && model.canControl && full && !pip.active && !locked && !menuOpen && receiver == null && drawsHere
+	val screen = LocalWindowInfo.current.containerSize
+	var windowSize by remember { mutableStateOf(screen) }
+	val mrayFrame = rememberMRayFrame(engine, model.mray.state.frame, aspect, windowSize)
+	var mrayPerson by remember { mutableStateOf<MRayPerson?>(null) }
+	var captionRoom by remember { mutableStateOf<Dp?>(null) }
+	LaunchedEffect(mrayUp) { if (!mrayUp) mrayPerson = null }
+	val dim = rememberIdleDim(model.isPaused && model.phase == PlayerPhase.Playing && full && !pip.active && receiver == null && drawsHere)
+
 	val hold = remember { PositionHold() }
 	val scrub = remember(model, hold) {
 		ScrubState(
-			began = { model.scrubbing = true },
+			began = {
+				mrayPerson = null
+				model.scrubbing = true
+			},
 			moved = { seconds -> model.previews?.want(seconds) },
 			ended = { seconds ->
 				model.scrubbing = false
@@ -275,8 +314,14 @@ internal fun PlayerScreen(
 		touches++
 	}
 
-	// Back closes a page, then the panel, then the lock; with none of them open it is not taken.
+	// Back closes a page, then the panel, then the lock; with none of them open it is not taken. On a dimmed screen it
+	// only wakes it.
 	fun back(): Boolean = when {
+		dim.touched() -> true
+		mrayPerson != null -> {
+			mrayPerson = null
+			true
+		}
 		choosingCast -> {
 			choosingCast = false
 			true
@@ -415,7 +460,6 @@ internal fun PlayerScreen(
 	DisposableEffect(model) { onDispose { if (held) model.setSpeed(heldSpeed) } }
 	BackgroundPlaybackEffect(model, pip)
 	// Enhance Picture runs only while this screen draws the title full size; the bar, picture-in-picture and a glasses display do not.
-	val drawsHere = !container.glasses.drawsPicture
 	LaunchedEffect(model, full, pip.active, drawsHere) { model.enhanceVisible(full && !pip.active && drawsHere) }
 	DisposableEffect(model) { onDispose { model.enhanceVisible(false) } }
 	// While a display shows Marquee's own screen, it draws the picture and the remote drives this player.
@@ -425,7 +469,16 @@ internal fun PlayerScreen(
 	}
 	LaunchedEffect(model.finished) { if (model.finished) onClose() }
 	LaunchedEffect(model) {
-		model.controlTaps.collect { toggle -> if (!locked) shown = if (toggle) !shown else true }
+		model.controlTaps.collect { toggle ->
+			when {
+				locked -> {}
+				model.mray.up -> {
+					model.mray.dismiss()
+					shown = true
+				}
+				else -> shown = if (toggle) !shown else true
+			}
+		}
 	}
 	LaunchedEffect(cast?.enabled) { if (cast?.enabled != true) choosingCast = false }
 	LaunchedEffect(cast?.connectionProblem) {
@@ -463,8 +516,11 @@ internal fun PlayerScreen(
 	}
 	// The controls stay up while the picture is still, a menu is open or the bar is being scrubbed; else they hide.
 	val still = !playing || model.isBuffering
-	LaunchedEffect(shown, still, touches, menuOpen, scrub.active) {
-		if (still || menuOpen || scrub.active) {
+	LaunchedEffect(shown, still, touches, menuOpen, scrub.active, mrayUp) {
+		if (mrayUp) {
+			// Playing on from M-Ray goes straight to the picture.
+			shown = false
+		} else if (still || menuOpen || scrub.active) {
 			shown = true
 		} else if (shown) {
 			delay(CONTROLS_DWELL_MS)
@@ -482,10 +538,11 @@ internal fun PlayerScreen(
 		}
 		pages = emptyList()
 	}
-	val chromeOn = (shown || scrub.active) && !locked && !pip.active && full && !tuning
+	val chromeOn = (shown || scrub.active) && !locked && !pip.active && full && !tuning && !mrayUp
+	val barOn = chromeOn || mrayUp
 	// The bar's position is read from the player only while the bar is on screen.
-	LaunchedEffect(model, chromeOn) {
-		if (!chromeOn) return@LaunchedEffect
+	LaunchedEffect(model, barOn) {
+		if (!barOn) return@LaunchedEffect
 		while (true) {
 			if (!scrub.active) {
 				positionMs = hold.shown(model.movieMs(), SystemClock.elapsedRealtime())
@@ -505,21 +562,33 @@ internal fun PlayerScreen(
 	// full screen. Everything over it is laid out at the window's size and cut by the frame, so the controls never
 	// squeeze. A video's letterbox is black on every theme (the frame paints it): the theme's canvas would frame it in
 	// light on a light one.
-	if (engine != null && !container.glasses.drawsPicture) Video(engine, aspect, keepScreenOn = playing && full, pip = pip, dock = dock)
+	val upright = mrayUp && mrayFrame.upright
+	val lift = animateFloatAsState(if (upright) mrayFrame.lift else 0f, glide(), label = "picture lift")
+	if (engine != null && !container.glasses.drawsPicture) Video(
+		engine, if (upright) PlayerAspect.Fit else aspect, keepScreenOn = playing && full, pip = pip, dock = dock, lift = lift,
+	)
 	Box(
 		dock.overlayFrame(Modifier)
+			.onSizeChanged { windowSize = it }
 			.focusRequester(focus)
 			.onFocusChanged { rootFocused = it.isFocused }
 			.focusable(enabled = full)
-			.onKeyEvent { onKey(it) },
+			.onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && event.key != Key.Back && dim.touched() }
+			.onKeyEvent { onKey(it) }
+			.then(if (full) Modifier.watchesTouch { if (!dim.dimmed) dim.touched() } else Modifier),
 	) {
 		if (engine != null) {
 			// The subtitle lines are the app's own, over the picture and under the controls and the tap that brings them up.
 			CaptionView(
-				cues = if (pages.lastOrNull() == TracksPage.Style && model.tracks.cues.isEmpty()) sample else model.tracks.cues,
+				cues = when {
+					mrayUp && !upright && captionRoom == null -> emptyList()
+					pages.lastOrNull() == TracksPage.Style && model.tracks.cues.isEmpty() -> sample
+					else -> model.tracks.cues
+				},
 				look = look,
-				controlsUp = chromeOn,
-				modifier = Modifier.fillMaxSize(),
+				controlsUp = chromeOn || (mrayUp && !upright),
+				modifier = if (upright) Modifier.within(mrayFrame.film) else Modifier.fillMaxSize(),
+				clearance = captionRoom.takeIf { mrayUp } ?: CHROME_BOTTOM_CLEARANCE,
 			)
 			if (!pip.active && full) {
 				Box(Modifier.fillMaxSize().pointerInput(picture) { detectPictureGestures(picture) })
@@ -543,18 +612,15 @@ internal fun PlayerScreen(
 			if (full) when (val phase = model.phase) {
 				PlayerPhase.Starting -> LoadingIndicator(Modifier.align(Alignment.Center), color = accent)
 				is PlayerPhase.Failed -> Failure(phase.message, accent, onRetry = model::retry, onClose = onClose, modifier = Modifier.align(Alignment.Center))
-				PlayerPhase.Playing -> if (model.isBuffering && !chromeOn) LoadingIndicator(Modifier.align(Alignment.Center), color = accent)
+				PlayerPhase.Playing -> if (model.isBuffering && !barOn) LoadingIndicator(Modifier.align(Alignment.Center), color = accent)
 			}
-			AnimatedVisibility(
-				visible = chromeOn,
-				enter = fadeIn(motion.defaultEffectsSpec()),
-				exit = fadeOut(motion.fastEffectsSpec()),
-			) {
+			@Composable
+			fun chromeState(): ChromeState {
 				val tracks = model.tracks
 				val plan = model.plan
 				val duration = model.durationMs
 				val spans = plan?.let { it.intro + it.credits }.orEmpty()
-				val state = ChromeState(
+				return ChromeState(
 					title = model.title,
 					subtitle = castStatus ?: model.subtitle,
 					ready = model.canControl,
@@ -581,6 +647,56 @@ internal fun PlayerScreen(
 					hasNext = model.next != null,
 					casting = receiver != null,
 				)
+			}
+			AnimatedVisibility(
+				visible = mrayUp && !dim.dimmed,
+				enter = fadeIn(tween(FADE_IN_MS)),
+				exit = fadeOut(tween(FADE_OUT_MS)),
+			) {
+				val item = model.plan?.item
+				MRayLayer(
+					up = model.mray.up,
+					mray = model.mray.state,
+					finding = model.mray.finding,
+					person = mrayPerson,
+					show = item?.grandparentTitle,
+					frame = mrayFrame,
+					chrome = chromeState(),
+					actions = MRayActions(
+						play = {
+							model.userActed()
+							model.setPlaying(true)
+						},
+						more = {
+							model.mray.dismiss()
+							shown = true
+						},
+						skip = model::skip,
+						remaining = { showsRemaining = !showsRemaining },
+						minimise = dock::minimise,
+						pick = { mrayPerson = it },
+						place = model.mray::place,
+						titlesOf = { who -> titlesWith(container, who).filter { it.ratingKey != item?.ratingKey && it.ratingKey != item?.grandparentRatingKey } },
+						openTitle = { key ->
+							dock.minimise()
+							onTitle(key)
+						},
+						openPerson = { who ->
+							dock.minimise()
+							onPerson(PlexRole(id = who.personId, name = who.name))
+						},
+					),
+					scrub = scrub,
+					previews = model.previews,
+					captionHeight = captionHeight(model.tracks.cues, look, mrayFrame.window.height),
+					onCaptions = { captionRoom = it },
+				)
+			}
+			AnimatedVisibility(
+				visible = chromeOn,
+				enter = fadeIn(motion.defaultEffectsSpec()),
+				exit = fadeOut(motion.fastEffectsSpec()),
+			) {
 				val actions = ChromeActions(
 					back = onClose,
 					toggle = {
@@ -619,15 +735,15 @@ internal fun PlayerScreen(
 					} else null,
 					minimise = dock::minimise,
 				)
-				PlayerChrome(state, actions, scrub, model.previews)
+				PlayerChrome(chromeState(), actions, scrub, model.previews)
 			}
 			OfferOverlay(
 				model = model,
-				visible = offerShown && !menuOpen && !locked && full,
+				visible = offerShown && !menuOpen && !locked && full && !mrayUp,
 				modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = Space.s4, bottom = OFFER_LIFT),
 			)
 			StatsOverlay(model, Modifier.align(Alignment.TopStart))
-			FormatBadgeHost(model, chromeOn, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = Space.s4))
+			FormatBadgeHost(model, barOn, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = Space.s4))
 
 			val noteAt = Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = NOTE_TOP)
 			Note(aspectStamp, aspect.label, R.drawable.ic_aspect_ratio, ASPECT_NOTE_MS, noteAt)
@@ -688,6 +804,7 @@ internal fun PlayerScreen(
 				UnlockPill(unlockStamp, onUnlock = { unlock() }, modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(Space.s4))
 			}
 		}
+		IdleShade(dim)
 	}
 	if (choosingCast && cast?.enabled == true && !pip.active) {
 		CastChooser(
@@ -701,7 +818,7 @@ internal fun PlayerScreen(
 
 @Composable
 @OptIn(UnstableApi::class)
-private fun Video(engine: ExoPlayer, aspect: PlayerAspect, keepScreenOn: Boolean, pip: PictureInPicture, dock: DockMotion) {
+private fun Video(engine: ExoPlayer, aspect: PlayerAspect, keepScreenOn: Boolean, pip: PictureInPicture, dock: DockMotion, lift: State<Float>) {
 	AndroidView(
 		factory = { context ->
 			PlayerView(context).apply {
@@ -717,8 +834,28 @@ private fun Video(engine: ExoPlayer, aspect: PlayerAspect, keepScreenOn: Boolean
 			it.keepScreenOn = keepScreenOn
 		},
 		onRelease = { it.player = null },
-		modifier = dock.pictureFrame(Modifier).reportPicture(pip, dock),
+		modifier = dock.pictureFrame(Modifier).reportPicture(pip, dock).offset { IntOffset(0, -lift.value.dp.roundToPx()) },
 	)
+}
+
+/** Exactly over [film], in dp of the window. */
+private fun Modifier.within(film: Rect) = absoluteOffset(film.left.dp, film.top.dp).size(film.width.dp, film.height.dp)
+
+/** About how much of the window the subtitle lines take, in dp; pictures of text count as two lines. */
+@OptIn(UnstableApi::class)
+private fun captionHeight(cues: List<Cue>, look: SubtitleLook, window: Float): Float {
+	val lines = cues.sumOf { cue -> cue.text?.let { text -> text.count { it == '\n' } + 1 } ?: 2 }
+	return lines * CAPTION_LINE * SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * look.size / 100f * window
+}
+
+private const val CAPTION_LINE = 1.3f
+
+/** What [person] is in on the signed-in server; nothing when it cannot say. */
+private suspend fun titlesWith(container: AppContainer, person: MRayPerson): List<PlexItem> = try {
+	container.session.onServer { server, remembered -> container.core.titlesOf(server, remembered, person.personId.orEmpty()) }
+} catch (e: CoreException) {
+	Diag.warning(DiagCategory.Player, "mray.titles.failed", "kind" to e.kind.name, "status" to e.status)
+	emptyList()
 }
 
 @Composable

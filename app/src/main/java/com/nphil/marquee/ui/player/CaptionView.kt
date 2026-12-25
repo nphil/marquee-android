@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
@@ -28,11 +29,11 @@ import com.nphil.marquee.data.SubtitleLook
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun controlsLift(): Float {
+private fun controlsLift(clearance: Dp): Float {
 	val density = LocalDensity.current
 	val height = LocalWindowInfo.current.containerSize.height
 	if (height <= 0) return 0f
-	val clear = with(density) { CHROME_BOTTOM_CLEARANCE.toPx() } + WindowInsets.safeDrawing.getBottom(density)
+	val clear = with(density) { clearance.toPx() } + WindowInsets.safeDrawing.getBottom(density)
 	return (clear / height - SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION).coerceAtLeast(0f)
 }
 
@@ -41,14 +42,15 @@ private const val SOFT_SHADOW = 0x99000000.toInt()
 
 /**
  * The subtitle lines over the picture, drawn in the person's own [look]: the colours, size and edge come from it, not
- * from the file. Nothing is drawn while [cues] is empty, so no caption stays on the panel between lines.
+ * from the file. With [controlsUp] they stand [clearance] above the bottom, clear of what is there. Nothing is drawn
+ * while [cues] is empty, so no caption stays on the panel between lines.
  */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun CaptionView(cues: List<Cue>, look: SubtitleLook, controlsUp: Boolean, modifier: Modifier = Modifier) {
+internal fun CaptionView(cues: List<Cue>, look: SubtitleLook, controlsUp: Boolean, modifier: Modifier = Modifier, clearance: Dp = CHROME_BOTTOM_CLEARANCE) {
 	val style = remember(look) { look.captionStyle() }
 	val lift by animateFloatAsState(
-		if (controlsUp) controlsLift() else 0f,
+		if (controlsUp) controlsLift(clearance) else 0f,
 		MaterialTheme.motionScheme.defaultSpatialSpec(),
 		label = "caption lift",
 	)

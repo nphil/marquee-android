@@ -32,6 +32,7 @@ internal object BackupScope {
 		(secretStore("seerr") to "marquee.seerr.key") to "Seerr",
 		(secretStore("subtitle_services") to "bazarr") to "Bazarr",
 		(secretStore("homelabber") to "homelabber") to "HomeLabber",
+		(secretStore("mray") to "mray") to "M-Ray",
 		(secretStore("arr_services") to "radarr") to "Radarr",
 		(secretStore("arr_services") to "sonarr") to "Sonarr",
 		(secretStore("diagnostics") to "ntfy.server") to DIAGNOSTICS_ITEM,
@@ -71,6 +72,7 @@ internal object BackupScope {
 		key == "plex.serverId" -> Place(BackupGroup.SERVERS)
 		key == "subtitles.speechDock" -> Place(BackupGroup.INTEGRATIONS, "SpeechDock")
 		key.startsWith("marquee.seerr.") -> Place(BackupGroup.INTEGRATIONS, "Seerr")
+		key.startsWith("marquee.mray.") -> Place(BackupGroup.INTEGRATIONS, "M-Ray")
 		key == "cast.enabled" -> Place(BackupGroup.INTEGRATIONS, "Chromecast")
 		key == "airplay.enabled" -> Place(BackupGroup.INTEGRATIONS, "AirPlay")
 		key.startsWith("marquee.bigscreen.") -> Place(BackupGroup.BIG_SCREEN)
@@ -128,6 +130,10 @@ internal object BackupScope {
 		link(secretStore("subtitle_services"), "bazarr", "apiKey")?.let { found[Names.BAZARR] = it }
 		text(SETTINGS, "subtitles.speechDock")?.takeIf { it.isNotBlank() }?.let { found[Names.SPEECH_DOCK] = BackupIntegration(it) }
 		link(secretStore("homelabber"), "homelabber", "token")?.let { found[Names.HOME_LABBER] = it }
+		link(secretStore("mray"), "mray", "token")?.let { mray ->
+			val on = byKey[SETTINGS to "marquee.mray.enabled"]?.bool()
+			found[Names.MRAY] = if (on == null) mray else mray.copy(options = mapOf("enabled" to on.toString()))
+		}
 		text(secretStore("diagnostics"), "ntfy.server")?.takeIf { it.isNotBlank() }?.let { server ->
 			val topic = text(secretStore("diagnostics"), "ntfy.topic")
 			found[Names.DIAGNOSTICS] = BackupIntegration(
@@ -160,6 +166,8 @@ internal object BackupScope {
 		link(Names.SONARR, "arr_services", "sonarr", "apiKey")
 		link(Names.BAZARR, "subtitle_services", "bazarr", "apiKey")
 		link(Names.HOME_LABBER, "homelabber", "homelabber", "token")
+		link(Names.MRAY, "mray", "mray", "token")
+		integrations[Names.MRAY]?.options?.get("enabled")?.toBooleanStrictOrNull()?.let { add(SETTINGS, "marquee.mray.enabled", it) }
 		integrations[Names.SPEECH_DOCK]?.address?.let { add(SETTINGS, "subtitles.speechDock", it) }
 		integrations[Names.DIAGNOSTICS]?.let { diagnostics ->
 			val server = diagnostics.address ?: return@let
@@ -178,6 +186,7 @@ internal object BackupScope {
 		const val BAZARR = "bazarr"
 		const val SPEECH_DOCK = "speechDock"
 		const val HOME_LABBER = "homeLabber"
+		const val MRAY = "mray"
 		const val DIAGNOSTICS = "diagnostics"
 	}
 

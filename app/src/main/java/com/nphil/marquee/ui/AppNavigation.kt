@@ -350,7 +350,7 @@ fun AppNavigation(container: AppContainer, shell: @Composable (Navigator) -> Uni
 					)
 				}
 			}
-			PlayerDockLayer(dock, hidden = top is Extra, hosted = onTabs) { session, request ->
+			PlayerDockLayer(dock, hidden = top is Extra, hosted = onTabs, onTitle = navigator::openItem, onPerson = navigator::openPerson) { session, request ->
 				LiveSession(container, dock, session, request, onTabs)
 			}
 			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter))
