@@ -63,6 +63,9 @@ import com.nphil.marquee.ui.theme.lucent
 private val SHEET_PULL = 96.dp
 private const val SHEET_FLICK = 8f
 
+/** A phone on its side with less height than this has smaller posters at large text, so they fit whole. */
+private const val SMALL_PHONE = 360f
+
 /**
  * Who someone on screen is and what else the owner's libraries have them in: a card beside the picture, or a sheet from
  * the bottom of an upright screen. It is a page of the app over the player, so it takes the app's theme.
@@ -84,6 +87,8 @@ internal fun MRayPersonCard(
 	}
 	val shape = if (frame.upright) RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet) else RoundedCornerShape(Radius.sheet)
 	val compact = !frame.tablet && !frame.upright
+	// A phone on its side has no height for a line under each poster at large text; the poster's own lettering names it.
+	val tight = compact && LocalDensity.current.fontScale >= LARGE_TEXT
 	val found = titles
 	var pulled by remember(person.id) { mutableFloatStateOf(0f) }
 	val pull = rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) }
@@ -113,9 +118,9 @@ internal fun MRayPersonCard(
 		) {
 			Headshot(person, if (frame.upright) 80.dp else if (frame.tablet) 112.dp else 64.dp, fill = lucent.trackOff, ink = lucent.ink2)
 			Column(Modifier.weight(1f)) {
-				Text(person.name, style = MaterialTheme.typography.titleLarge, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+				Text(person.name, style = if (tight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
 				val part = listOfNotNull(person.character, show).joinToString(" · ")
-				if (part.isNotEmpty()) Text(part, style = MaterialTheme.typography.labelMedium, color = lucent.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+				if (part.isNotEmpty()) Text(part, style = MaterialTheme.typography.labelMedium, color = lucent.ink2, maxLines = if (tight) 1 else 2, overflow = TextOverflow.Ellipsis)
 			}
 			IconButton(onClick = onClose, colors = IconButtonDefaults.iconButtonColors(containerColor = lucent.glassRaised, contentColor = lucent.ink)) {
 				Icon(painterResource(R.drawable.ic_close), contentDescription = "Close")
@@ -137,7 +142,7 @@ internal fun MRayPersonCard(
 				}
 				BoxWithConstraints {
 					// Whole posters and half of the next, so it shows that the row goes on.
-					val wanted = if (compact) 96f else 120f
+					val wanted = if (!compact) 120f else if (tight && frame.safe.height < SMALL_PHONE) 72f else 96f
 					val gap = Space.s3.value
 					val room = maxWidth.value - Space.s4.value
 					val whole = ((room + gap) / (wanted + gap)).toInt().coerceAtLeast(1)
@@ -148,7 +153,7 @@ internal fun MRayPersonCard(
 						modifier = Modifier.heightIn(min = posterHeight(width.dp)),
 					) {
 						items(found, key = { it.ratingKey }) { item ->
-							PosterCard(title = item.posterTitle, artPath = item.posterPath, width = width.dp, onClick = { onTitle(item.ratingKey) })
+							PosterCard(title = item.posterTitle, artPath = item.posterPath, width = width.dp, showsTitle = !tight, onClick = { onTitle(item.ratingKey) })
 						}
 					}
 				}

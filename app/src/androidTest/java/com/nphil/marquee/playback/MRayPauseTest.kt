@@ -59,7 +59,11 @@ class MRayPauseTest {
 	@get:Rule(order = 1)
 	val rule = createAndroidComposeRule<ComponentActivity>()
 
+	@Volatile
 	private var broken = false
+
+	@Volatile
+	private var finding = false
 	private val ada = hasContentDescription("Ada North, The Pilot")
 
 	@Before
@@ -92,9 +96,18 @@ class MRayPauseTest {
 	fun onAPhoneANameOpensThePersonAndPlayIsOneTap() = names(Device.Phone)
 
 	private fun names(device: Device) {
+		finding = true
 		turnOn()
 		pauseTheFilm(device)
+		await("the note that M-Ray is looking") { shows(hasText("Finding", substring = true)) }
+		assertFalse(shows(hasText("Cast")))
+		rule.waitForIdle()
+		val before = playBounds()
+		rule.saveWindow("mray-finding-${device.file}")
+		finding = false
 		await("Ada's name") { shows(ada) }
+		rule.waitForIdle()
+		assertEquals("Play moved when the names came", before, playBounds())
 		rule.saveWindow("mray-ready-${device.file}")
 
 		rule.onAllNodes(ada).onFirst().performClick()
@@ -126,6 +139,8 @@ class MRayPauseTest {
 		await("what the server said") { shows(hasText("40 of 900", substring = true)) }
 		rule.saveWindow("mray-settings-tablet")
 	}
+
+	private fun playBounds() = rule.onAllNodes(hasContentDescription("Play") and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot
 
 	private fun turnOn() {
 		runBlocking {
@@ -181,7 +196,11 @@ class MRayPauseTest {
 	private fun answer(request: FakeRequest): FakeReply? = when {
 		request.host == "mray.local" -> when {
 			request.header("Authorization") != "Bearer fake-mray-token" -> json("""{"error":"token"}""", 401)
-			request.path == "/v1/scene" -> if (broken) json("{}", 500) else json(SCENE)
+			request.path == "/v1/scene" -> when {
+				broken -> json("{}", 500)
+				finding -> json("""{"status":"loading"}""")
+				else -> json(SCENE)
+			}
 			request.path == "/v1/prepare" -> json("{}")
 			else -> json(STATUS)
 		}

@@ -50,6 +50,9 @@ owns each part on Android and where Android differs.
   there; with no cast either, the usual controls stay.
 - It is there only for a title this screen plays: not in picture in picture, in the mini bar, on a receiver, or for a
   downloaded title. With M-Ray off the player reports nothing and nothing is asked.
+- While faces are looked for, the cast stands with a note beside its heading; with nobody known yet there is only the
+  note. Play stays where it is when the names arrive: `castCardShape` keeps its room from the start, and puts the
+  card's heading beside the people where a small phone leaves too little height. Only a person's card moves Play aside.
 - Upright, the picture moves to the top and the people are listed under it. Subtitles move above the cards, and are
   left out where they would reach Play.
 - A tap on a name opens the person's card. "See all" opens the Plex person page; there is no Discover person page on

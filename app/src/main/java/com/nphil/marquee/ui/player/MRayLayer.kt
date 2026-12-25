@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -162,6 +163,7 @@ internal fun MRayLayer(
 
 	var opened by remember { mutableStateOf<Opened?>(null) }
 	var placed by remember { mutableStateOf<MRayPlacement?>(null) }
+	var shownFor by remember { mutableIntStateOf(-1) }
 	var cardsHeight by remember { mutableFloatStateOf(0f) }
 	var cardHeight by remember { mutableFloatStateOf(0f) }
 	var bar by remember { mutableStateOf(Rect.Zero) }
@@ -179,13 +181,13 @@ internal fun MRayLayer(
 	val gap = if (frame.tablet) Space.s3 else Space.s1
 	val cardsTop = if (cardsHeight > 0f) rowTop - gap.value - cardsHeight else rowTop
 	val half = (if (frame.tablet) TABLET_PLAY else PHONE_PLAY) / 2
+	val castCard = castCardShape(room = rowTop - gap.value - frame.film.center.y - half - Space.s2.value)
 	val play = playCentre(
 		frame, half,
 		right = if (sideCard) cardLeft else null,
-		bottom = when {
-			upright -> if (cardOpen) window.height - cardHeight else null
-			else -> cardsTop.takeIf { cardsHeight > 0f && (!frame.tablet || opened == Opened.Cast || !tagged) }
-		},
+		sheet = if (upright && cardOpen) window.height - cardHeight else null,
+		// Whether the cast card is up or not, or Play would move when the names arrive.
+		lowest = if (upright) null else rowTop - gap.value - castCard.height - Space.s2.value - half,
 	)
 
 	if (!upright) {
@@ -215,7 +217,7 @@ internal fun MRayLayer(
 			Rect(0f, cardsTop, window.width, rowTop).takeIf { cardsHeight > 0f }?.wire(),
 			Rect(window.width * 0.2f, cardsTop - Space.s2.value - captionHeight, window.width * 0.8f, cardsTop).takeIf { captionHeight > 0f }?.wire(),
 		),
-		castRow = if (upright) null else Rect(frame.safe.left + Space.s4.value, rowTop - gap.value - CAST_CARD, frame.safe.right - Space.s4.value, rowTop - gap.value).wire(),
+		castRow = if (upright) null else Rect(frame.safe.left + Space.s4.value, rowTop - gap.value - castCard.height, frame.safe.right - Space.s4.value, rowTop - gap.value).wire(),
 		style = look.style,
 	)
 	LaunchedEffect(request, state.revision) {
@@ -224,8 +226,11 @@ internal fun MRayLayer(
 		} else if (!cardOpen) {
 			actions.place(state.revision, request)?.let { answer ->
 				placed = answer
-				// Someone whose face had no room for a name is in the row instead, so the row shows.
-				if (!upright && answer.castRow.size > state.cast.size) opened = Opened.Cast
+				// Someone whose face had no room for a name is in the row instead, so the row shows. Once: it can be closed.
+				if (!upright && answer.castRow.size > state.cast.size && opened == null && shownFor != state.revision) {
+					shownFor = state.revision
+					opened = Opened.Cast
+				}
 			}
 		}
 	}
@@ -260,25 +265,30 @@ internal fun MRayLayer(
 				verticalAlignment = Alignment.Bottom,
 				horizontalArrangement = Arrangement.spacedBy(Space.s3),
 			) {
-				val castUp = opened == Opened.Cast || (!tagged && (state.phase == MRayPhase.Finding || people.isNotEmpty()) && opened != Opened.Trivia)
+				val castUp = people.isNotEmpty() && (opened == Opened.Cast || (!tagged && opened != Opened.Trivia))
+				val searching = state.phase == MRayPhase.Finding && people.isEmpty()
 				val hasTrivia = state.trivia.isNotEmpty()
 				when {
 					state.phase == MRayPhase.Hidden -> {}
 					frame.tablet -> {
-						if (castUp) CastCard(state, people, finding, actions.pick, Modifier.weight(1f))
+						if (castUp) CastCard(state, people, finding, castCard, actions.pick, Modifier.weight(1f))
+						else if (searching) FindingChip(finding)
 						else if (people.isNotEmpty()) CastPill(people, "Cast · ${people.size}") { opened = Opened.Cast }
 						if (!castUp) Spacer(Modifier.weight(1f))
 						if (hasTrivia) {
 							val clear by animateFade(!(sideCard && frame.safe.top + Space.s3.value + cardHeight + Space.s2.value > cardsTop))
-							TriviaCard(state.trivia, PlayerInk.ink, Modifier.width(TRIVIA_CARD.dp).graphicsLayer { alpha = clear })
+							TriviaCard(state.trivia, short = true, Modifier.width(TRIVIA_CARD.dp).graphicsLayer { alpha = clear })
 						}
 					}
 					sideCard -> {}
-					castUp -> CastCard(state, people, finding, actions.pick, Modifier.weight(1f))
+					castUp -> CastCard(state, people, finding, castCard, actions.pick, Modifier.weight(1f))
 					opened == Opened.Trivia && hasTrivia -> {
 						Spacer(Modifier.weight(1f))
-						TriviaCard(state.trivia, PlayerInk.ink, Modifier.widthIn(max = 420.dp))
+						// Beside Play, which stays where it is.
+						val beside = frame.safe.right - Space.s4.value - (frame.film.center.x + half + Space.s4.value)
+						TriviaCard(state.trivia, short = true, Modifier.widthIn(max = beside.dp))
 					}
+					searching -> FindingChip(finding)
 				}
 			}
 		}
@@ -327,20 +337,43 @@ internal fun MRayLayer(
 	}
 }
 
-/** The middle of the picture, or of what a card or a row leaves of it when they come within 16 dp of Play. */
-private fun playCentre(frame: MRayFrame, half: Float, right: Float?, bottom: Float?): Offset {
+/**
+ * The middle of the picture. A person's card within 16 dp of Play, at [right] or from [sheet] down, moves it to the middle
+ * of what is left, and it is never under [lowest].
+ */
+private fun playCentre(frame: MRayFrame, half: Float, right: Float?, sheet: Float?, lowest: Float?): Offset {
 	val film = frame.film
 	val gap = half + Space.s4.value
 	val middle = film.center
 	val left = maxOf(film.left, 0f)
 	val top = maxOf(film.top, 0f)
+	val y = if (sheet != null && middle.y + gap > sheet) (top + sheet) / 2 else middle.y
 	return Offset(
 		if (right != null && middle.x + gap > right) maxOf((left + right) / 2, left + half) else middle.x,
-		if (bottom != null && middle.y + gap > bottom) maxOf((top + bottom) / 2, half) else middle.y,
+		minOf(y, lowest ?: y).coerceAtLeast(half),
 	)
 }
 
-/** Glides to its place whenever a card takes the middle of the picture. */
+/** The cast card's height, and whether its heading stands beside the people rather than above them. */
+@Immutable
+private class CastCardShape(val height: Float, val headingBeside: Boolean)
+
+/** The same all through a pause, so Play can keep clear of the card without waiting for it. [room] is what Play leaves. */
+@Composable
+private fun castCardShape(room: Float): CastCardShape {
+	val measurer = rememberTextMeasurer()
+	val density = LocalDensity.current
+	val name = nameStyle()
+	val character = MaterialTheme.typography.labelMedium
+	return remember(name, character, density, room) {
+		fun line(style: TextStyle) = measurer.measure("Cast", style, maxLines = 1, density = density).size.height / density.density
+		val people = maxOf(Size.target.value, line(name) + line(character))
+		val above = Space.s3.value + line(name) + Space.s1.value + people + Space.s2.value
+		if (above <= room) CastCardShape(above, false) else CastCardShape(Space.s2.value + people + Space.s2.value, true)
+	}
+}
+
+/** Glides to its place when a person's card takes the middle of the picture. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PlayDisc(loading: Boolean, accent: Color, x: Dp, y: Dp, size: Dp, onClick: () -> Unit) {
@@ -420,11 +453,11 @@ private fun PeopleList(state: MRayState, finding: String, frame: MRayFrame, top:
 				}
 			}
 		}
-		if (state.trivia.isNotEmpty()) TriviaCard(state.trivia, PlayerInk.ink, inset.fillMaxWidth().arrives(1))
-		if (state.phase == MRayPhase.Finding || state.cast.isNotEmpty()) Column(Modifier.arrives(2), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+		if (state.trivia.isNotEmpty()) TriviaCard(state.trivia, short = false, inset.fillMaxWidth().arrives(1))
+		if (state.cast.isNotEmpty()) Column(Modifier.arrives(2), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
 			CastHeading(state, finding, inset)
-			if (state.cast.isNotEmpty()) CastRow(state.cast, onPick, PaddingValues.Absolute(left = left, right = Space.s4))
-		}
+			CastRow(state.cast, onPick, PaddingValues.Absolute(left = left, right = Space.s4))
+		} else if (state.phase == MRayPhase.Finding) FindingChip(finding, inset)
 	}
 }
 
@@ -436,37 +469,66 @@ private fun Heading(text: String, modifier: Modifier = Modifier) {
 /** "Cast", with how the search for faces stands beside it while it runs. */
 @Composable
 private fun CastHeading(state: MRayState, finding: String, modifier: Modifier = Modifier) {
-	Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-		Heading(if (state.isVoiceCast) "Voice cast" else "Cast")
+	Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+		Heading(state.castName)
 		if (state.phase == MRayPhase.Finding) {
 			Spacer(Modifier.weight(1f))
-			CircularProgressIndicator(Modifier.size(14.dp), color = PlayerInk.ink2, strokeWidth = 2.dp)
-			Text(
-				finding, style = MaterialTheme.typography.labelMedium, color = PlayerInk.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
-				modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-			)
+			FindingNote(finding)
 		}
 	}
 }
 
 @Composable
-private fun CastCard(state: MRayState, people: List<MRayPerson>, finding: String, onPick: (MRayPerson) -> Unit, modifier: Modifier) {
+private fun FindingNote(finding: String, modifier: Modifier = Modifier) {
+	Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+		CircularProgressIndicator(Modifier.size(14.dp), color = PlayerInk.ink2, strokeWidth = 2.dp)
+		Text(
+			finding, style = MaterialTheme.typography.labelMedium, color = PlayerInk.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+		)
+	}
+}
+
+/** The search on its own, while nobody is known yet. */
+@Composable
+private fun FindingChip(finding: String, modifier: Modifier = Modifier) {
+	FindingNote(
+		finding,
+		modifier
+			.arrives(0)
+			.clip(CircleShape)
+			.background(ON_PICTURE)
+			.border(1.dp, PlayerInk.edge, CircleShape)
+			.padding(horizontal = Space.s4, vertical = Space.s2),
+	)
+}
+
+@Composable
+private fun CastCard(
+	state: MRayState, people: List<MRayPerson>, finding: String, card: CastCardShape, onPick: (MRayPerson) -> Unit, modifier: Modifier,
+) {
 	val shape = RoundedCornerShape(Radius.card)
-	Column(
-		modifier.arrives(0).clip(shape).background(ON_PICTURE).border(1.dp, PlayerInk.edge, shape).padding(top = Space.s3, bottom = Space.s2),
-		verticalArrangement = Arrangement.spacedBy(Space.s1),
-	) {
-		CastHeading(state, finding, Modifier.padding(horizontal = Space.s4))
-		if (people.isNotEmpty()) CastRow(people, onPick, PaddingValues(horizontal = Space.s4))
+	val sheet = modifier.arrives(0).height(card.height.dp).clip(shape).background(ON_PICTURE).border(1.dp, PlayerInk.edge, shape)
+	if (card.headingBeside) {
+		Row(sheet.padding(horizontal = Space.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
+			Heading(state.castName)
+			CastRow(people, onPick, PaddingValues(), Modifier.weight(1f))
+			if (state.phase == MRayPhase.Finding) FindingNote(finding)
+		}
+	} else {
+		Column(sheet.padding(top = Space.s3, bottom = Space.s2), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+			CastHeading(state, finding, Modifier.padding(horizontal = Space.s4))
+			CastRow(people, onPick, PaddingValues(horizontal = Space.s4))
+		}
 	}
 }
 
 /** One sideways row, inset only where it starts; its far end fades while there is more. */
 @Composable
-private fun CastRow(people: List<MRayPerson>, onPick: (MRayPerson) -> Unit, padding: PaddingValues) {
+private fun CastRow(people: List<MRayPerson>, onPick: (MRayPerson) -> Unit, padding: PaddingValues, modifier: Modifier = Modifier) {
 	val list = rememberLazyListState()
 	LazyRow(
-		Modifier.fillMaxWidth().fadesAtEnd(list), state = list, contentPadding = padding,
+		modifier.fillMaxWidth().fadesAtEnd(list), state = list, contentPadding = padding,
 		horizontalArrangement = Arrangement.spacedBy(Space.s5), verticalAlignment = Alignment.CenterVertically,
 	) {
 		itemsIndexed(people, key = { _, person -> person.id }) { index, person -> PersonRow(person, onPick, Modifier.arrives(index).widthIn(max = 220.dp)) }
@@ -514,9 +576,9 @@ private fun CastPill(people: List<MRayPerson>, label: String?, onClick: () -> Un
 	}
 }
 
-/** One fact and where it is from; a tap goes to the next when there are two. */
+/** One fact and where it is from; a tap goes to the next when there are two. A [short] card scrolls past six lines. */
 @Composable
-private fun TriviaCard(trivia: List<MRayTrivia>, ink: Color, modifier: Modifier) {
+private fun TriviaCard(trivia: List<MRayTrivia>, short: Boolean, modifier: Modifier) {
 	var index by remember(trivia) { mutableIntStateOf(0) }
 	val fact = trivia.getOrNull(index) ?: return
 	val source = if (fact.badge == "F") "Fandom" else "Wikipedia"
@@ -535,7 +597,12 @@ private fun TriviaCard(trivia: List<MRayTrivia>, ink: Color, modifier: Modifier)
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(Space.s3),
 	) {
-		Text(fact.text, style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+		val style = MaterialTheme.typography.bodyMedium
+		val most = with(LocalDensity.current) { style.lineHeight.toDp() * 6 }
+		Text(
+			fact.text, style = style, color = PlayerInk.ink,
+			modifier = Modifier.weight(1f).then(if (short) Modifier.heightIn(max = most).verticalScroll(key(fact) { rememberScrollState() }) else Modifier),
+		)
 		Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			Box(Modifier.size(24.dp).border(1.5.dp, PlayerInk.ink2, CircleShape), contentAlignment = Alignment.Center) {
 				Text(fact.badge, style = MaterialTheme.typography.bodySmall, color = PlayerInk.ink2)
@@ -634,6 +701,8 @@ internal fun Headshot(person: MRayPerson, size: Dp, modifier: Modifier = Modifie
 @Composable
 private fun nameStyle(): TextStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
 
+private val MRayState.castName: String get() = if (isVoiceCast) "Voice cast" else "Cast"
+
 private val MRayPerson.spoken: String get() = listOfNotNull(name, character).joinToString(", ")
 
 private fun Rect.wire() = MRayRect(left.toDouble(), top.toDouble(), width.toDouble(), height.toDouble())
@@ -680,12 +749,11 @@ private const val PHONE_CARD = 360f
 private const val UPRIGHT_CARD = 640f
 private const val SHEET_PART = 0.85f
 private const val TRIVIA_CARD = 360f
-private const val CAST_CARD = 108f
 private const val TITLE_ROW_MIN = 48f
 private const val TITLE_ROW_MAX = 160f
 private const val CHIP = 22f
 private const val TAG_TEXT = 220f
-private const val LARGE_TEXT = 1.5f
+internal const val LARGE_TEXT = 1.5f
 private const val STAGGER_MS = 30L
 internal const val FADE_IN_MS = 220
 internal const val FADE_OUT_MS = 180
