@@ -119,7 +119,8 @@ Each phase ends with a release installed on the tablet.
      on the iPhone; the check and the More menu do the same.
    - Discover (the Seerr tab; "My Requests" is the page listing what was asked for): search shows only what
      Plex does not have yet, and titles without a poster are left out. "Real Films Only", in the View sheets,
-     is on by default and kept in `marquee.seerr.realFilms` (backups carry it); the rules and the Request
+     is on by default and kept in `marquee.seerr.realFilms` (backups carry it). It filters rows and lists, never
+     a typed search, so any film can be found by name. The rules and the Request
      button's words ("Request in 4K" when only that copy is left) are Core's. The player's track list marks
      Captions and Audio description, and subtitle style has "Keep the File's Styling", off by default: off
      draws a styled file in the chosen look, keeping italics and bold.

@@ -100,7 +100,7 @@ internal fun RequestsHomeScreen(container: AppContainer, nav: RequestsNav, onBac
 				title = { Text("Discover") },
 				navigationIcon = { if (onBack != null) BackArrow(onBack) },
 				actions = {
-					if (tab == 0 || searching) {
+					if (tab == 0 && !searching) {
 						IconButton(onClick = { viewSheet = true }) {
 							Icon(painterResource(R.drawable.ic_filter_list), contentDescription = "View", tint = lucent.ink)
 						}

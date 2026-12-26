@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -187,9 +186,9 @@ class SearchModel(private val seerr: Seerr) : ViewModel() {
 					search(query)
 				}
 		}
-		// A request changes the badges on the titles shown, "Real films only" which titles there are.
+		// A request changes the badges on the titles shown.
 		viewModelScope.launch {
-			merge(seerr.requestsSent.drop(1), seerr.realFilmsOnly.drop(1)).collect {
+			seerr.requestsSent.drop(1).collect {
 				val shown = mutableState.value as? State.Found ?: return@collect
 				try {
 					mutableState.value = State.Found(shown.query, seerr.search(shown.query))

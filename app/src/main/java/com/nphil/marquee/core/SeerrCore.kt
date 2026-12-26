@@ -70,8 +70,8 @@ suspend fun MarqueeCore.seerrWatchProviders(link: SeerrLink, kind: SeerrKind, re
 	call("seerr.watchProviders", link.params { put("kind", kind.wire); put("region", region) })
 
 /** What matches [text] and Plex does not have yet. */
-suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String, realFilmsOnly: Boolean): SeerrReply<List<SeerrTitle>> =
-	call("seerr.search", link.params { put("text", text); put("realFilmsOnly", realFilmsOnly) })
+suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String): SeerrReply<List<SeerrTitle>> =
+	call("seerr.search", link.params { put("text", text) })
 
 /** A title page: Seerr's details, this account and the server's settings read together and the rules applied. */
 suspend fun MarqueeCore.seerrDetails(

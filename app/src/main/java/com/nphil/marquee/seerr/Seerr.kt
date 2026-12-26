@@ -242,8 +242,7 @@ class Seerr(
 		call("watchProviders") { core.seerrWatchProviders(it, kind, region) }
 
 	suspend fun search(text: String): List<SeerrTitle> {
-		val realFilms = realFilms()
-		return call("search") { core.seerrSearch(it, text, realFilms) }
+		return call("search") { core.seerrSearch(it, text) }
 	}
 
 	private suspend fun realFilms(): Boolean {

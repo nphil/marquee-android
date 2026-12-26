@@ -65,8 +65,8 @@ class SeerrBridgeTest {
 
 	@Test
 	fun aTitleIsFoundAndRequested() = runBlocking {
-		val found = core.seerrSearch(link, "Wing", realFilmsOnly = true).value
-		assertEquals(listOf(9101), found.map { it.tmdbId })
+		val found = core.seerrSearch(link, "Wing").value
+		assertEquals(listOf(9101, 9106), found.map { it.tmdbId })
 
 		val before = core.seerrDetails(link, SeerrKind.Movie, 9101, pulsarr = false, serverId = null).value
 		assertTrue(before.canRequest)

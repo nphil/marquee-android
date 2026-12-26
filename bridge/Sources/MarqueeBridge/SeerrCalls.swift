@@ -89,7 +89,7 @@ enum SeerrCalls {
             return try slot.reply(await client.watchProviders(call.kind, region: call.region).map { SeerrProviderWire(id: $0.id, name: $0.name) })
         case "seerr.search":
             let call = try decode(SearchCall.self, payload)
-            return try slot.reply(await client.search(call.text, realFilmsOnly: call.realFilmsOnly ?? true).map(SeerrTitleWire.init))
+            return try slot.reply(await client.search(call.text).map(SeerrTitleWire.init))
         case "seerr.details":
             let call = try decode(DetailsCall.self, payload)
             async let details = client.details(call.kind, tmdbID: call.tmdbID)
@@ -157,7 +157,6 @@ enum SeerrCalls {
 
     private struct SearchCall: Decodable {
         let text: String
-        let realFilmsOnly: Bool?
     }
 
     private struct DetailsCall: Decodable {
