@@ -15,9 +15,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.core.QualityPreset
 import com.nphil.marquee.data.SubtitleColour
 import com.nphil.marquee.core.SubtitleStyleAction
 import com.nphil.marquee.fakeplex.router.FakeReply
@@ -28,6 +32,7 @@ import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.WholeWindow
+import com.nphil.marquee.testing.saveScreenshot
 import com.nphil.marquee.ui.AppNavigation
 import com.nphil.marquee.ui.MarqueeApp
 import com.nphil.marquee.ui.components.ProvidePlexImages
@@ -72,39 +77,41 @@ class SubtitlePresetsTest(private val look: Look) {
 	fun forgetPresets() = runBlocking {
 		styles.restore(profile, "")
 		styles.act(profile, SubtitleStyleAction.BuiltIn, "blend")
-		Unit
+		play(QualityPreset.AUTO)
 	}
 
 	@Test
 	fun aPresetIsSavedChangedRenamedDeletedAndBroughtBack() = with(drive) {
 		savePresets("Anime", "Night")
 		openSettings()
-		saveScreen("subtitle-presets-$look")
+		picture("subtitle-presets-$look")
 
-		tapTile(hasTestTag("style.preset.netflix"))
-		await(hasTestTag("style.preset.netflix") and isSelected())
+		tapTile(builtIn("netflix"))
+		await(builtIn("netflix") and isSelected())
 		awaitGone(hasTestTag("style.save"))
 		tapRow("Bold")
 		await(hasTestTag("style.save"))
-		saveScreen("subtitle-presets-offer-$look")
+		picture("subtitle-presets-offer-$look")
 
 		click(hasTestTag("style.save"))
 		await(hasTestTag("style.name.save") and isEnabled())
-		saveScreen("subtitle-presets-name-$look")
+		picture("subtitle-presets-name-$look")
 		type("Night")
 		await(hasTestTag("style.name.save") and hasText("Replace"))
-		saveScreen("subtitle-presets-taken-$look")
+		picture("subtitle-presets-taken-$look")
 		type("Evening")
 		await(hasTestTag("style.name.save") and hasText("Save") and isEnabled())
 		click(hasTestTag("style.name.save"))
 		awaitGone(hasTestTag("style.save"))
 		assertEquals(listOf("Evening", "Night", "Anime"), names())
+		await(tile("Evening") and isSelected())
+		picture("subtitle-presets-saved-$look")
 
 		tapRow("Bold")
 		await(hasTestTag("style.update"))
-		reveal(tile("Evening"))
+		showPresets()
 		await(tile("Evening") and hasStateDescription("Changed"))
-		saveScreen("subtitle-presets-changed-$look")
+		picture("subtitle-presets-changed-$look")
 		click(hasTestTag("style.update"))
 		await(hasText("Updated “Evening”"))
 		awaitGone(hasStateDescription("Changed"))
@@ -118,11 +125,11 @@ class SubtitlePresetsTest(private val look: Look) {
 
 		hold(tile("Late"))
 		await(hasText("Delete"))
-		saveScreen("subtitle-presets-actions-$look")
+		picture("subtitle-presets-actions-$look")
 		click(hasText("Delete"))
 		awaitGone(tile("Late"))
 		assertEquals(listOf("Night", "Anime"), names())
-		saveScreen("subtitle-presets-deleted-$look")
+		picture("subtitle-presets-deleted-$look")
 		click(hasText("Undo"))
 		await(tile("Late"))
 		assertEquals(listOf("Late", "Night", "Anime"), names())
@@ -137,8 +144,11 @@ class SubtitlePresetsTest(private val look: Look) {
 		click(hasTestTag("style.saveNew"))
 		await(hasText("Replace"))
 		type("Evening")
-		saveScreen("subtitle-presets-full-$look")
-		click(hasText("Anime") and hasClickAction() and !hasTestTag("style.saved"))
+		rule.onNode(hasTestTag("style.name")).performImeAction()
+		picture("subtitle-presets-full-$look")
+		val anime = hasText("Anime") and hasClickAction() and !hasTestTag("style.saved")
+		rule.onNode(anime).performScrollTo()
+		click(anime)
 		await(hasTestTag("style.name.save") and hasText("Replace") and isEnabled())
 		click(hasTestTag("style.name.save"))
 		await(hasText("Replaced “Anime”"))
@@ -150,22 +160,24 @@ class SubtitlePresetsTest(private val look: Look) {
 	@Test
 	fun theFilmIsThePreviewInThePlayer() = with(drive) {
 		savePresets("Anime", "Night")
+		// Automatic would ask the fake server for a lower quality, which it cannot make.
+		play(QualityPreset.ORIGINAL)
 		show { AppNavigation(app.container) { navigator -> LaunchedEffect(Unit) { navigator.openPlayer(PlexItem(ratingKey = FILM), fromStart = true) } } }
 		rule.waitUntil(LoadMillis) { onMain { app.container.playback.session?.player?.isPlaying == true } }
 		onMain { app.container.playback.session?.player?.pause() }
 		click(hasContentDescription("Subtitles") and hasClickAction())
 		click(hasText("Subtitle Style") and hasClickAction())
 		await(tile("Night"))
-		saveScreen("subtitle-player-$look")
+		picture("subtitle-player-$look")
 		tapTile(tile("Anime"))
 		await(tile("Anime") and isSelected())
 		tapRow("Bold")
 		await(hasTestTag("style.update"))
-		saveScreen("subtitle-player-changed-$look")
+		picture("subtitle-player-changed-$look")
 		click(hasTestTag("style.saveNew"))
 		type("Evening")
 		await(hasTestTag("style.name.save") and isEnabled())
-		saveScreen("subtitle-player-name-$look")
+		picture("subtitle-player-name-$look")
 		click(hasTestTag("style.name.save"))
 		awaitGone(hasTestTag("style.update"))
 		assertEquals(listOf("Evening", "Night", "Anime"), names())
@@ -181,23 +193,41 @@ class SubtitlePresetsTest(private val look: Look) {
 		}
 	}
 
+	private fun play(quality: Int) {
+		runBlocking { app.container.settings.updatePlayback(profile) { it.copy(quality = quality) } }
+	}
+
 	private fun names(of: String = profile) = runBlocking { styles.style(of).first() }.presets.map { it.name }
 
 	private fun tile(name: String) = hasContentDescription(name) and hasTestTagInside("style.saved")
 
-	/** A tile's picture carries its name; the tag is on the tile. */
+	private fun builtIn(id: String) = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and hasTestTagInside("style.preset.$id")
+
+	/** A tile's picture carries its name and says whether it is chosen; the tag is on the tile. */
 	private fun hasTestTagInside(tag: String) = SemanticsMatcher("inside $tag") { node ->
 		generateSequence(node) { it.parent }.any { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
 	}
 
 	private fun AppDrive.tapTile(tile: SemanticsMatcher) {
-		reveal(tile)
+		showPresets()
+		reveal(tile, SemanticsMatcher("in a shelf") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("style.shelf.") == true })
 		click(tile)
+	}
+
+	private fun showPresets() {
+		rule.onNode(hasTestTag("style.list")).performScrollToIndex(0)
+	}
+
+	/** The whole screen: over the player the system's bars are away, and the panel reaches further than the window did. */
+	private fun picture(name: String) {
+		rule.waitForIdle()
+		Thread.sleep(SettleMillis)
+		InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().saveScreenshot(name)
 	}
 
 	private fun AppDrive.tapRow(label: String) {
 		val row = hasText(label) and hasClickAction()
-		reveal(row)
+		reveal(row, hasTestTag("style.list"))
 		click(row)
 	}
 
@@ -257,6 +287,9 @@ class SubtitlePresetsTest(private val look: Look) {
 	companion object {
 		/** Long enough for the emulator's first frames, the fixtures' answers and the film's start. */
 		private const val LoadMillis = 40_000L
+
+		/** A window's own opening animation runs on the system's clock. */
+		private const val SettleMillis = 600L
 		private const val FILM = "105"
 		private const val SUBTITLES =
 			"""{"id":10513,"streamType":3,"codec":"srt","key":"/library/streams/10513","selected":true,"language":"English","languageCode":"eng","displayTitle":"English (SRT External)","extendedDisplayTitle":"English (SRT External)"}"""

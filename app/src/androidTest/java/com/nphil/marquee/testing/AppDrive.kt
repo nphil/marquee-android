@@ -43,9 +43,9 @@ class AppDrive(private val rule: ComposeTestRule, var device: Device) {
 		rule.onAllNodes(matcher).onFirst().performTouchInput { longClick() }
 	}
 
-	/** Scrolls whatever list has [matcher] until it shows. */
-	fun reveal(matcher: SemanticsMatcher) {
-		val lists = rule.onAllNodes(hasScrollToNodeAction())
+	/** Scrolls whatever list has [matcher], of those that are [among], until it shows. */
+	fun reveal(matcher: SemanticsMatcher, among: SemanticsMatcher = hasScrollToNodeAction()) {
+		val lists = rule.onAllNodes(among)
 		rule.waitUntil(LOAD_MS) {
 			repeat(lists.fetchSemanticsNodes().size) { runCatching { lists[it].performScrollToNode(matcher) } }
 			rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()

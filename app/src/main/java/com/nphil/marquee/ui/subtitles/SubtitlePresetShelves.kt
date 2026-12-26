@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,7 @@ import com.nphil.marquee.ui.components.AppMenu
 import com.nphil.marquee.ui.components.MenuEntry
 import com.nphil.marquee.ui.player.SubtitleLine
 import com.nphil.marquee.ui.theme.Radius
+import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
 
@@ -75,7 +77,7 @@ private val RING_WIDTH = 3.dp
 @Composable
 internal fun SavedPresetShelf(editor: SubtitleStyleEditor, inset: Dp) {
 	val style = editor.style
-	Shelf(style.presets.indexOfFirst { it.id == style.selected && style.selection.isSaved }, inset) {
+	Shelf(style.presets.map { it.id }, style.selected.takeIf { style.selection.isSaved }, inset, Modifier.testTag("style.shelf.saved")) {
 		items(style.presets.size, key = { style.presets[it].id }) { index ->
 			val preset = style.presets[index]
 			SavedPresetTile(preset, editor, Modifier.animateItem())
@@ -87,7 +89,7 @@ internal fun SavedPresetShelf(editor: SubtitleStyleEditor, inset: Dp) {
 internal fun BuiltInPresetShelf(presets: List<BuiltInSubtitlePreset>, editor: SubtitleStyleEditor, inset: Dp) {
 	val style = editor.style
 	val chosen = if (style.selection == SubtitleStyle.Selection.BuiltIn) style.selected else null
-	Shelf(presets.indexOfFirst { it.id == chosen }, inset) {
+	Shelf(presets.map { it.id }, chosen, inset, Modifier.testTag("style.shelf.builtIn")) {
 		items(presets.size, key = { presets[it].id }) { index ->
 			val preset = presets[index]
 			PresetTile(preset.title, preset.look, chosen == preset.id, onClick = { editor.apply(preset) }, modifier = Modifier.testTag("style.preset.${preset.id}"))
@@ -97,16 +99,18 @@ internal fun BuiltInPresetShelf(presets: List<BuiltInSubtitlePreset>, editor: Su
 
 private val SubtitleStyle.Selection.isSaved get() = this == SubtitleStyle.Selection.Saved || this == SubtitleStyle.Selection.Changed
 
-/** One row of tiles that scrolls sideways, with the tile at [chosen] brought into view. */
+/** One row of tiles that scrolls sideways, with the tile [chosen] brought into view: a new one comes in left of what is seen. */
 @Composable
-private fun Shelf(chosen: Int, inset: Dp, tiles: LazyListScope.() -> Unit) {
-	val list = rememberLazyListState(initialFirstVisibleItemIndex = chosen.coerceAtLeast(0))
-	LaunchedEffect(chosen) {
-		val seen = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == chosen }
+private fun Shelf(ids: List<String>, chosen: String?, inset: Dp, modifier: Modifier, tiles: LazyListScope.() -> Unit) {
+	val place = ids.indexOf(chosen)
+	val list = rememberLazyListState(initialFirstVisibleItemIndex = place.coerceAtLeast(0))
+	LaunchedEffect(chosen, place) {
+		val seen = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == chosen }
 		val whole = seen != null && seen.offset >= 0 && seen.offset + seen.size <= list.layoutInfo.viewportEndOffset
-		if (chosen >= 0 && !whole) list.animateScrollToItem(chosen)
+		if (place >= 0 && !whole) list.animateScrollToItem(place)
 	}
 	LazyRow(
+		modifier,
 		state = list,
 		contentPadding = PaddingValues(horizontal = (inset - RING_OUTSET).coerceAtLeast(0.dp)),
 		horizontalArrangement = Arrangement.spacedBy(Space.s1),
@@ -119,6 +123,8 @@ private fun SavedPresetTile(preset: SubtitlePreset, editor: SubtitleStyleEditor,
 	val style = editor.style
 	val used = style.selected == preset.id
 	var open by remember { mutableStateOf(false) }
+	// The middle of the name's first line, which is shorter than the button beside it.
+	val nameLine = Space.s2 + with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() } / 2
 	PresetTile(
 		preset.name, preset.look,
 		selected = used && style.selection.isSaved,
@@ -128,7 +134,7 @@ private fun SavedPresetTile(preset: SubtitlePreset, editor: SubtitleStyleEditor,
 		modifier = modifier.testTag("style.saved"),
 	) {
 		Box {
-			IconButton(onClick = { open = true }, modifier = Modifier.testTag("style.saved.more")) {
+			IconButton(onClick = { open = true }, modifier = Modifier.offset(y = nameLine - Size.target / 2).testTag("style.saved.more")) {
 				Icon(painterResource(R.drawable.ic_more_horiz), contentDescription = "Options for ${preset.name}", tint = lucent.ink2)
 			}
 			AppMenu(expanded = open, onDismiss = { open = false }) {

@@ -2,16 +2,22 @@ package com.nphil.marquee.ui.subtitles
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,19 +26,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.nphil.marquee.core.SubtitleNameProblem
 import com.nphil.marquee.ui.components.GroupGap
 import com.nphil.marquee.ui.player.PickRow
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
+
+/** A window less high than this leaves room above its keyboard for the field alone, with the buttons beside it. */
+private val SHORT_WINDOW = 480.dp
 
 /** What Core says of a name; [name] and [replaced] are what it was asked about, so an old answer is not taken for a new one. */
 private class NameCheck(val name: String, val replaced: String?, val problem: SubtitleNameProblem?)
@@ -41,6 +55,7 @@ private class NameCheck(val name: String, val replaced: String?, val problem: Su
  * Names a preset. A name that is taken offers to replace that preset, and with every place taken the presets are
  * listed to choose the one to replace.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SubtitleNameDialog(naming: SubtitleNaming, editor: SubtitleStyleEditor, onTouch: () -> Unit, onClose: () -> Unit) {
 	val style = editor.style
@@ -61,45 +76,104 @@ internal fun SubtitleNameDialog(naming: SubtitleNaming, editor: SubtitleStyleEdi
 			onClose()
 		}
 	}
-	val focus = remember { FocusRequester() }
-	LaunchedEffect(Unit) { if (!choosing) focus.requestFocus() }
-	AlertDialog(
-		onDismissRequest = onClose,
-		title = { Text(if (naming.renames == null) "Save Preset" else "Rename Preset") },
-		text = {
-			Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-				OutlinedTextField(
-					value = field,
-					onValueChange = { field = it },
-					modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("style.name"),
-					label = { Text("Name") },
-					supportingText = { Text(check?.problem?.message.orEmpty(), color = lucent.ink2, modifier = Modifier.testTag("style.name.message")) },
-					singleLine = true,
-					keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-					keyboardActions = KeyboardActions(onDone = { finish() }),
-				)
-				if (choosing) {
-					Text("Replace", style = MaterialTheme.typography.titleMedium, color = lucent.ink2, modifier = Modifier.padding(start = Space.s1))
-					Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-						style.presets.forEachIndexed { index, preset ->
-							PickRow(index, style.presets.size, preset.name, selected = replaced == preset.id) { replaced = preset.id }
+	val message = check?.problem?.message.orEmpty()
+	val nameField: @Composable (Modifier, @Composable (() -> Unit)?) -> Unit = { modifier, below ->
+		NameField(field, below, takesFocus = !choosing, modifier, onDone = finish) { field = it }
+	}
+	val replaceList: @Composable () -> Unit = {
+		if (choosing) {
+			Text("Replace", style = MaterialTheme.typography.titleMedium, color = lucent.ink2, modifier = Modifier.padding(start = Space.s1))
+			Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
+				style.presets.forEachIndexed { index, preset ->
+					PickRow(index, style.presets.size, preset.name, selected = replaced == preset.id) { replaced = preset.id }
+				}
+			}
+		}
+	}
+	val confirm: @Composable () -> Unit = {
+		DialogButton(if (taken != null || replaced != null) "Replace" else "Save", finish, Modifier.testTag("style.name.save"), enabled = ready)
+	}
+	val cancel: @Composable () -> Unit = { DialogButton("Cancel", onClose) }
+	// The full list is as high as the screen, and the keyboard would cover the buttons.
+	val clear = Modifier.safeDrawingPadding().padding(vertical = Space.s2)
+	val properties = DialogProperties(decorFitsSystemWindows = false)
+	val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+	if (window < SHORT_WINDOW) {
+		BasicAlertDialog(onDismissRequest = onClose, modifier = clear, properties = properties) {
+			Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor) {
+				Column(Modifier.padding(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+					Row(horizontalArrangement = Arrangement.spacedBy(Space.s1), verticalAlignment = Alignment.Top) {
+						nameField(Modifier.weight(1f), null)
+						// The field's outline starts below the room for its label.
+						Row(Modifier.padding(top = Space.s2)) {
+							cancel()
+							confirm()
+						}
+					}
+					// The message has the whole width, where it stays one line. The buttons stay when the list scrolls.
+					if (message.isNotEmpty() || choosing) {
+						Column(
+							Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+							verticalArrangement = Arrangement.spacedBy(Space.s2),
+						) {
+							Message(message, Modifier.padding(horizontal = Space.s1))
+							replaceList()
 						}
 					}
 				}
 			}
-		},
-		confirmButton = {
-			TextButton(
-				onClick = finish,
-				enabled = ready,
-				modifier = Modifier.testTag("style.name.save"),
-				colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary),
-			) { Text(if (taken != null || replaced != null) "Replace" else "Save") }
-		},
-		dismissButton = {
-			TextButton(onClick = onClose, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) { Text("Cancel") }
-		},
-		titleContentColor = lucent.ink,
-		textContentColor = lucent.ink2,
+		}
+	} else {
+		AlertDialog(
+			onDismissRequest = onClose,
+			modifier = clear,
+			properties = properties,
+			title = { Text(if (naming.renames == null) "Save Preset" else "Rename Preset") },
+			text = {
+				Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+					nameField(Modifier.fillMaxWidth()) { Message(message) }
+					replaceList()
+				}
+			},
+			confirmButton = confirm,
+			dismissButton = cancel,
+			titleContentColor = lucent.ink,
+			textContentColor = lucent.ink2,
+		)
+	}
+}
+
+@Composable
+private fun NameField(
+	value: TextFieldValue, below: @Composable (() -> Unit)?, takesFocus: Boolean, modifier: Modifier, onDone: () -> Unit,
+	onChange: (TextFieldValue) -> Unit,
+) {
+	val focus = remember { FocusRequester() }
+	val isFront = LocalWindowInfo.current.isWindowFocused
+	// The keyboard only comes for a window that has the focus, which a new dialog does not have yet.
+	LaunchedEffect(isFront) { if (isFront && takesFocus) focus.requestFocus() }
+	OutlinedTextField(
+		value = value,
+		onValueChange = onChange,
+		modifier = modifier.focusRequester(focus).testTag("style.name"),
+		label = { Text("Name") },
+		supportingText = below,
+		singleLine = true,
+		keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+		// Done also puts the keyboard away, which uncovers the presets to replace.
+		keyboardActions = KeyboardActions(onDone = {
+			onDone()
+			defaultKeyboardAction(ImeAction.Done)
+		}),
 	)
+}
+
+@Composable
+private fun Message(text: String, modifier: Modifier = Modifier) {
+	Text(text, modifier.testTag("style.name.message"), color = lucent.ink2, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun DialogButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+	TextButton(onClick, modifier, enabled, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)) { Text(title) }
 }

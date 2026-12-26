@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
@@ -18,12 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -33,12 +33,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,17 +118,25 @@ internal fun SubtitleStyleControls(
 	val toast by editor.toasts.current.collectAsStateWithLifecycle()
 	val style = editor.style
 	val hasFoot = toast != null || style.offersSave || style.selection == SubtitleStyle.Selection.Changed
+	val list = rememberLazyListState()
+	LaunchedEffect(editor.saves) { if (editor.saves > 0) list.animateScrollToItem(0) }
 	Column(modifier) {
 		BrowseList(
+			state = list,
 			modifier = Modifier.weight(1f).fillMaxWidth().testTag("style.list"),
 			contentPadding = PaddingValues(top = Space.s2, bottom = if (hasFoot) Space.s4 else bottom + Space.s4),
 		) {
-			if (style.presets.isNotEmpty()) {
-				item(key = "saved.title") { Title("Your Presets", inset) }
-				item(key = "saved") { SavedPresetShelf(editor, inset) }
+			// One item: a list keeps its first item in place, so a shelf of its own would come in above, out of sight.
+			item(key = "presets") {
+				Column {
+					if (style.presets.isNotEmpty()) {
+						Title("Your Presets", inset)
+						SavedPresetShelf(editor, inset)
+					}
+					Title(if (style.presets.isEmpty()) "Presets" else "Built In", inset)
+					BuiltInPresetShelf(builtIns, editor, inset)
+				}
 			}
-			item(key = "builtIn.title") { Title(if (style.presets.isEmpty()) "Presets" else "Built In", inset) }
-			item(key = "builtIn") { BuiltInPresetShelf(builtIns, editor, inset) }
 			styleRows(editor.style.look, editor::set, inset)
 			if (hasPreview) item(key = "preview") {
 				StyleGroup(
@@ -160,14 +170,29 @@ internal fun SubtitleStyleControls(
 }
 
 /** Update and Save as New side by side, or one above the other when a long name or large text needs the width. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChangedButtons(name: String, savesNew: Boolean, update: () -> Unit, saveNew: () -> Unit) {
-	FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
-		PillButton("Update “$name”", update, Modifier.weight(1f).testTag("style.update"))
-		if (savesNew) {
-			FilledTonalButton(onClick = saveNew, modifier = Modifier.weight(1f).heightIn(min = Size.target).testTag("style.saveNew")) {
-				Text("Save as New", style = MaterialTheme.typography.labelLarge)
+	Layout(
+		content = {
+			PillButton("Update “$name”", update, Modifier.testTag("style.update"))
+			if (savesNew) {
+				FilledTonalButton(onClick = saveNew, modifier = Modifier.heightIn(min = Size.target).testTag("style.saveNew")) {
+					Text("Save as New", style = MaterialTheme.typography.labelLarge)
+				}
+			}
+		},
+	) { buttons, constraints ->
+		val gap = Space.s2.roundToPx()
+		val share = (constraints.maxWidth - gap * (buttons.size - 1)) / buttons.size
+		val fits = buttons.all { it.maxIntrinsicWidth(Constraints.Infinity) <= share }
+		val width = if (fits) share else constraints.maxWidth
+		val placed = buttons.map { it.measure(Constraints(minWidth = width, maxWidth = width)) }
+		val height = if (fits) placed.maxOf { it.height } else placed.sumOf { it.height } + gap * (placed.size - 1)
+		layout(constraints.maxWidth, height) {
+			var next = 0
+			for (button in placed) {
+				if (fits) button.placeRelative(next, 0) else button.placeRelative(0, next)
+				next += gap + if (fits) button.width else button.height
 			}
 		}
 	}

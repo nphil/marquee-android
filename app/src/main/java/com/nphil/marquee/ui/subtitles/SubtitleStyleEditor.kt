@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,6 +31,9 @@ internal class SubtitleStyleEditor(private val container: AppContainer, private 
 	/** Undo stands at the foot of the page itself, beside what it is about. */
 	val toasts = ToastCenter(container.scope)
 	var naming by mutableStateOf<SubtitleNaming?>(null)
+	/** Counts the presets saved, to show each new one among the others. */
+	var saves by mutableIntStateOf(0)
+		private set
 	var sample by mutableStateOf(SubtitleSample.Accents)
 	var scene by mutableStateOf(SubtitleScene.Daylight)
 
@@ -51,6 +55,7 @@ internal class SubtitleStyleEditor(private val container: AppContainer, private 
 
 	/** Saves the look as [name], in the place of the preset [replacing] when there is one. */
 	fun save(name: String, replacing: String?) {
+		saves++
 		val old = style.presets.firstOrNull { it.id == replacing } ?: return act(SubtitleStyleAction.Save, name = name)
 		undoable("Replaced “${old.name}”") { act(SubtitleStyleAction.Save, old.id, name) }
 	}
