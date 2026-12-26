@@ -29,6 +29,7 @@ class FakeRequest(
 	/** Decoded query items in order; a null value is an item without one. */
 	val query: List<Pair<String, String?>> = emptyList(),
 	val headers: Map<String, String> = emptyMap(),
+	val body: ByteArray? = null,
 ) {
 	fun header(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
@@ -50,6 +51,9 @@ class FakeReply(
  */
 class FakePlexRouter(private val fixtures: Fixtures) {
 	private val lock = Any()
+
+	/** Seerr and MDBList, from one catalogue. */
+	private val catalogue by lazy { (load("seerr/catalogue.json") as? JsonObject)?.let(::FakeSeerr) }
 
 	/** The paths written to so far as `a_b` for `/a/b`, latest last, each once. */
 	private val writes = mutableListOf<String>()
@@ -97,6 +101,8 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 			return FakeReply(200, bif, "application/octet-stream")
 		}
 
+		service(prefix, request)?.let { return it }
+
 		synchronized(lock) {
 			if (method != "GET") wrote(path)
 			if (path == "/:/scrobble" || path == "/:/unscrobble") {
@@ -125,13 +131,31 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 			body = if (path == "/hubs/search" && request.queryValue("query") != null) {
 				search(body, request.queryValue("query")!!, request.queryValue("limit")?.toIntOrNull())
 			} else {
-				list(body, query, paging(request))
+				list(body, named(query, base), paging(request))
 			}
 			return json(body, status)
 		}
 		if (method != "GET" || path.contains("/:/") || path.startsWith("/actions/")) return json(JsonObject(emptyMap()))
 		file("$base.srt")?.let { return FakeReply(200, it, "text/plain; charset=utf-8") }
 		return json(buildJsonObject { put("MediaContainer", buildJsonObject { put("size", 0) }) }, 404)
+	}
+
+	/**
+	 * Seerr's and MDBList's answers from the catalogue and NZBGet's by the method it is asked for; null leaves the path to
+	 * a fixture.
+	 */
+	private fun service(prefix: String, request: FakeRequest): FakeReply? = when (prefix) {
+		"nzbget" -> {
+			val call = request.body?.let { runCatching { Json.parseToJsonElement(it.decodeToString()) }.getOrNull() } as? JsonObject
+			load("nzbget/${text(call?.get("method"))}.json")?.let(::json)
+		}
+		"mdblist" -> catalogue?.takeIf { request.path.startsWith("/tmdb/") }?.let { json(it.scores(request)) }
+		"seerr" -> catalogue?.seerr(request)?.let { answer ->
+			// A title's own fixture has more to say than the catalogue: another cast.
+			val own = if (request.method == "GET") fixture(prefix + request.path, request.query) as? JsonObject else null
+			json(if (own != null && answer is JsonObject) JsonObject(answer + own) else answer)
+		}
+		else -> null
 	}
 
 	private fun wrote(path: String) {
@@ -196,7 +220,11 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 		host == "plex.tv" || host == "clients.plex.tv" -> "plextv"
 		host == "discover.provider.plex.tv" -> "discover"
 		host.startsWith("bazarr") -> "bazarr"
+		host == "api.mdblist.com" -> "mdblist"
 		host.startsWith("seerr") -> "seerr"
+		host.startsWith("radarr") -> "radarr"
+		host.startsWith("sonarr") -> "sonarr"
+		host.startsWith("nzbget") -> "nzbget"
 		host.startsWith("speechdock") -> "speechdock"
 		host.startsWith("homelabber") -> "homelabber"
 		host.startsWith("yattee") -> "yattee"
@@ -227,10 +255,25 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 
 	private fun derived(base: String, query: List<Pair<String, String?>>): JsonElement? {
 		if (base == "pms/library/all") return libraryWide()
+		val keys = base.removePrefix("pms/library/metadata/")
+		if (keys != base && ',' in keys && '/' !in keys) return items(keys.split(','))
 		if (base.startsWith("pms/livetv/dvrs/") && base.endsWith("/tune")) return load("pms/livetv/tune.json")
 		if (!base.endsWith("/firstCharacter")) return null
 		val all = load(base.dropLast("firstCharacter".length) + "all.json") as? JsonObject ?: return null
 		return firstCharacters(all, query)
+	}
+
+	/** `/library/metadata/1,2`: the items' own fixtures together. */
+	private fun items(keys: List<String>): JsonElement {
+		val items = keys.flatMap { key ->
+			objects(((load("pms/library/metadata/$key.json") as? JsonObject)?.get("MediaContainer") as? JsonObject)?.get("Metadata")).orEmpty()
+		}
+		return buildJsonObject {
+			put("MediaContainer", buildJsonObject {
+				put("size", items.size)
+				put("Metadata", JsonArray(items))
+			})
+		}
 	}
 
 	/** `/library/all`: every section's list together. */
@@ -298,6 +341,18 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 		return Paging(start, size)
 	}
 
+	/** The query with genres by name in place of their keys: the titles of a list carry only the names. */
+	private fun named(query: List<Pair<String, String?>>, base: String): List<Pair<String, String?>> {
+		if (!base.endsWith("/all") || query.none { it.first in GENRE_FILTERS }) return query
+		val genres = load(base.dropLast("all".length) + "genre.json") as? JsonObject
+		val directories = objects((genres?.get("MediaContainer") as? JsonObject)?.get("Directory")).orEmpty()
+		return query.map { (name, value) ->
+			if (name !in GENRE_FILTERS) return@map name to value
+			val keys = value.orEmpty().split(',')
+			name to directories.filter { (it["key"] as? JsonPrimitive)?.contentOrNull in keys }.mapNotNull { text(it["title"]) }.joinToString(",")
+		}
+	}
+
 	/** Filters, sorts and pages `MediaContainer.Metadata` the way a server does for these parameters. */
 	private fun list(obj: JsonObject, query: List<Pair<String, String?>>, paging: Paging?): JsonObject {
 		val container = obj["MediaContainer"] as? JsonObject ?: return obj
@@ -305,6 +360,22 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 		for ((name, value) in query) {
 			if (value == null) continue
 			when {
+				name in GENRE_FILTERS -> {
+					val names = value.split(',')
+					items = items.filter { item ->
+						val has = (item["Genre"] as? JsonArray).orEmpty().any { text((it as? JsonObject)?.get("tag")) in names }
+						has == (name == "genre")
+					}
+				}
+				// As on a server, `>>=` and `<<=` are strictly greater and less.
+				name in RANGES -> {
+					val field = name.dropLast(2)
+					val bound = value.toIntOrNull() ?: 0
+					items = items.filter { item ->
+						val own = (item[field] as? JsonPrimitive)?.intOrNull ?: 0
+						if (name.endsWith(">>")) own > bound else own < bound
+					}
+				}
 				name == "type" -> TYPE_CODES[value]?.let { type -> items = items.filter { text(it["type"]) == type } }
 				name == "guid" -> items = items.filter { item ->
 					text(item["guid"]) == value ||
@@ -410,6 +481,8 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 
 	private companion object {
 		val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+		val GENRE_FILTERS = setOf("genre", "genre!")
+		val RANGES = setOf("year>>", "year<<", "duration>>", "duration<<")
 		val TYPE_CODES = mapOf("1" to "movie", "2" to "show", "3" to "season", "4" to "episode", "18" to "collection")
 	}
 }

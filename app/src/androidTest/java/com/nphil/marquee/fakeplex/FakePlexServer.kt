@@ -35,7 +35,7 @@ private const val HOLD_SECONDS = 60L
  * host. Core's real code runs unchanged over `NativeCore.install(NativeTransport(client))` ([install]).
  *
  * The app's fixed fake hosts need no mapping: the router picks the fixture folder from the host the app asked for
- * (`plex.tv`, `discover.provider.plex.tv`, `seerr...`, `bazarr...`, anything else is the Plex server), so a test for
+ * (`plex.tv`, `discover.provider.plex.tv`, `seerr...`, `radarr...`, `nzbget...`, anything else is the Plex server), so a test for
  * Seerr just uses `http://seerr.local:5055` and finds its files under `seerr/`. `hosts.json` lists the hosts that
  * cannot be reached; a request to one fails to connect, as it does on the iPhone.
  *
@@ -137,6 +137,7 @@ class FakePlexServer private constructor(fixtures: Fixtures) {
 			path = "/" + target.pathSegments.joinToString("/"),
 			query = (0 until target.querySize).map { target.queryParameterName(it) to target.queryParameterValue(it) },
 			headers = headers,
+			body = request.body.readByteArray(),
 		)
 		return response(stand?.invoke(asked) ?: router.answer(asked) ?: return MockResponse().setResponseCode(502))
 	}
