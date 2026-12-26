@@ -32,7 +32,8 @@ fun continueCardWidth(containerWidth: Dp): Dp {
 @Immutable
 data class PosterGridMetrics(val columns: Int, val cellWidth: Dp, val gutter: Dp = Space.s3) {
 	companion object {
-		private const val LARGE_TEXT = 1.5f
+		/** From this text size on, a line under a poster needs a wider one. */
+		internal const val LARGE_TEXT = 1.5f
 
 		fun of(width: Dp, fontScale: Float = 1f, minCell: Dp = posterMinWidth(width), gutter: Dp = Space.s3): PosterGridMetrics {
 			val usable = max(width.value, minCell.value)

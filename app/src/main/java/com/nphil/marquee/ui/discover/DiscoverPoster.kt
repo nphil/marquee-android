@@ -116,10 +116,10 @@ internal fun RequestPoster(title: SeerrTitle, width: Dp, modifier: Modifier = Mo
 			style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
 			fontWeight = FontWeight.SemiBold,
 			color = words.color(),
-			maxLines = 1,
+			maxLines = 2,
 			overflow = TextOverflow.Ellipsis,
 		)
-		PosterName(title.name, lines = 1)
+		PosterName(title.name, lines = 2)
 	}
 }
 

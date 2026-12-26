@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +58,7 @@ import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.browse.ActionButton
 import com.nphil.marquee.ui.browse.posterMinWidth
 import com.nphil.marquee.ui.components.BrowseList
+import com.nphil.marquee.ui.browse.PosterGridMetrics
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.components.SectionHeader
@@ -127,7 +129,7 @@ private fun Landing(container: AppContainer, onRequests: () -> Unit) {
 	}
 	val requested = remember(requests.requests) { requests.requests.mapNotNull(SeerrRequest::title).distinctBy(SeerrTitle::id).take(SHELF) }
 	BoxWithConstraints(Modifier.fillMaxSize()) {
-		val width = posterMinWidth(maxWidth)
+		val width = posterMinWidth(maxWidth) * if (LocalDensity.current.fontScale < PosterGridMetrics.LARGE_TEXT) 1f else 1.5f
 		when {
 			state.failed && requested.isEmpty() -> Centered {
 				EmptyState(

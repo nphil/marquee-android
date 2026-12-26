@@ -147,7 +147,10 @@ private fun Results(
 					}
 				}
 				found.libraryFailure == null && !found.isLoading -> line("none") {
-					Text("Nothing in your library matches.", style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
+					Row(Modifier.fillMaxWidth().heightIn(min = Size.target), verticalAlignment = Alignment.CenterVertically) {
+						Text("Nothing in your library matches.", style = MaterialTheme.typography.bodyLarge, color = lucent.ink2, modifier = Modifier.weight(1f))
+						if (found.more.isEmpty()) TextAction("Clear all", finder::clear)
+					}
 				}
 			}
 			if (found.libraryFailure != null) line("libraryFailure") { Failure("Your library didn't answer.", finder::retry) }
@@ -231,6 +234,7 @@ private fun NothingFound(finder: FinderModel, choice: DiscoverChoice, found: Dis
 		) {
 			FlowRow(
 				horizontalArrangement = Arrangement.spacedBy(Space.s2, Alignment.CenterHorizontally),
+				itemVerticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier.heightIn(min = Size.target),
 			) {
 				for (suggestion in suggestions.orEmpty()) {
@@ -244,6 +248,7 @@ private fun NothingFound(finder: FinderModel, choice: DiscoverChoice, found: Dis
 						},
 					)
 				}
+				TextAction("Clear all", finder::clear)
 			}
 		}
 	}
