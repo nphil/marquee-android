@@ -31,4 +31,10 @@ class TrailerAutoplayTest {
 	fun otherAudioMutesRatherThanHolds() {
 		assertEquals(Verdict.Play(muted = true), TrailerAutoplay.decide(Conditions(otherAudioPlaying = true)))
 	}
+
+	@Test
+	fun theViewersMuteChoiceHoldsWhateverElseSounds() {
+		assertEquals(Verdict.Play(muted = false), TrailerAutoplay.decide(Conditions(otherAudioPlaying = true), muteChoice = false))
+		assertEquals(Verdict.Play(muted = true), TrailerAutoplay.decide(Conditions(), muteChoice = true))
+	}
 }

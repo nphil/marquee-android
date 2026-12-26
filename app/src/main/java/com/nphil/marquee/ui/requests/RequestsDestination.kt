@@ -20,7 +20,6 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
 import com.nphil.marquee.core.SeerrFeed
-import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.ui.NavMotion
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.theme.lucent
@@ -66,7 +65,7 @@ private val StackConfig = SavedStateConfiguration {
 internal class RequestsNav(private val stack: NavBackStack<NavKey>) {
 	fun browse(feed: SeerrFeed) = push(RequestsBrowse(feed))
 
-	fun title(kind: SeerrKind, tmdbId: Int) = push(RequestsTitle(kind, tmdbId))
+	fun title(route: RequestsTitle) = push(route)
 
 	fun back() {
 		if (stack.size > 1) stack.removeAt(stack.lastIndex)
@@ -93,7 +92,7 @@ private fun RequestsStack(container: AppContainer, onBack: (() -> Unit)?) {
 		entryProvider = entryProvider {
 			entry<RequestsHome> { RequestsHomeScreen(container, nav, onBack) }
 			entry<RequestsBrowse> { route -> BrowseScreen(container, route.feed, nav) }
-			entry<RequestsTitle> { route -> TitleScreen(container, route.kind, route.tmdbId, nav) }
+			entry<RequestsTitle> { route -> TitleScreen(container, route, nav) }
 		},
 	)
 }

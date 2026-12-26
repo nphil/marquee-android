@@ -62,15 +62,27 @@ private val BarsConverter = TwoWayConverter<Bars, AnimationVector4D>(
  * It is drawn over the art beneath, which it meets by a cross-fade: in once [rendered] says the player has drawn a
  * first frame, the crop is settled and the frame is not dark, out ahead of the trailer's end or when it is [stopped].
  * Its colours are the art's and the video's own: the player's shutter is transparent.
+ *
+ * [away] lends the video to another view, full screen, and takes it back when false. [onShown] hears the picture come
+ * and go.
  */
 @Composable
-internal fun TrailerPicture(player: Player, rendered: Boolean, stopped: Boolean, modifier: Modifier = Modifier) {
+internal fun TrailerPicture(
+	player: Player,
+	rendered: Boolean,
+	stopped: Boolean,
+	modifier: Modifier = Modifier,
+	away: Boolean = false,
+	onShown: (Boolean) -> Unit = {},
+) {
 	val stage = remember(player) { PictureStage() }
 	val drawn by rememberUpdatedState(rendered)
 	val host = remember(player) { PictureHost(stage, player) { drawn } }
 	DisposableEffect(host) { onDispose { host.release() } }
 
 	val visible = stage.visible && !stopped
+	val shown by rememberUpdatedState(onShown)
+	LaunchedEffect(visible) { shown(visible) }
 	val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(TrailerFade.MILLIS), label = "trailer")
 	// The crop settled before the picture is let in is not seen to change, so it is set and not animated.
 	var seen by remember(stage) { mutableStateOf(false) }
@@ -89,7 +101,8 @@ internal fun TrailerPicture(player: Player, rendered: Boolean, stopped: Boolean,
 			view
 		},
 		update = { view ->
-			view.player = player
+			view.player = if (away) null else player
+			host.away = away
 			host.crop(crop)
 		},
 		modifier = modifier
@@ -122,6 +135,9 @@ internal class PictureHost(
 	private var view: PlayerView? = null
 	private var bars = Bars.None
 	private var released = false
+
+	/** The video is full screen: there is nothing here to read. */
+	var away = false
 
 	private val relayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
 	private val tick = Runnable { look() }
@@ -175,7 +191,7 @@ internal class PictureHost(
 		if (released || stage.ending) return
 		var next = TrailerFade.EAGER_MILLIS
 		val surface = view?.videoSurfaceView as? TextureView
-		if (surface != null && surface.isAvailable && rendered()) {
+		if (!away && surface != null && surface.isAvailable && rendered()) {
 			// What the surface has not drawn stays transparent, which is how an empty frame is told from a black one.
 			frame.eraseColor(Color.TRANSPARENT)
 			surface.getBitmap(frame)

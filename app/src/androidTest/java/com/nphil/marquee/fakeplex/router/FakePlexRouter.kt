@@ -199,6 +199,7 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 		host.startsWith("seerr") -> "seerr"
 		host.startsWith("speechdock") -> "speechdock"
 		host.startsWith("homelabber") -> "homelabber"
+		host.startsWith("yattee") -> "yattee"
 		host.startsWith("ntfy") -> "ntfy"
 		else -> "pms"
 	}
@@ -212,7 +213,9 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 	/** `<base>@after=<write>.json` of the latest write, then `<base>@<name>=<value>.json` of the query, then `<base>.json`. */
 	private fun fixture(base: String, query: List<Pair<String, String?>>): JsonElement? {
 		val after = synchronized(lock) { writes.reversed() }.map { "$base@after=$it.json" }
-		val variants = query.mapNotNull { (name, value) -> if (value == null || '/' in value) null else "$base@$name=$value.json" }
+		val variants = query.mapNotNull { (name, value) ->
+			value?.replace("://", "-")?.takeUnless { "/" in it }?.let { "$base@$name=$it.json" }
+		}
 		for (name in after + variants + "$base.json") load(name)?.let { return it }
 		return null
 	}

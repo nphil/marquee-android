@@ -103,6 +103,13 @@ class AppSettings(context: Context) : BrowsePreferences {
 		store.edit { it[MRAY_ENABLED] = on }
 	}
 
+	/** YouTube trailers' switch; the Yattee server and its login are secrets ([YatteeStore]). */
+	internal val yatteeEnabled = store.data.map { it[YATTEE_ENABLED] ?: false }.distinctUntilChanged()
+
+	internal suspend fun setYatteeEnabled(on: Boolean) {
+		store.edit { it[YATTEE_ENABLED] = on }
+	}
+
 	/** Receiver discovery is a device setting, not a setting of the Plex profile. */
 	internal val castEnabled = store.data.map { it[CAST_ENABLED] ?: false }.distinctUntilChanged()
 
@@ -282,6 +289,7 @@ class AppSettings(context: Context) : BrowsePreferences {
 		val TAB_BAR = stringPreferencesKey("shell.tabBarBehavior")
 		val CAST_ENABLED = booleanPreferencesKey("cast.enabled")
 		val MRAY_ENABLED = booleanPreferencesKey("marquee.mray.enabled")
+		val YATTEE_ENABLED = booleanPreferencesKey("marquee.yattee.enabled")
 		val AIRPLAY_ENABLED = booleanPreferencesKey("airplay.enabled")
 
 		fun homeLayoutKey(profile: String) = stringPreferencesKey("home.layout.$profile")

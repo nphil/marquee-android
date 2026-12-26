@@ -36,6 +36,12 @@ internal class TrailerFocus(context: Context) {
 		held = audio.requestAudioFocus(next) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
 	}
 
+	/** Asks again after another app took it for good. */
+	fun renew() {
+		abandon()
+		request()
+	}
+
 	fun abandon() {
 		val last = request ?: return
 		request = null

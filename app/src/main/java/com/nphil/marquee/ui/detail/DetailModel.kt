@@ -10,6 +10,7 @@ import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexHub
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.ServerInfo
+import com.nphil.marquee.core.TrailerTitle
 import com.nphil.marquee.core.Watchlist
 import com.nphil.marquee.core.addToWatchlist
 import com.nphil.marquee.core.children
@@ -23,6 +24,7 @@ import com.nphil.marquee.core.serverInfo
 import com.nphil.marquee.core.setWatched
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
+import com.nphil.marquee.playback.TrailerPlan
 import com.nphil.marquee.ui.Detail
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -43,6 +45,8 @@ data class DetailState(
 	/** Whether the server has this title: false for a Watchlist title it lacks. */
 	val onServer: Boolean = true,
 	val extras: List<PlexItem> = emptyList(),
+	/** The server has answered about [extras], or will not: what it keeps of a trailer is known. */
+	val extrasKnown: Boolean = false,
 	val related: List<PlexHub> = emptyList(),
 	/** A show's seasons. */
 	val seasons: List<PlexItem> = emptyList(),
@@ -122,6 +126,16 @@ internal fun trailerOf(extras: List<PlexItem>, primaryKey: String?): PlexItem? {
 	return extras.firstOrNull { it.subtype == "trailer" || it.extraType == 1 }
 }
 
+/** What plays over the hero of [state]'s page; null where none does: a season's or an episode's, or before the title is known. */
+internal fun trailerPlan(state: DetailState): TrailerPlan? {
+	val item = state.item ?: return null
+	val title = TrailerTitle.of(item) ?: return null
+	return TrailerPlan(
+		title, trailerOf(state.extras, item.primaryExtraKey), itemKey = item.ratingKey.takeIf { state.onServer },
+		settled = state.extrasKnown || !state.onServer,
+	)
+}
+
 class DetailModel(private val container: AppContainer, private val route: Detail) : ViewModel() {
 	private val session = container.session
 	private val core = container.core
@@ -171,6 +185,7 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 		val catalogue = route.catalogue
 		if (catalogue != null) {
 			mutable.update { it.copy(item = catalogue, loading = false, onServer = false) }
+			TrailerTitle.of(catalogue)?.let(container.trailers::prepare)
 			loadWatchlist(catalogue)
 			return
 		}
@@ -183,6 +198,8 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 			return
 		}
 		mutable.update { it.copy(item = full, loading = false, failure = null, onServer = true) }
+		// Beside the page's own requests, so an online trailer is known by the time it may start.
+		if (!quiet) TrailerTitle.of(full)?.let(container.trailers::prepare)
 		Diag.info(DiagCategory.Ui, "detail.loaded", "type" to full.type.name, "ms" to (System.nanoTime() - started) / 1_000_000)
 		coroutineScope {
 			launch { loadWatchlist(full) }
@@ -222,8 +239,8 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 
 	private suspend fun loadExtras(full: PlexItem) {
 		if (full.type != MediaType.Movie && full.type != MediaType.Show && full.type != MediaType.Episode) return
-		val extras = quietly("extras") { session.onServer { s, r -> core.extras(s, r, full.ratingKey) } } ?: return
-		mutable.update { it.copy(extras = extras) }
+		val extras = quietly("extras") { session.onServer { s, r -> core.extras(s, r, full.ratingKey) } }
+		mutable.update { it.copy(extras = extras ?: it.extras, extrasKnown = true) }
 	}
 
 	private suspend fun loadRelated(full: PlexItem) {

@@ -52,6 +52,12 @@ class FakePlexRouterTest {
 	}
 
 	@Test
+	fun anExternalIdIsAFileName() {
+		val found = get("/library/metadata/matches", "guid" to "tmdb://9101", host = "discover.provider.plex.tv")
+		assertEquals(200, found.status)
+	}
+
+	@Test
 	fun aWriteSwitchesToTheAfterFixture() {
 		val before = get("/library/metadata/212").body.decodeToString()
 		assertEquals(200, get("/api/providers/episodes", method = "POST").status)

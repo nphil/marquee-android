@@ -126,9 +126,9 @@ internal fun RequestsHomeScreen(container: AppContainer, nav: RequestsNav, onBac
 					}
 				}
 				when {
-					searching -> SearchResults(search, wide, bottom) { nav.title(it.kind, it.tmdbId) }
-					tab == 0 -> DiscoverContent(discover, wide, bottom, onBrowse = nav::browse) { nav.title(it.kind, it.tmdbId) }
-					else -> MyRequests(mine, bottom) { nav.title(it.kind, it.tmdbId) }
+					searching -> SearchResults(search, wide, bottom) { nav.title(RequestsTitle.of(it)) }
+					tab == 0 -> DiscoverContent(discover, wide, bottom, onBrowse = nav::browse) { nav.title(RequestsTitle.of(it)) }
+					else -> MyRequests(mine, bottom) { nav.title(RequestsTitle.of(it)) }
 				}
 			}
 		}

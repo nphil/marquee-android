@@ -38,9 +38,10 @@ object TrailerAutoplay {
 		data object Hold : Verdict
 	}
 
-	fun decide(c: Conditions): Verdict =
+	/** [muteChoice] is what the viewer last chose with a trailer's mute button; it holds against everything else. */
+	fun decide(c: Conditions, muteChoice: Boolean? = null): Verdict =
 		if (c.enabled && !c.powerSaver && !c.reduceMotion && !c.metered && c.appActive && c.heroVisible && !c.playerOpen) {
-			Verdict.Play(muted = c.otherAudioPlaying)
+			Verdict.Play(muted = muteChoice ?: c.otherAudioPlaying)
 		} else {
 			Verdict.Hold
 		}

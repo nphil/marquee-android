@@ -78,6 +78,7 @@ enum class SettingsPage(val title: String) {
 	SpeechDock("SpeechDock"),
 	HomeLabber("HomeLabber Quality Map"),
 	MRay("M-Ray"),
+	YouTubeTrailers("YouTube trailers"),
 	TvRemote("LumaTV Remote"),
 	BigScreen("XR Glasses & TV"),
 	Chromecast("Chromecast"),
@@ -165,6 +166,7 @@ private fun SettingsList(
 	val container = LocalContext.current.container
 	val homeLabber by container.homeLabber.link.collectAsStateWithLifecycle()
 	val mrayOn by container.mray.on.collectAsStateWithLifecycle()
+	val yatteeOn by container.yattee.on.collectAsStateWithLifecycle()
 	val seerr by container.seerr.config.collectAsStateWithLifecycle()
 	val bazarr by container.subtitleServices.bazarr.collectAsStateWithLifecycle()
 	val radarr by container.arrServices.saved(ArrKind.Radarr).collectAsStateWithLifecycle()
@@ -253,73 +255,79 @@ private fun SettingsList(
 			}
 			item(key = "integrations") { Heading("Integrations") }
 			item(key = "seerr") {
-				PageRow(0, 12, SettingsPage.Seerr, selected, onOpen) {
+				PageRow(0, 13, SettingsPage.Seerr, selected, onOpen) {
 					IconBadge(R.drawable.ic_playlist_add)
 					Labels("Seerr", seerrSummary)
 				}
 			}
 			item(key = "bazarr") {
-				PageRow(1, 12, SettingsPage.Bazarr, selected, onOpen) {
+				PageRow(1, 13, SettingsPage.Bazarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_closed_caption)
 					Labels("Bazarr", if (bazarr == null) "Not set up" else "Subtitle search")
 				}
 			}
 			item(key = "radarr") {
-				PageRow(2, 12, SettingsPage.Radarr, selected, onOpen) {
+				PageRow(2, 13, SettingsPage.Radarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_movie)
 					Labels("Radarr", if (radarr == null) "Not set up" else "Removes deleted movies")
 				}
 			}
 			item(key = "sonarr") {
-				PageRow(3, 12, SettingsPage.Sonarr, selected, onOpen) {
+				PageRow(3, 13, SettingsPage.Sonarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv)
 					Labels("Sonarr", if (sonarr == null) "Not set up" else "Removes deleted shows")
 				}
 			}
 			item(key = "speechDock") {
-				PageRow(4, 12, SettingsPage.SpeechDock, selected, onOpen) {
+				PageRow(4, 13, SettingsPage.SpeechDock, selected, onOpen) {
 					IconBadge(R.drawable.ic_match_case)
 					Labels("SpeechDock", if (speechDock == null) "Off" else "Spoken subtitle timing")
 				}
 			}
 			item(key = "homeLabber") {
-				PageRow(5, 12, SettingsPage.HomeLabber, selected, onOpen) {
+				PageRow(5, 13, SettingsPage.HomeLabber, selected, onOpen) {
 					IconBadge(R.drawable.ic_speed)
 					Labels(SettingsPage.HomeLabber.title, if (homeLabber == null) "Off" else "On")
 				}
 			}
 			item(key = "mray") {
-				PageRow(6, 12, SettingsPage.MRay, selected, onOpen) {
+				PageRow(6, 13, SettingsPage.MRay, selected, onOpen) {
 					IconBadge(R.drawable.ic_person)
 					Labels(SettingsPage.MRay.title, if (mrayOn) "On" else "Off")
 				}
 			}
+			item(key = "youTubeTrailers") {
+				PageRow(7, 13, SettingsPage.YouTubeTrailers, selected, onOpen) {
+					IconBadge(R.drawable.ic_play_arrow)
+					Labels(SettingsPage.YouTubeTrailers.title, if (yatteeOn) "On" else "Off")
+				}
+			}
 			item(key = "tvRemote") {
-				PageRow(7, 12, SettingsPage.TvRemote, selected, onOpen) {
+				PageRow(8, 13, SettingsPage.TvRemote, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv_remote)
 					Labels(SettingsPage.TvRemote.title, if (remote.enabled) "On" else "Off")
 				}
 			}
 			item(key = "bigScreen") {
-				PageRow(8, 12, SettingsPage.BigScreen, selected, onOpen) {
+				PageRow(9, 13, SettingsPage.BigScreen, selected, onOpen) {
 					IconBadge(R.drawable.ic_glasses)
 					Labels(SettingsPage.BigScreen.title, if (container.glasses.prefs.enabled) "On" else "Off")
 				}
 			}
 			item(key = "chromecast") {
-				PageRow(9, 12, SettingsPage.Chromecast, selected, onOpen) {
+				PageRow(10, 13, SettingsPage.Chromecast, selected, onOpen) {
 					IconBadge(R.drawable.ic_cast)
 					Labels("Chromecast", if (container.cast[CastProvider.Chromecast].enabled) "On" else "Off")
 				}
 			}
 			item(key = "airPlay") {
-				PageRow(10, 12, SettingsPage.AirPlay, selected, onOpen) {
+				PageRow(11, 13, SettingsPage.AirPlay, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv)
 					Labels("AirPlay", if (container.cast[CastProvider.AirPlay].enabled) "On" else "Off")
 				}
 			}
 			item(key = "linkedPhones") {
-				PageRow(11, 12, SettingsPage.LinkedPhones, selected, onOpen) {
+				PageRow(12, 13, SettingsPage.LinkedPhones, selected, onOpen) {
 					IconBadge(R.drawable.ic_smartphone)
 					Labels(SettingsPage.LinkedPhones.title, linkSummary)
 				}
@@ -439,6 +447,7 @@ private fun SettingsDetail(
 			SettingsPage.SpeechDock -> SubtitleServicePage(SubtitleService.SpeechDock, padding.plusInset())
 			SettingsPage.HomeLabber -> HomeLabberPage(padding.plusInset())
 			SettingsPage.MRay -> MRayPage(padding.plusInset())
+			SettingsPage.YouTubeTrailers -> YouTubeTrailersPage(padding.plusInset())
 			SettingsPage.TvRemote -> TvRemoteSettings(padding.plusInset())
 			SettingsPage.BigScreen -> BigScreenPage(padding.plusInset())
 			SettingsPage.Chromecast -> CastSettingsPage(padding.plusInset(), CastProvider.Chromecast)

@@ -169,7 +169,7 @@ internal fun BrowseScreen(container: AppContainer, feed: SeerrFeed, nav: Request
 						},
 						modifier = Modifier.weight(1f).fillMaxWidth(),
 					) {
-						BrowseList(model, page, current, wide, bottom, onTitle = { nav.title(it.kind, it.tmdbId) })
+						BrowseList(model, page, current, wide, bottom, onTitle = { nav.title(RequestsTitle.of(it)) })
 					}
 				}
 				if (wide && current != null) {

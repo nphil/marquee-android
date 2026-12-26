@@ -67,6 +67,8 @@ class BackupScopeTest {
 				Triple(BackupScope.secretStore("arr_services"), "radarr", """{"address":"https://radarr.example","apiKey":"r-key"}"""),
 				Triple(BackupScope.secretStore("homelabber"), "homelabber", """{"address":"https://hl.example","token":"t"}"""),
 				Triple(BackupScope.secretStore("mray"), "mray", """{"address":"http://mray.local:8080","token":"m"}"""),
+				Triple(BackupScope.secretStore("yattee"), "yattee", """{"address":"https://yattee.example","username":"viewer","password":"p"}"""),
+				Triple(BackupScope.SETTINGS, "marquee.yattee.enabled", false),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.server", "https://ntfy.example"),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.topic", "marquee"),
 				// Sonarr's key is missing: an integration without what it needs is left out.
@@ -78,6 +80,7 @@ class BackupScopeTest {
 		assertEquals(BackupIntegration("https://hl.example", "t"), found["homeLabber"])
 		assertEquals("http://mray.local:8080", found["mray"]?.address)
 		assertEquals("m", found["mray"]?.secret)
+		assertEquals(BackupIntegration("https://yattee.example", "p", mapOf("enabled" to "false", "username" to "viewer")), found["yattee"])
 		assertEquals(BackupIntegration("https://ntfy.example", null, mapOf("topic" to "marquee")), found["diagnostics"])
 		assertFalse("sonarr" in found)
 	}
@@ -89,6 +92,7 @@ class BackupScopeTest {
 			"bazarr" to BackupIntegration("https://bazarr.example", "b"),
 			"speechDock" to BackupIntegration("https://speech.example"),
 			"mray" to BackupIntegration("http://mray.local:8080", "m", mapOf("enabled" to "true")),
+			"yattee" to BackupIntegration("https://yattee.example", "p", mapOf("enabled" to "true", "username" to "viewer")),
 			"sonarr" to BackupIntegration("https://sonarr.example", null),
 		)
 		val entries = BackupScope.entriesFrom(phone)
@@ -100,6 +104,7 @@ class BackupScopeTest {
 		assertEquals(phone["bazarr"], again["bazarr"])
 		assertEquals(phone["speechDock"], again["speechDock"])
 		assertEquals(phone["mray"], again["mray"])
+		assertEquals(phone["yattee"], again["yattee"])
 		assertNotNull(entries.single { it.key == "marquee.seerr.pulsarr" }.bool())
 	}
 

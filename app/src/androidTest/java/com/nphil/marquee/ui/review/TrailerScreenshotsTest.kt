@@ -1,0 +1,184 @@
+package com.nphil.marquee.ui.review
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nphil.marquee.core.Destination
+import com.nphil.marquee.core.TabLayout
+import com.nphil.marquee.core.YatteeLink
+import com.nphil.marquee.fakeplex.router.FakeReply
+import com.nphil.marquee.playback.Clips
+import com.nphil.marquee.playback.LocalPlaybackHttp
+import com.nphil.marquee.playback.SystemAnimations
+import com.nphil.marquee.playback.TrailerAutoplay
+import com.nphil.marquee.testing.Device
+import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.saveScreenshot
+import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.ui.MarqueeApp
+import com.nphil.marquee.ui.theme.LucentTheme
+import com.nphil.marquee.ui.theme.MarqueeTheme
+import com.nphil.marquee.ui.theme.ThemeChoice
+import com.nphil.marquee.ui.theme.ThemeMode
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/**
+ * Online trailers on the pages of titles to request, and their settings page, on the emulator in both windows and both
+ * appearances. Plex has a trailer for Wing It! and none for Spring; the video is [Clips.Scope], served by the host the
+ * fixture names. The pictures are `trailer-<device>-<appearance>[-state].png`.
+ */
+@RunWith(Parameterized::class)
+class TrailerScreenshotsTest(private val device: Device, private val mode: ThemeMode) {
+	@get:Rule(order = 0)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 1)
+	val animations = SystemAnimations()
+
+	@get:Rule(order = 2)
+	val rule = createAndroidComposeRule<ComponentActivity>()
+
+	private val name = "trailer-$device-${mode.name.lowercase()}"
+
+	@Before
+	fun setUp() {
+		val clip = InstrumentationRegistry.getInstrumentation().context.assets.open(Clips.Scope.file).use { it.readBytes() }
+		app.fake.stand = { request -> if (request.host == "trailers.example") FakeReply(200, clip, "video/mp4") else null }
+		app.prefer {
+			setSidebarExpanded(true)
+			setTabLayout(TabLayout(Destination.entries, setOf(Destination.Home, Destination.Library, Destination.Requests, Destination.Search)))
+		}
+		app.container.trailers.muteChoice = null
+		runBlocking {
+			app.container.seerr.save("http://seerr.local:5055", "fake-key")
+			app.container.seerr.setOn(true)
+		}
+	}
+
+	@After
+	fun tearDown() {
+		app.prefer { setTabLayout(TabLayout.standard) }
+		app.container.trailers.muteChoice = null
+		runBlocking {
+			app.container.seerr.forget()
+			app.container.seerr.setOn(false)
+			app.container.yattee.save(null)
+			app.container.yattee.turn(false)
+		}
+	}
+
+	@Test
+	fun aTitleToRequestPlaysPlexsTrailer() {
+		show()
+		openRequests()
+		click(hasContentDescription("Wing It!", substring = true) and hasClickAction())
+		await(hasContentDescription(Mute))
+		rule.saveWindow(name)
+
+		click(hasContentDescription(Mute))
+		await(hasContentDescription(Unmute))
+
+		// Full screen and back: the trailer goes on, still muted on the page.
+		click(hasClickLabel("Play full screen"))
+		await(hasContentDescription("Close"))
+		if (device == Device.Phone) {
+			Thread.sleep(SettleMillis)
+			InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().saveScreenshot("$name-full-screen")
+		}
+		click(hasContentDescription("Close"))
+		rule.waitUntilDoesNotExist(hasContentDescription("Close"), LoadMillis)
+		await(hasContentDescription(Unmute))
+
+		click(hasContentDescription("Back") and hasClickAction())
+		click(hasContentDescription("Spring", substring = true) and hasClickAction())
+		await(hasText("Open in Plex"))
+		rule.waitUntil("Plex asked about Spring", LoadMillis) { app.fake.requests.any { "matches" in it && "9102" in it } }
+		app.art.awaitSettled(rule)
+		rule.mainClock.advanceTimeBy(TrailerAutoplay.dwell.inWholeMilliseconds * 2)
+		rule.waitForIdle()
+		assertTrue("a trailer control without a trailer", rule.onAllNodes(hasContentDescription(Unmute)).fetchSemanticsNodes().isEmpty())
+		rule.saveWindow("$name-none")
+	}
+
+	@Test
+	fun theSettingsPageSaysTheServerAnswers() {
+		runBlocking {
+			app.container.yattee.save(YatteeLink("https://yattee.local", "viewer", "fake-password"))
+			app.container.yattee.turn(true)
+		}
+		show()
+		click(hasContentDescription("Settings") and hasClickAction())
+		val row = hasText("YouTube trailers") and hasClickAction()
+		await(hasText("Plex", substring = true))
+		val lists = rule.onAllNodes(hasScrollToNodeAction())
+		repeat(lists.fetchSemanticsNodes().size) { runCatching { lists[it].performScrollToNode(row) } }
+		click(row)
+		await(hasText("Connected"))
+		rule.saveWindow("$name-settings")
+	}
+
+	private fun show() {
+		val container = app.container
+		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
+		rule.setContent {
+			CompositionLocalProvider(LocalPlaybackHttp provides app.fake.client) {
+				DeviceWindow(device) {
+					MarqueeTheme(theme, container.typography) {
+						MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {})
+					}
+				}
+			}
+		}
+	}
+
+	private fun openRequests() = click(
+		SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and (hasText("Requests") or hasContentDescription("Requests")),
+	)
+
+	private fun await(matcher: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(matcher, LoadMillis)
+
+	private fun click(matcher: SemanticsMatcher) {
+		await(matcher)
+		rule.onAllNodes(matcher).onFirst().performClick()
+	}
+
+	private fun hasClickLabel(label: String) = SemanticsMatcher("clicks to \"$label\"") {
+		it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+	}
+
+	companion object {
+		/** Long enough for the emulator's first frames, the fixtures' answers and the page's dwell. */
+		private const val LoadMillis = 40_000L
+
+		/** The window's own opening animation runs on the system's clock. */
+		private const val SettleMillis = 1_000L
+
+		private const val Mute = "Mute trailer"
+		private const val Unmute = "Unmute trailer"
+
+		@JvmStatic
+		@Parameterized.Parameters(name = "{0}-{1}")
+		fun cases(): List<Array<Any>> = listOf(Device.Phone, Device.Tablet).flatMap { device -> ThemeMode.entries.map { arrayOf<Any>(device, it) } }
+	}
+}

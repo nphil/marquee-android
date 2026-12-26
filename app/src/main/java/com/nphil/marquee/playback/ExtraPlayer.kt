@@ -1,5 +1,6 @@
 package com.nphil.marquee.playback
 
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -96,24 +100,49 @@ fun ExtraPlayer(extra: PlexItem, onClose: () -> Unit) {
 			Load.Unreachable -> Message("The server could not be reached.")
 			is Load.Ready -> Stage(shown.player)
 		}
-		Row(
-			modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(Space.s3),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(Space.s3),
-		) {
-			FilledTonalIconButton(onClick = onClose) {
-				Icon(painterResource(R.drawable.ic_close), contentDescription = "Close")
+		CloseBar(extra.title, onClose, Modifier.align(Alignment.TopStart))
+	}
+}
+
+/** The page's trailer in the same viewer, over the page: [player] is the page's own and goes back to it. */
+@Composable
+internal fun TrailerScreen(player: ExoPlayer, title: String, onClose: () -> Unit) {
+	Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+		val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+		LaunchedEffect(window) {
+			window ?: return@LaunchedEffect
+			window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+			window.attributes = window.attributes.apply {
+				layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
 			}
-			Text(
-				extra.title,
-				style = MaterialTheme.typography.titleMedium,
-				color = lucent.ink,
-				maxLines = 1,
-				modifier = Modifier
-					.background(lucent.scrim, RoundedCornerShape(Radius.control))
-					.padding(horizontal = Space.s3, vertical = Space.s1),
-			)
 		}
+		HideSystemBars()
+		Box(Modifier.fillMaxSize().background(lucent.canvas)) {
+			Stage(player)
+			CloseBar(title, onClose, Modifier.align(Alignment.TopStart))
+		}
+	}
+}
+
+@Composable
+private fun CloseBar(title: String, onClose: () -> Unit, modifier: Modifier) {
+	Row(
+		modifier = modifier.safeDrawingPadding().padding(Space.s3),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(Space.s3),
+	) {
+		FilledTonalIconButton(onClick = onClose) {
+			Icon(painterResource(R.drawable.ic_close), contentDescription = "Close")
+		}
+		Text(
+			title,
+			style = MaterialTheme.typography.titleMedium,
+			color = lucent.ink,
+			maxLines = 1,
+			modifier = Modifier
+				.background(lucent.scrim, RoundedCornerShape(Radius.control))
+				.padding(horizontal = Space.s3, vertical = Space.s1),
+		)
 	}
 }
 
@@ -179,12 +208,12 @@ private fun Stage(player: ExoPlayer) {
 	}
 }
 
-/** Full screen: the system bars are hidden while a player is open and a swipe from the edge shows them briefly. */
+/** Full screen: the system bars are hidden while a player is open, in a dialog or not, and a swipe from the edge shows them briefly. */
 @Composable
 internal fun HideSystemBars() {
 	val view = LocalView.current
 	DisposableEffect(view) {
-		val window = view.context.findActivity()?.window
+		val window = (view.parent as? DialogWindowProvider)?.window ?: view.context.findActivity()?.window
 		val controller = window?.let { WindowCompat.getInsetsController(it, view) }
 		controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 		controller?.hide(WindowInsetsCompat.Type.systemBars())

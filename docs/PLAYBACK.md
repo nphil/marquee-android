@@ -14,6 +14,7 @@ owns each part on Android and where Android differs.
 | Which errors heal | `healPlan` |
 | Where the picture is (full screen, mini, PiP, background) | `PlayerDock`, `DockMotion`, `BackgroundPlaybackEffect`: presentation only, never an event that closes |
 | M-Ray's reports and what the pause screen shows | `PlayerMRay`, from Core's state; `MRayLayer` draws it in the places of `MRayFrame` |
+| A title page's trailer | `TrailerPreview`: where the trailer comes from is Core's `TrailerFinder`, through `Trailers`; when it may play is `TrailerAutoplay` |
 | Lock screen and headset controls | `PlaybackCoordinator`: the session's Stop pauses |
 
 ## Rules
@@ -59,6 +60,20 @@ owns each part on Android and where Android differs.
   Android.
 - Two minutes paused and untouched dim the whole player to a fifth (`IdleDim`), with M-Ray on or off. The touch or key
   that brings it back does nothing else.
+
+## Trailers on title pages
+
+- The order is Core's: the server's own trailer, Plex's online one, then YouTube through the Yattee server in the
+  settings. Plex is asked as soon as the page knows its title, beside the page's own requests; nothing is asked when
+  trailers are off or the device is saving power, on mobile data or reducing motion.
+- `TrailerPreview` starts after the dwell once the page knows what the server keeps. A source without a picture in 8 s
+  is dropped for that title for a minute and the next one is tried.
+- An online address is another host's: it is opened without the server's headers or token.
+- The mute button is the choice for every trailer until the app closes, and wins over the silence kept for another
+  app's sound. Full screen (`TrailerScreen`) is the same player in a dialog, so it goes on from the same spot both
+  ways, with sound; the page's trailer counts as an open player meanwhile.
+- A title to request has only online trailers, and one TMDB has no backdrop for has no place to play one.
+- No watch state is written.
 
 ## Replays
 

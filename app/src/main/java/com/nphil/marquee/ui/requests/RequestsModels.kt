@@ -17,6 +17,9 @@ import com.nphil.marquee.core.SeerrProvider
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrStreaming
 import com.nphil.marquee.core.SeerrTitle
+import com.nphil.marquee.core.TrailerTitle
+import com.nphil.marquee.playback.TrailerPlan
+import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
 import com.nphil.marquee.seerr.SeerrText
 import kotlinx.coroutines.CancellationException
@@ -368,7 +371,10 @@ class BrowseModel(private val seerr: Seerr, private val initial: SeerrFeed) : Vi
 }
 
 /** A title's page. */
-class TitleModel(private val seerr: Seerr, private val kind: SeerrKind, private val tmdbId: Int) : ViewModel() {
+internal class TitleModel(private val seerr: Seerr, trailers: Trailers, private val route: RequestsTitle) : ViewModel() {
+	private val kind = route.kind
+	private val tmdbId = route.tmdbId
+
 	@Immutable
 	sealed interface State {
 		data object Loading : State
@@ -406,7 +412,13 @@ class TitleModel(private val seerr: Seerr, private val kind: SeerrKind, private 
 		}
 	}
 
+	/** What plays over the page's art. The title as the list named it, which is what the trailer was asked for by. */
+	fun trailer(details: SeerrDetails): TrailerPlan =
+		TrailerPlan(route.trailer ?: TrailerTitle(kind, details.title.name, details.title.year, tmdbId = tmdbId), videos = details.trailers)
+
 	init {
+		// Beside the page's own details, so the trailer is known by the time it may start.
+		route.trailer?.let(trailers::prepare)
 		load()
 		// A request changes the status, and what can be requested next.
 		viewModelScope.launch { seerr.requestsSent.drop(1).collect { load() } }

@@ -170,6 +170,7 @@ struct SeerrTitlePageWire: Encodable {
     /// Seerr calls the title available: `seerr.find` gets the library's item for it.
     let inPlex: Bool
     let plexLink: SeerrPlexLinkWire?
+    let trailers: [TrailerVideoWire]
 
     init(_ details: SeerrDetails, user: SeerrUser, settings: SeerrServerSettings, pulsarr: Bool, serverID: String?) {
         let media = details.title.media
@@ -189,6 +190,7 @@ struct SeerrTitlePageWire: Encodable {
         watchlistAddRequests = details.watchlistAddRequests(user: user, pulsarr: pulsarr)
         inPlex = media?.isAvailable ?? false
         plexLink = SeerrPlexLinkWire(media?.plexLink(serverID: serverID))
+        trailers = details.trailers.map(TrailerVideoWire.init)
     }
 
     private static func status(_ media: SeerrMedia?, is4K: Bool) -> SeerrStatusWire? {

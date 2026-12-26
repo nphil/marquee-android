@@ -119,6 +119,8 @@ final class Methods: Sendable {
             return try await HomeLabberCalls.handle(method, payload)
         case _ where MRayCalls.handles(method):
             return try await MRayCalls.handle(method, payload, using: playServices)
+        case _ where TrailerCalls.handles(method):
+            return try await TrailerCalls.handle(method, payload, account: account(token:), library: library(for:))
         case _ where method.hasPrefix("download."):
             return try await DownloadCalls.handle(method, payload, library: library(for:))
         case _ where RemoteCalls.handles(method):
@@ -141,9 +143,14 @@ final class Methods: Sendable {
         PlexTV(http: PlexHTTPClient(identity: try identity(), token: token, transport: OkHttpTransport.shared))
     }
 
+    /// plex.tv and its public catalogue, asked as the account.
+    private func account(token: String) throws -> PlexHTTPClient {
+        PlexHTTPClient(identity: try identity(), token: token, transport: OkHttpTransport.shared)
+    }
+
     /// The account's watchlist, which belongs to the person rather than a server.
     func watchlist(token: String) throws -> PlexWatchlist {
-        PlexWatchlist(http: PlexHTTPClient(identity: try identity(), token: token, transport: OkHttpTransport.shared))
+        PlexWatchlist(http: try account(token: token))
     }
 
     func library(for call: ServerCall) throws -> PlexLibrary {

@@ -86,6 +86,7 @@ import com.nphil.marquee.core.minutesLeft
 import com.nphil.marquee.core.posterPath
 import com.nphil.marquee.core.versionLabel
 import com.nphil.marquee.playback.ThemeMusicEffect
+import com.nphil.marquee.playback.TrailerPlan
 import com.nphil.marquee.playback.TrailerPreview
 import com.nphil.marquee.ui.Detail
 import com.nphil.marquee.ui.Navigator
@@ -211,6 +212,7 @@ private fun DetailPage(
 		var showAirings by rememberSaveable(item?.ratingKey) { mutableStateOf(false) }
 		var deleting by remember { mutableStateOf<DeleteTarget?>(null) }
 		val trailer = remember(state.extras, item?.primaryExtraKey) { trailerOf(state.extras, item?.primaryExtraKey) }
+		val plan = remember(state.item, state.extras, state.extrasKnown, state.onServer) { trailerPlan(state) }
 		val heroPx = with(LocalDensity.current) { (maxWidth * 9 / 16).toPx() }
 		val heroOnScreen by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < heroPx / 2 } }
 		val context = LocalContext.current
@@ -241,9 +243,9 @@ private fun DetailPage(
 		) {
 			item(key = "header", contentType = "header") {
 				if (wide) {
-					WideHeader(ratingKey, item, carrier, state, navigator, actions, trailer, onTop && heroOnScreen, top, maxWidth, versionIndex, { version = it })
+					WideHeader(ratingKey, item, carrier, state, navigator, actions, plan, onTop && heroOnScreen, top, maxWidth, versionIndex, { version = it })
 				} else {
-					CompactHeader(ratingKey, item, carrier, navigator, actions, trailer, onTop && heroOnScreen, top, maxWidth)
+					CompactHeader(ratingKey, item, carrier, navigator, actions, plan, onTop && heroOnScreen, top, maxWidth)
 				}
 			}
 			if (item != null) {
@@ -322,7 +324,7 @@ private fun CompactHeader(
 	carrier: ArtSpec?,
 	navigator: Navigator,
 	actions: ItemActions?,
-	trailer: PlexItem?,
+	trailer: TrailerPlan?,
 	trailerVisible: Boolean,
 	top: Dp,
 	width: Dp,
@@ -352,7 +354,7 @@ private fun WideHeader(
 	state: DetailState,
 	navigator: Navigator,
 	actions: ItemActions?,
-	trailer: PlexItem?,
+	trailer: TrailerPlan?,
 	trailerVisible: Boolean,
 	top: Dp,
 	width: Dp,
@@ -389,7 +391,7 @@ const val HeroArtTag = "detail.hero.art"
  * own has loaded.
  */
 @Composable
-private fun Hero(ratingKey: String, item: PlexItem?, carrier: ArtSpec?, trailer: PlexItem?, trailerVisible: Boolean, width: Dp, fade: Boolean) {
+private fun Hero(ratingKey: String, item: PlexItem?, carrier: ArtSpec?, trailer: TrailerPlan?, trailerVisible: Boolean, width: Dp, fade: Boolean) {
 	val height = cardHeight(width)
 	val canvas = lucent.canvas
 	val corner = if (fade) 0.dp else Radius.card

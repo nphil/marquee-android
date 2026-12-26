@@ -118,6 +118,8 @@ data class SeerrDetails(
 	/** Seerr calls the title available, so the Plex library should hold it: [seerrFind] gets the item. */
 	val inPlex: Boolean = false,
 	val plexLink: SeerrPlexLink? = null,
+	/** The videos TMDB lists for the title, trailers and teasers. */
+	val trailers: List<TrailerVideo> = emptyList(),
 ) {
 	/** Whether either quality can be requested: the Request button. */
 	val canRequestAny: Boolean get() = canRequest || canRequest4K

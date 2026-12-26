@@ -57,6 +57,10 @@ enum DetailCalls {
         case "detail.mediaURL":
             let library = try methods.library(for: decode(ServerCall.self, payload))
             let path = try decode(PathCall.self, payload).path
+            // An online trailer the server lists is on another host, which the token must not reach.
+            if let elsewhere = TrailerAddress.absolute(path) {
+                return try Reply.ok(MediaURLWire(url: elsewhere.absoluteString, headers: [:]))
+            }
             let base = try await library.connection.connection().uri
             guard let url = PlexURL.make(base: base, path: path) else { throw PlexError.decoding("bad path") }
             return try Reply.ok(MediaURLWire(url: url.absoluteString, headers: library.authorizationHeaders()))

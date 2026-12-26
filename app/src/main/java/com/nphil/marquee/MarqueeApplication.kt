@@ -28,12 +28,14 @@ import com.nphil.marquee.data.HomeLabberStore
 import com.nphil.marquee.data.MRayStore
 import com.nphil.marquee.data.SecretStore
 import com.nphil.marquee.data.SubtitleServices
+import com.nphil.marquee.data.YatteeStore
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagRequestLog
 import com.nphil.marquee.downloads.Downloads
 import com.nphil.marquee.link.LinkedPhones
 import com.nphil.marquee.live.LiveTv
 import com.nphil.marquee.playback.PlaybackCoordinator
+import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
 import com.nphil.marquee.session.AppSession
 import com.nphil.marquee.session.watchNetworkChanges
@@ -75,6 +77,12 @@ class AppContainer(
 
 	/** M-Ray, who is on screen while a title is paused: off until Settings › Integrations › M-Ray turns it on. */
 	internal val mray = MRayStore(core, settings, SecretStore(context, "mray"), scope)
+
+	/** YouTube trailers from the Yattee server: off until Settings › Integrations › YouTube trailers turns them on. */
+	internal val yattee = YatteeStore(core, settings, SecretStore(context, "yattee"), scope)
+
+	/** Which trailer a title page plays, and the mute choice every page shares. */
+	internal val trailers = Trailers(this, context.applicationContext)
 	internal val arrServices = ArrServices(SecretStore(context, "arr_services"), scope)
 	internal val tvRemote by lazy { TvRemote(context.applicationContext, scope) }
 
@@ -84,7 +92,7 @@ class AppContainer(
 		AndroidBackupStore(settings.store, Diag.settings.store, context.getSharedPreferences("tv_remote", Context.MODE_PRIVATE), context.applicationContext),
 		changes = {
 			merge(
-				settings.store.data, Diag.settings.store.data, homeLabber.link, mray.link, subtitleServices.bazarr, seerr.config,
+				settings.store.data, Diag.settings.store.data, homeLabber.link, mray.link, yattee.link, subtitleServices.bazarr, seerr.config,
 				arrServices.saved(ArrKind.Radarr), arrServices.saved(ArrKind.Sonarr),
 			)
 		},

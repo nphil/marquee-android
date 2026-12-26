@@ -8,6 +8,8 @@ import com.nphil.marquee.core.SeerrFeed
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrNamed
 import com.nphil.marquee.core.SeerrRequest
+import com.nphil.marquee.core.SeerrTitle
+import com.nphil.marquee.core.TrailerTitle
 import kotlinx.serialization.Serializable
 import java.text.DateFormat
 import java.util.Date
@@ -24,8 +26,16 @@ data object RequestsHome : RequestsRoute
 @Serializable
 data class RequestsBrowse(val feed: SeerrFeed) : RequestsRoute
 
+/** [name] and [year] are what the list showed, blank and null where it had none: the trailer is looked up by them before the page has loaded. */
 @Serializable
-data class RequestsTitle(val kind: SeerrKind, val tmdbId: Int) : RequestsRoute
+data class RequestsTitle(val kind: SeerrKind, val tmdbId: Int, val name: String = "", val year: Int? = null) : RequestsRoute {
+	/** What its trailer is looked up by; null while the title has no name. */
+	val trailer: TrailerTitle? get() = name.takeIf(String::isNotBlank)?.let { TrailerTitle(kind, it, year, tmdbId = tmdbId) }
+
+	companion object {
+		fun of(title: SeerrTitle) = RequestsTitle(title.kind, title.tmdbId, title.name, title.year)
+	}
+}
 
 /** The rules of the request sheet and of the filter chips, as functions so they can be checked without a screen. */
 internal object RequestsRules {

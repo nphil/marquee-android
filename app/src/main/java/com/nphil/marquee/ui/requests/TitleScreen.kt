@@ -31,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nphil.marquee.AppContainer
@@ -57,6 +60,8 @@ import com.nphil.marquee.core.SeerrBadge
 import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrPlexLookup
+import com.nphil.marquee.playback.TrailerPlan
+import com.nphil.marquee.playback.TrailerPreview
 import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.ErrorLine
@@ -78,12 +83,13 @@ private val COMPACT_POSTER = 112.dp
 
 /** A title: its facts, where it stands with Seerr, and the way to request it. */
 @Composable
-internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, nav: RequestsNav) {
-	val model = viewModel { TitleModel(container.seerr, kind, tmdbId) }
+internal fun TitleScreen(container: AppContainer, route: RequestsTitle, nav: RequestsNav) {
+	val model = viewModel { TitleModel(container.seerr, container.trailers, route) }
 	val state by model.state.collectAsStateWithLifecycle()
 	var requesting by rememberSaveable { mutableStateOf(false) }
 	val plex by model.plex.collectAsStateWithLifecycle()
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	val onTop = lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 	val details = (state as? TitleModel.State.Loaded)?.details
 	LaunchedEffect(details) {
 		// Stops with the page, and while the app is in the background.
@@ -116,7 +122,8 @@ internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, 
 					)
 				}
 				is TitleModel.State.Loaded -> {
-					TitlePage(shown.details, plex, wide, maxWidth, padding.calculateBottomPadding()) { requesting = true }
+					val trailer = remember(shown.details) { model.trailer(shown.details) }
+					TitlePage(shown.details, trailer, onTop, plex, wide, maxWidth, padding.calculateBottomPadding()) { requesting = true }
 					if (requesting && shown.details.canRequestAny) {
 						RequestSheet(
 							details = shown.details,
@@ -136,7 +143,8 @@ internal fun TitleScreen(container: AppContainer, kind: SeerrKind, tmdbId: Int, 
 
 @Composable
 private fun TitlePage(
-	details: SeerrDetails, plex: SeerrPlexLookup?, wide: Boolean, windowWidth: Dp, bottom: Dp, onRequest: () -> Unit,
+	details: SeerrDetails, trailer: TrailerPlan, onTop: Boolean, plex: SeerrPlexLookup?, wide: Boolean, windowWidth: Dp, bottom: Dp,
+	onRequest: () -> Unit,
 ) {
 	val title = details.title
 	// A link naming this server opens at once; the lookup's answer replaces it.
@@ -146,7 +154,10 @@ private fun TitlePage(
 	val meta = remember(details) { RequestsRules.metaLine(details) }
 	// The art is asked of TMDB at the pixels it takes, so it needs the width it will be drawn at.
 	val column = windowWidth - Space.inset * 2
+	val bannerWidth = if (wide) minOf(column - POSTER_PANE - Space.s6, 640.dp) else column
 	val scroll = rememberScrollState()
+	val halfBanner = with(LocalDensity.current) { cardHeight(bannerWidth).toPx() / 2 }
+	val bannerOnScreen by remember(halfBanner) { derivedStateOf { scroll.value < halfBanner } }
 	Column(
 		modifier = Modifier.fillMaxSize().pageScroll(scroll, bottom = bottom).verticalScroll(scroll).padding(horizontal = Space.inset),
 		verticalArrangement = Arrangement.spacedBy(Space.s4),
@@ -155,14 +166,14 @@ private fun TitlePage(
 			Row(horizontalArrangement = Arrangement.spacedBy(Space.s6)) {
 				TmdbArt(title.posterPath, POSTER_PANE, posterHeight(POSTER_PANE), Modifier.clip(RoundedCornerShape(Radius.tile)))
 				Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-					Banner(title.backdropPath, minOf(column - POSTER_PANE - Space.s6, 640.dp))
+					Banner(title.backdropPath, bannerWidth, trailer, onTop && bannerOnScreen)
 					Header(details, meta, waiting)
 					Actions(details, ratingKey, onRequest)
 					Notes(details)
 				}
 			}
 		} else {
-			Banner(title.backdropPath, column)
+			Banner(title.backdropPath, bannerWidth, trailer, onTop && bannerOnScreen)
 			Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
 				TmdbArt(title.posterPath, COMPACT_POSTER, posterHeight(COMPACT_POSTER), Modifier.clip(RoundedCornerShape(Radius.tile)))
 				Column(Modifier.weight(1f)) { Header(details, meta, waiting) }
@@ -174,11 +185,14 @@ private fun TitlePage(
 	}
 }
 
-/** The backdrop across the top, when TMDB has one. */
+/** The backdrop across the top, when TMDB has one, with the title's trailer over it as on the library's pages. */
 @Composable
-private fun Banner(path: String?, width: Dp) {
+private fun Banner(path: String?, width: Dp, trailer: TrailerPlan, trailerVisible: Boolean) {
 	if (path == null) return
-	TmdbArt(path, width, cardHeight(width), Modifier.clip(RoundedCornerShape(Radius.card)))
+	Box(Modifier.size(width, cardHeight(width)).clip(RoundedCornerShape(Radius.card))) {
+		TmdbArt(path, width, cardHeight(width), Modifier)
+		TrailerPreview(trailer, trailerVisible, Modifier.matchParentSize())
+	}
 }
 
 @Composable
