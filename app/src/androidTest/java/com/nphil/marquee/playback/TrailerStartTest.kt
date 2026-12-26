@@ -39,9 +39,10 @@ import org.junit.runner.RunWith
  * A trailer starting on a title page on the emulator, filmed frame by frame: the real [AppNavigation] and the page of
  * Elephants Dream over the fake Plex of core/UITests/FakePlex, with a stand-in for the tabs. The fake serves the
  * letterboxed [Clips.Scope] as the movie's trailer, so the trailer is the real one end to end: the page's dwell, the
- * player over the fake's HTTP, the decoder, and the picture over the page's art. The clock stops before the dwell runs
- * out and moves a frame at a time once the player view exists. Each shot shows the art alone, the video's first frame,
- * or the cross-fade to its end. The numbered contact sheet marks the frame the picture began to show in red.
+ * player over the fake's HTTP, the decoder, and the picture over the page's art. The profile plays no trailers until the
+ * page is still, so the dwell starts under a clock the test moves: a frame at a time once the player view exists. Each
+ * shot shows the art alone, the video's first frame, or the cross-fade to its end. The numbered contact sheet marks the
+ * frame the picture began to show in red.
  *
  * The art is seen first and nothing is drawn over it until the picture shows: no flash of black or of a shutter. The
  * picture fades in rather than cutting in. When it has, the letterbox is cropped away and the hero is picture to every
@@ -64,24 +65,24 @@ class TrailerStartTest {
 	@After
 	fun startTheClockAgain() {
 		rule.mainClock.autoAdvance = true
+		playTrailers(true)
 	}
 
 	@Test
 	fun aLetterboxedTrailerFadesInOverThePagesArtAndFillsItsHero() {
+		playTrailers(false)
 		show()
 		rule.onNodeWithText("Open Elephants Dream").performClick()
 		awaitPage()
 		probe.await("the page's hero", LoadMillis) { rule.onAllNodesWithTag(HeroTag).fetchSemanticsNodes().isNotEmpty() }
 		rule.waitForIdle()
 		awaitStill()
-		// The clock stops before the dwell runs out. Left running, waiting for idle once the trailer was on screen played the
-		// whole fade unfilmed on the CI emulator, and the film opened on the finished picture.
+		// Until here the clock ran as fast as the emulator allowed. On a slow one a trailer that was allowed from the start
+		// played to its end while the page settled, and none came again.
 		rule.mainClock.autoAdvance = false
-		// The film opens on the art as the page shows it before any trailer, so a picture already on its way when the
-		// film starts shows as a jump from it instead of going unseen.
-		assertTrue("the trailer was on screen before the art was shot: the page's dwell ran out first", probe.state() == null)
 		val quiet = Film()
 		probe.shoot(film, quiet) {}
+		playTrailers(true)
 		awaitTrailer()
 
 		val shownAt = probe.filmFade(film, quiet, ArtFrames, FadeFrames, FilmMillis)
@@ -97,6 +98,10 @@ class TrailerStartTest {
 		assertTrue("the hero is only ${film.leftover} from the art after the fade: the picture did not take its place. $report", film.leftover >= Replaced)
 		probe.assertBars("the letterbox on the title page", Clips.Scope.bars, probe.picture().bars)
 		probe.shoot { probe.assertFilled("the title page's hero", it, Inset) }
+	}
+
+	private fun playTrailers(on: Boolean) = app.prefer { profile ->
+		app.container.settings.updatePlayback(profile) { it.copy(playsTrailers = on) }
 	}
 
 	/** The page has its title and its watched toggle: the details have arrived and the loading placeholders are gone. */
