@@ -47,6 +47,7 @@ internal data class MRayPerson(
 	val photo: String = "",
 	/** The Plex person whose titles the card lists; null for someone this server does not know. */
 	@SerialName("personID") val personId: String? = null,
+	@SerialName("tmdbID") val tmdbId: Int? = null,
 )
 
 @Serializable

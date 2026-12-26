@@ -34,8 +34,12 @@ private const val WindowTag = "review.window"
  * emulator's screen without clipping. What [saveWindow] captures is exactly this window.
  */
 @Composable
-fun DeviceWindow(device: Device, content: @Composable () -> Unit) {
-	DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(device.size)) {
+fun DeviceWindow(device: Device, content: @Composable () -> Unit) = DeviceWindow(device.size, content)
+
+/** The same in a window of any [size]. */
+@Composable
+fun DeviceWindow(size: DpSize, content: @Composable () -> Unit) {
+	DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
 		Box(Modifier.fillMaxSize().testTag(WindowTag)) { content() }
 	}
 }

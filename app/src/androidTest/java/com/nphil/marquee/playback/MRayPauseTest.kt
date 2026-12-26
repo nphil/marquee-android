@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -26,6 +27,7 @@ import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.fakeplex.router.FakeRequest
 import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.FakePerformers
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.ui.AppNavigation
@@ -64,11 +66,12 @@ class MRayPauseTest {
 
 	@Volatile
 	private var finding = false
+	private val people by lazy { FakePerformers(app.fake) }
 	private val ada = hasContentDescription("Ada North, The Pilot")
 
 	@Before
 	fun standIn() {
-		app.fake.stand = ::answer
+		app.fake.stand = { people.answer(it) ?: answer(it) }
 		// The system's "Viewing full screen" bubble would cover the player in the screenshots.
 		InstrumentationRegistry.getInstrumentation().uiAutomation
 			.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
@@ -113,6 +116,16 @@ class MRayPauseTest {
 		rule.onAllNodes(ada).onFirst().performClick()
 		await("Ada's titles") { shows(hasContentDescription("Sprite Fright")) }
 		rule.saveWindow("mray-person-${device.file}")
+
+		// The performer's page opens over the paused film and goes back to the card.
+		rule.onAllNodes(hasText("See all", substring = true) and hasClickAction()).onFirst().performClick()
+		await("Ada's page") { shows(hasTestTag("person_page")) && shows(hasContentDescription("23 photos of Ada North")) }
+		app.art.awaitSettled(rule)
+		rule.saveWindow("mray-performer-${device.file}")
+		rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+		await("the page gone") { !shows(hasTestTag("person_page")) }
+		assertTrue(shows(hasContentDescription("Sprite Fright")))
+		assertFalse(onMain { app.container.playback.session?.player?.isPlaying == true })
 		// Back puts the card away and leaves the film paused.
 		rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
 		await("the card gone") { !shows(hasContentDescription("Sprite Fright")) }
@@ -206,9 +219,6 @@ class MRayPauseTest {
 		}
 		// The fixture's film has no cast.
 		request.path == "/library/metadata/$ELEPHANTS_DREAM" && request.method == "GET" -> json(withCast(request))
-		request.path == "/library/people/900/media" -> json(
-			"""{"MediaContainer":{"size":1,"Metadata":[{"ratingKey":"108","key":"/library/metadata/108","type":"movie","title":"Sprite Fright","thumb":"/library/metadata/108/thumb/1"}]}}""",
-		)
 		else -> null
 	}
 

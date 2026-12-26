@@ -126,7 +126,7 @@ private fun watchlistParams(token: String, guid: String) = buildJsonObject {
 }
 
 /** The title as the server and the Watchlist know it, in Plex's own key names. */
-private fun identity(item: PlexItem): JsonObject = buildJsonObject {
+internal fun identity(item: PlexItem): JsonObject = buildJsonObject {
 	put("ratingKey", item.ratingKey)
 	put("type", CoreJson.encodeToJsonElement(MediaType.serializer(), item.type))
 	put("title", item.title)

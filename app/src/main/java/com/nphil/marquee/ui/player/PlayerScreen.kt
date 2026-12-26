@@ -7,6 +7,7 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -92,7 +94,8 @@ import com.nphil.marquee.core.MRayPerson
 import com.nphil.marquee.core.Marker
 import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexItem
-import com.nphil.marquee.core.PlexRole
+import com.nphil.marquee.core.PersonSubject
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.QualityPreset
 import com.nphil.marquee.core.titlesOf
 import com.nphil.marquee.data.SubtitleLook
@@ -103,6 +106,7 @@ import com.nphil.marquee.playback.PlayerModel
 import com.nphil.marquee.playback.PlayerPhase
 import com.nphil.marquee.ui.cast.CastChooser
 import com.nphil.marquee.ui.cast.LookForCastDevices
+import com.nphil.marquee.ui.person.PersonOverPlayer
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
 import java.util.Locale
@@ -194,8 +198,8 @@ internal fun markRanges(spans: List<Marker>): List<LongRange> = spans.map { it.s
  * The player's screen: the picture, and over it the controls, which a tap shows and which hide 3 s after the last
  * touch while it plays. They stay up while it is paused, loading or has failed, while the bar is scrubbed and while a
  * menu is open. Closing stops the title and tells the server. [dock] moves the screen between the full screen and the
- * mini bar; the controls, the system bars, the keys and Back belong to the full screen only. [onTitle] and [onPerson]
- * open a page of the app from M-Ray's person card, behind the player.
+ * mini bar; the controls, the system bars, the keys and Back belong to the full screen only. [onTitle] and [onDiscover]
+ * open a title's page behind the player, from M-Ray's person card and the performer page over it.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -203,7 +207,7 @@ internal fun PlayerScreen(
 	model: PlayerModel,
 	dock: DockMotion,
 	onTitle: (String) -> Unit = {},
-	onPerson: (PlexRole) -> Unit = {},
+	onDiscover: (SeerrKind, Int) -> Unit = { _, _ -> },
 	onClose: () -> Unit,
 ) {
 	val context = LocalContext.current
@@ -277,7 +281,14 @@ internal fun PlayerScreen(
 	val mrayFrame = rememberMRayFrame(engine, model.mray.state.frame, aspect, windowSize)
 	var mrayPerson by remember { mutableStateOf<MRayPerson?>(null) }
 	var captionRoom by remember { mutableStateOf<Dp?>(null) }
-	LaunchedEffect(mrayUp) { if (!mrayUp) mrayPerson = null }
+	// The performer page M-Ray opened. It stands over the paused picture, so closing it is back at the person's card.
+	var performer by remember { mutableStateOf<PersonSubject?>(null) }
+	LaunchedEffect(mrayUp) {
+		if (!mrayUp) {
+			mrayPerson = null
+			performer = null
+		}
+	}
 	val dim = rememberIdleDim(model.isPaused && model.phase == PlayerPhase.Playing && full && !pip.active && receiver == null && drawsHere)
 
 	val hold = remember { PositionHold() }
@@ -318,6 +329,10 @@ internal fun PlayerScreen(
 	// only wakes it.
 	fun back(): Boolean = when {
 		dim.touched() -> true
+		performer != null -> {
+			performer = null
+			true
+		}
 		mrayPerson != null -> {
 			mrayPerson = null
 			true
@@ -343,7 +358,7 @@ internal fun PlayerScreen(
 			if (!back()) onClose()
 			return true
 		}
-		if (locked || menuOpen) return false
+		if (locked || menuOpen || performer != null) return false
 		val action = keyAction(event.key, rootFocused) ?: return false
 		if (!model.canControl) return false
 		if (event.nativeKeyEvent.repeatCount > 0 && !action.repeats) return true
@@ -681,10 +696,7 @@ internal fun PlayerScreen(
 							dock.minimise()
 							onTitle(key)
 						},
-						openPerson = { who ->
-							dock.minimise()
-							onPerson(PlexRole(id = who.personId, name = who.name))
-						},
+						openPerson = { who -> performer = PersonSubject.of(who, item) },
 					),
 					scrub = scrub,
 					previews = model.previews,
@@ -803,6 +815,19 @@ internal fun PlayerScreen(
 			if (locked) {
 				UnlockPill(unlockStamp, onUnlock = { unlock() }, modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(Space.s4))
 			}
+		}
+		AnimatedContent(performer, transitionSpec = { fadeIn(tween(FADE_IN_MS)) togetherWith fadeOut(tween(FADE_OUT_MS)) }, label = "performer") { subject ->
+			if (subject != null) PersonOverPlayer(
+				subject, container, awake = !dim.dimmed, onBack = { performer = null },
+				onTitle = { key ->
+					dock.minimise()
+					onTitle(key)
+				},
+				onDiscover = { title ->
+					dock.minimise()
+					onDiscover(title.kind, title.tmdbId)
+				},
+			)
 		}
 		IdleShade(dim)
 	}

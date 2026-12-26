@@ -101,7 +101,8 @@ actor MRayHub {
     static let shared = MRayHub(transport: OkHttpTransport.shared)
 
     let engine: MRayEngine
-    private var isOn = false
+    /// What a person page reads before each request for photos.
+    private(set) var settings = MRaySettings()
     private var state = MRayState.hidden
     private var revision = 0
     private var pump: Task<Void, Never>?
@@ -114,12 +115,12 @@ actor MRayHub {
     }
 
     func apply(_ settings: MRaySettings) async {
-        isOn = settings.activeConfig != nil
+        self.settings = settings
         await engine.apply(settings)
     }
 
     func turnOn(_ config: MRayConfig) async throws -> MRayStatus {
-        isOn = true
+        settings = MRaySettings(isOn: true, config: config)
         return try await engine.turnOn(config)
     }
 
@@ -142,7 +143,7 @@ actor MRayHub {
 
     func report(_ call: MRayCalls.PlayerCall, session: PlaySession?) async {
         reports += 1
-        guard isOn else { return }
+        guard settings.activeConfig != nil else { return }
         let item = await session?.item
         let title = item.flatMap(MRayTitle.init)
         switch call.event {
@@ -234,6 +235,7 @@ struct MRayPersonWire: Encodable {
     let firstName: String
     let character: String?
     let photo: String
+    let tmdbID: Int?
     /// The Plex person whose titles the card lists; nil for someone this server does not know.
     let personID: String?
 
@@ -243,8 +245,8 @@ struct MRayPersonWire: Encodable {
         firstName = person.firstName
         character = person.character
         photo = person.photo
-        // Android has no Discover person page, so Core is asked for the Plex one.
-        if case .library(let id) = person.page(seerrConnected: false) { personID = id } else { personID = nil }
+        tmdbID = person.tmdbID
+        personID = person.plexPersonID
     }
 }
 
