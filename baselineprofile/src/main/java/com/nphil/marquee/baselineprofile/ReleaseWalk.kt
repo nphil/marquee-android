@@ -301,10 +301,19 @@ class ReleaseWalk {
 		.filter { "$FOLDER/" in it }
 		.associate { it.substringAfterLast('/').trim() to it.substringBefore(' ') }
 
+	/** The file once it is another one than [than] and has stopped changing: a look while it is being written finds half of it. */
 	private fun awaitNewer(than: String?, what: String): String {
 		val end = SystemClock.uptimeMillis() + SAVE_MS
+		var last: String? = null
+		var since = 0L
 		while (SystemClock.uptimeMillis() < end) {
-			files()[CURRENT]?.takeIf { it != than }?.let { return it }
+			val now = files()[CURRENT]
+			if (now != last) {
+				last = now
+				since = SystemClock.uptimeMillis()
+			} else if (now != null && now != than && SystemClock.uptimeMillis() - since >= WRITTEN_MS) {
+				return now
+			}
 			SystemClock.sleep(500)
 		}
 		throw missing("$what; the folder holds ${files()}")
@@ -506,6 +515,9 @@ class ReleaseWalk {
 
 		/** Past the 20 seconds Marquee waits for more changes, on an emulator. */
 		const val SAVE_MS = 60_000L
+
+		/** How long a file has to stay the same to count as written. */
+		const val WRITTEN_MS = 2_000L
 		const val SETTLE_MS = 1_200L
 
 		/** How far down a page is looked for something, in swipes; the way back up may start further down than that. */
