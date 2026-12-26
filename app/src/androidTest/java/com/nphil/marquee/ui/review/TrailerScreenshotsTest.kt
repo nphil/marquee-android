@@ -1,5 +1,6 @@
 package com.nphil.marquee.ui.review
 
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -23,12 +24,15 @@ import com.nphil.marquee.core.YatteeLink
 import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.playback.Clips
 import com.nphil.marquee.playback.LocalPlaybackHttp
+import com.nphil.marquee.playback.Strip
 import com.nphil.marquee.playback.SystemAnimations
 import com.nphil.marquee.playback.TrailerAutoplay
+import com.nphil.marquee.playback.centre
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
-import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveScreenshot
 import com.nphil.marquee.testing.saveWindow
@@ -53,13 +57,17 @@ import org.junit.runners.Parameterized
  */
 @RunWith(Parameterized::class)
 class TrailerScreenshotsTest(private val device: Device, private val mode: ThemeMode) {
+	/** Full screen hides the system's bars. In a window scaled to the emulator's that would change the density, and open it anew each time. */
 	@get:Rule(order = 0)
-	val app = SignedInToFake()
+	val display = DeviceDisplay(device)
 
 	@get:Rule(order = 1)
-	val animations = SystemAnimations()
+	val app = SignedInToFake()
 
 	@get:Rule(order = 2)
+	val animations = SystemAnimations()
+
+	@get:Rule(order = 3)
 	val rule = createAndroidComposeRule<ComponentActivity>()
 
 	private val drive by lazy { AppDrive(rule, device) }
@@ -111,10 +119,13 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		val trailer = rule.onNode(hasClickLabel("Play full screen")).fetchSemanticsNode()
 		rule.runOnUiThread { trailer.config[SemanticsActions.OnClick].action?.invoke() }
 		awaitWindows("full screen") { it.size > 1 && it.last().hasWindowFocus() }
-		if (device == Device.Phone) {
-			Thread.sleep(SettleMillis)
-			automation.takeScreenshot().saveScreenshot("$name-full-screen")
+		var screen: Bitmap? = null
+		awaitWindows("the video full screen") {
+			// Null when the emulator was too busy to answer.
+			screen = automation.takeScreenshot()
+			(screen?.centre()?.mean ?: 0f) >= Strip.MinMean
 		}
+		checkNotNull(screen).saveScreenshot("$name-full-screen")
 		awaitWindows("the close button") { windows ->
 			var tapped = false
 			rule.runOnUiThread { tapped = tapClose(windows.last()) }
@@ -153,7 +164,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
 		rule.setContent {
 			CompositionLocalProvider(LocalPlaybackHttp provides app.fake.client) {
-				DeviceWindow(device) {
+				WholeWindow {
 					MarqueeTheme(theme, container.typography) {
 						MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {})
 					}
@@ -198,8 +209,6 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		/** Long enough for the emulator's first frames, the fixtures' answers and the page's dwell. */
 		private const val LoadMillis = 40_000L
 
-		/** The window's own opening animation runs on the system's clock. */
-		private const val SettleMillis = 4_000L
 		private const val PollMillis = 50L
 
 		private const val Mute = "Mute trailer"

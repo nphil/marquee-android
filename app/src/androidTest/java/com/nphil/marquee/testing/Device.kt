@@ -67,6 +67,8 @@ class DeviceDisplay(private val device: Device, private val fontScale: Float = 1
 		shell("wm size ${width}x$height")
 		shell("wm density ${device.dpi}")
 		shell("settings put system font_scale $fontScale")
+		// The first full screen page of an emulator is covered by the system's own hint, which takes the focus.
+		shell("settings put secure immersive_mode_confirmations confirmed")
 		check(holds {
 			val real = DisplayMetrics().also { @Suppress("DEPRECATION") display.getRealMetrics(it) }
 			real.widthPixels == width && real.heightPixels == height
