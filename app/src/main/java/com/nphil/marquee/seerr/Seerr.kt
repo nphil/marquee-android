@@ -25,7 +25,6 @@ import com.nphil.marquee.core.seerrLanguages
 import com.nphil.marquee.core.seerrParse
 import com.nphil.marquee.core.seerrRequest
 import com.nphil.marquee.core.seerrRequests
-import com.nphil.marquee.core.seerrSearch
 import com.nphil.marquee.core.seerrSignIn
 import com.nphil.marquee.core.seerrVersion
 import com.nphil.marquee.core.seerrWatchProviders
@@ -230,10 +229,6 @@ class Seerr(
 
 	suspend fun watchProviders(kind: SeerrKind, region: String): List<SeerrProvider> =
 		call("watchProviders") { core.seerrWatchProviders(it, kind, region) }
-
-	suspend fun search(text: String): List<SeerrTitle> {
-		return call("search") { core.seerrSearch(it, text) }
-	}
 
 	private suspend fun realFilms(): Boolean {
 		loadedConfig.await()

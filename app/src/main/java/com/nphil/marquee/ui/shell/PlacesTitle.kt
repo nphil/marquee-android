@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,27 +32,26 @@ import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
 
-/** A page's title in the app bar; with [places] it opens a menu of them (the iPhone's Home title menu). */
+/** Home's title in a wide window's app bar, which opens a menu: the [places] with no entry in the sidebar, then the way to edit its rows. */
 @Composable
-internal fun PlacesTitle(title: String, places: List<Destination>, open: (Destination) -> Unit) {
-	if (places.isEmpty()) {
-		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-		return
-	}
+internal fun HomeTitleMenu(places: List<Destination>, open: (Destination) -> Unit, onEditHome: () -> Unit) {
 	var expanded by remember { mutableStateOf(false) }
-	val actions = remember(places, open) { places.map { MenuAction(it.icon, it.title) { open(it) } } }
+	val edit by rememberUpdatedState(onEditHome)
+	val actions = remember(places, open) {
+		places.map { MenuAction(it.icon, it.title) { open(it) } } + MenuAction(R.drawable.ic_edit, "Edit Home") { edit() }
+	}
 	Box {
 		Row(
 			modifier = Modifier
 				.clip(RoundedCornerShape(Radius.control))
-				.clickable(role = Role.Button, onClickLabel = "Open a place") { expanded = true }
+				.clickable(role = Role.Button, onClickLabel = "Open the menu") { expanded = true }
 				.heightIn(min = Size.target)
 				.padding(horizontal = Space.s2)
 				.semantics { heading() },
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(Space.s1),
 		) {
-			Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+			Text("Home", maxLines = 1, overflow = TextOverflow.Ellipsis)
 			Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = lucent.ink2)
 		}
 		ActionMenu(expanded, { expanded = false }, actions)

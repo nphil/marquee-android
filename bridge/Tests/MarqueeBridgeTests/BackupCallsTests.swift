@@ -142,6 +142,11 @@ import Testing
         let adopted = try JSONDecoder().decode(BackupKeyring.self, from: JSONSerialization.data(withJSONObject: #require(opened["keyring"])))
         #expect(adopted.hasPassphrase)
         #expect(adopted.secret == (try JSONDecoder().decode(BackupKeyring.self, from: JSONSerialization.data(withJSONObject: fresh))).secret)
+
+        // A new device has no keyring to add it to, and gets one: without it automatic backup had no passphrase to go on with.
+        let first = try await call("backup.open", ["file": file, "account": Self.account, "passphrase": "correct horse battery"])
+        let made = try JSONDecoder().decode(BackupKeyring.self, from: JSONSerialization.data(withJSONObject: #require(first["keyring"])))
+        #expect(made.hasPassphrase)
     }
 
     @Test func theSentencesOfTheAppsOwnRefusalsAreCoresOwn() async throws {

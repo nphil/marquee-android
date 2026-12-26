@@ -57,7 +57,7 @@ class AppDrive(private val rule: ComposeTestRule, var device: Device) {
 		await(tab("Home"))
 		if (rule.onAllNodes(tab(label)).fetchSemanticsNodes().isNotEmpty()) return click(tab(label))
 		click(tab("Home"))
-		click(if (device == Device.Phone) hasContentDescription(PROFILE) else hasClickLabel("Open a place"))
+		click(if (device == Device.Phone) hasContentDescription(PROFILE) else hasClickLabel("Open the menu"))
 		click(hasText(label) and hasClickAction())
 	}
 
@@ -78,6 +78,10 @@ class AppDrive(private val rule: ComposeTestRule, var device: Device) {
 		reveal(matcher)
 		click(matcher)
 	}
+
+	/** A title among the search's results: a row on a phone, a poster or a card on a tablet. */
+	fun found(title: String) =
+		if (device == Device.Phone) hasClickLabel("Open $title") else hasContentDescription(title, substring = true) and hasClickAction()
 
 	/** Pulls the page's list down, which asks again. */
 	fun pull() {

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs inside the CI emulator (x86_64): the instrumented tests (the Swift bridge test, and the review screenshots), then
-# the baseline profile the release build ships and cold starts of the release build. Results go to the job summary.
+# Runs inside the CI emulator (x86_64): the instrumented tests (the Swift bridge test, and the review screenshots), the
+# walk through the optimised build, then the baseline profile the release build ships and cold starts of the release
+# build. Results go to the job summary.
 #
 # The emulator process has crashed mid-run in CI (qemu segfaults in a render thread and adb goes offline). A phase that
 # ends with the emulator gone is run again on a restarted emulator, up to three times. With the emulator still
@@ -16,6 +17,9 @@ app=com.nphil.marquee
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 attempts=3
 rerun_limit=4
+# Where the tests leave their screenshots on the emulator, and where the workflow uploads them from.
+review=/sdcard/Download/marquee-review
+shots=app/build/review-screenshots
 logs="${RUNNER_TEMP:-/tmp}/emulator-logs"
 # What a phase returns when its last try ended with the emulator lost.
 gone=75
@@ -49,20 +53,22 @@ rerun_failed_tests() {
 	"${gradle[@]}" :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$(printf '%s\n' "$failed" | cut -f1 | paste -sd, -)"
 }
 
+pull_shots() {
+	mkdir -p "$shots"
+	adb pull "$review/." "$shots" | tail -n 1 || true
+}
+
 run_tests() {
 	adb logcat -c
 	# The tests copy their review screenshots here, outside the app's own storage, so they outlive the uninstall
 	# that ends the Gradle run. It is emptied first so a pull holds only this run's.
-	local review=/sdcard/Download/marquee-review
-	local shots=app/build/review-screenshots
 	adb shell rm -rf "$review" || true
 	rm -rf "$shots"
 	local tests=0
 	"${gradle[@]}" :app:connectedDebugAndroidTest || tests=$?
 	if [ "$tests" -ne 0 ] && emulator_answers && rerun_failed_tests; then tests=0; fi
 	# Pulled whether the tests passed or not, and never a failure of its own: the tests' result is the script's.
-	mkdir -p "$shots"
-	adb pull "$review/." "$shots" | tail -n 1 || true
+	pull_shots
 	local count
 	count=$(find "$shots" -name '*.png' | wc -l)
 	[ "$count" -gt 0 ] || echo "::warning title=Review screenshots::the tests published none"
@@ -77,6 +83,19 @@ run_tests() {
 		adb logcat -d -s MarqueeBridgeTest:I
 		echo '```'
 	} | tee -a "$summary"
+}
+
+# Walks through the build R8 has optimised, which the instrumented tests never see (baselineprofile's ReleaseWalk).
+run_walk() {
+	# See run_profile.
+	pkill -f KotlinCompileDaemon || true
+	adb shell rm -rf "$review" || true
+	local walk=0
+	"${gradle[@]}" -Pkotlin.compiler.execution.strategy=in-process :baselineprofile:connectedBenchmarkReleaseAndroidTest \
+		-Pandroid.testInstrumentationRunnerArguments.class=com.nphil.marquee.baselineprofile.ReleaseWalk \
+		-Pandroid.testInstrumentationRunnerArguments.releaseWalk=true || walk=$?
+	pull_shots
+	return "$walk"
 }
 
 run_profile() {
@@ -182,6 +201,7 @@ case "${1:-}" in
 		capture_logcat first
 		watch_host
 		phase tests
+		phase walk
 		profile=0
 		phase profile || profile=$?
 		kill "$watcher" 2> /dev/null || true

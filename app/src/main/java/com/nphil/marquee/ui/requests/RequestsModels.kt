@@ -13,12 +13,9 @@ import com.nphil.marquee.seerr.SeerrText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -141,79 +138,5 @@ class MyRequestsModel(private val seerr: Seerr) : ViewModel() {
 	fun loadIfNeeded() {
 		val state = mutableState.value
 		if (!state.loaded && job?.isActive != true) load()
-	}
-}
-
-/** Search: what is typed, and the titles Seerr finds for it a moment after the last key. */
-class SearchModel(private val seerr: Seerr) : ViewModel() {
-	@Immutable
-	sealed interface State {
-		/** Nothing typed, or only spaces. */
-		data object Idle : State
-
-		data object Loading : State
-
-		/** [query] is what was asked, trimmed, for the empty message. */
-		data class Found(val query: String, val titles: List<SeerrTitle>) : State
-
-		data class Failed(val message: String) : State
-	}
-
-	private val mutableText = MutableStateFlow("")
-	val text: StateFlow<String> = mutableText.asStateFlow()
-	private val mutableState = MutableStateFlow<State>(State.Idle)
-	val state: StateFlow<State> = mutableState.asStateFlow()
-	private val retries = MutableStateFlow(0)
-
-	init {
-		viewModelScope.launch {
-			// Typing and a retry both start a search; a newer one replaces one still going.
-			combine(mutableText, retries) { text, retry -> text.trim() to retry }
-				.collectLatest { (query, retry) ->
-					if (query.isEmpty()) {
-						mutableState.value = State.Idle
-						return@collectLatest
-					}
-					if (retry == 0) delay(DEBOUNCE_MILLIS)
-					search(query)
-				}
-		}
-		// A request changes the badges on the titles shown.
-		viewModelScope.launch {
-			seerr.requestsSent.drop(1).collect {
-				val shown = mutableState.value as? State.Found ?: return@collect
-				try {
-					mutableState.value = State.Found(shown.query, seerr.search(shown.query))
-				} catch (e: CancellationException) {
-					throw e
-				} catch (e: Exception) {
-					// The titles shown stay; their badges are one request behind.
-				}
-			}
-		}
-	}
-
-	fun edit(text: String) {
-		mutableText.value = text
-		retries.value = 0
-	}
-
-	fun retry() {
-		retries.update { it + 1 }
-	}
-
-	private suspend fun search(query: String) {
-		mutableState.value = State.Loading
-		mutableState.value = try {
-			State.Found(query, seerr.search(query))
-		} catch (e: CancellationException) {
-			throw e
-		} catch (e: Exception) {
-			State.Failed(SeerrText.failure(e))
-		}
-	}
-
-	private companion object {
-		const val DEBOUNCE_MILLIS = 300L
 	}
 }

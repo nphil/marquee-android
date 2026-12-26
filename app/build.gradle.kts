@@ -252,11 +252,17 @@ androidComponents {
 		variant.sources.assets?.addGeneratedSourceDirectory(coreAssets, CoreAssets::outputDir)
 	}
 	// The baseline profile is recorded against the nonMinifiedRelease build, which answers from the iPhone app's fake
-	// Plex fixtures (src/nonMinifiedRelease). No other variant gets the fixtures or the server that serves them.
-	onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
-		variant.manifestPlaceholders.put("marqueeApplication", "com.nphil.marquee.profile.ProfilingApplication")
-		variant.sources.assets?.addStaticSourceDirectory(rootProject.file("core/UITests/FakePlex").path)
-		variant.sources.kotlin?.addStaticSourceDirectory("src/androidTest/java/com/nphil/marquee/fakeplex")
+	// Plex fixtures (src/nonMinifiedRelease). benchmarkRelease, which R8 optimises as it does the shipped build, answers
+	// from them too, with Seerr and M-Ray connected (src/benchmarkRelease), for the walk that looks for what only an
+	// optimised build gets wrong. No other variant gets the fixtures or the server that serves them.
+	val fixtureApps = mapOf("nonMinifiedRelease" to "ProfilingApplication", "benchmarkRelease" to "WalkApplication")
+	for ((buildType, application) in fixtureApps) {
+		onVariants(selector().withBuildType(buildType)) { variant ->
+			variant.manifestPlaceholders.put("marqueeApplication", "com.nphil.marquee.profile.$application")
+			variant.sources.assets?.addStaticSourceDirectory(rootProject.file("core/UITests/FakePlex").path)
+			variant.sources.kotlin?.addStaticSourceDirectory("src/androidTest/java/com/nphil/marquee/fakeplex")
+			if (buildType == "benchmarkRelease") variant.sources.kotlin?.addStaticSourceDirectory("src/nonMinifiedRelease/java")
+		}
 	}
 }
 
@@ -318,7 +324,7 @@ dependencies {
 	androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
 
-// The build type comes from the baseline profile plugin, so its configuration may not exist yet when this runs.
-configurations.matching { it.name == "nonMinifiedReleaseImplementation" }.configureEach {
+// The build types come from the baseline profile plugin, so their configurations may not exist yet when this runs.
+configurations.matching { it.name == "nonMinifiedReleaseImplementation" || it.name == "benchmarkReleaseImplementation" }.configureEach {
 	dependencies.addLater(libs.okhttp.mockwebserver)
 }

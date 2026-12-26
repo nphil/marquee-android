@@ -12,6 +12,7 @@ import com.nphil.marquee.diagnostics.DiagCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,8 +31,17 @@ import kotlinx.coroutines.launch
 enum class SearchScope(val label: String, val hub: String?) {
 	All("All", null),
 	Movies("Movies", "movie"),
-	Shows("Shows", "show"),
+	Shows("TV Shows", "show"),
 	Episodes("Episodes", "episode"),
+	;
+
+	companion object {
+		fun of(kind: SeerrKind?) = when (kind) {
+			null -> All
+			SeerrKind.Movie -> Movies
+			SeerrKind.Tv -> Shows
+		}
+	}
 }
 
 @Immutable
@@ -67,34 +78,31 @@ internal fun recentSearchesWith(recents: List<String>, search: String, limit: In
 
 /**
  * Search (DESIGN §8.2): the server's groups for what is typed, a moment after the typing stops, and what [more] finds
- * to download beside them. [kind] keeps it to movies or to series.
+ * to download beside them. It covers what [start] says until another scope is chosen.
  */
 @OptIn(FlowPreview::class)
 class SearchModel(
 	private val env: BrowseEnvironment,
 	private val place: BrowsePlace,
-	private val kind: SeerrKind? = null,
+	start: SearchScope = SearchScope.All,
 	private val more: suspend (String, SeerrKind) -> List<SeerrTitle> = { _, _ -> emptyList() },
+	/** Emits when a request was sent, which changes the badges of what [more] found. */
+	private val requested: Flow<*> = emptyFlow<Unit>(),
 ) : ViewModel() {
 	private val typed = MutableStateFlow("")
-	private val scope = MutableStateFlow(
-		when (kind) {
-			null -> SearchScope.All
-			SeerrKind.Movie -> SearchScope.Movies
-			SeerrKind.Tv -> SearchScope.Shows
-		},
-	)
+	private val scope = MutableStateFlow(start)
 	private val toDownload = MutableStateFlow<Map<SeerrKind, List<SeerrTitle>>>(emptyMap())
 	private val results = MutableStateFlow(Remote<List<PlexHub>>())
 
 	val ui: StateFlow<SearchUi> = combine(typed, scope, results, env.preferences.recentSearches(place.profile), toDownload) { query, scope, results, recents, toDownload ->
 		SearchUi(query, scope, results, recents, toDownload)
-	}.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUi())
+	}.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUi(scope = start))
 
 	init {
 		viewModelScope.launch {
 			typed.debounce(DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged().collectLatest { search(it) }
 		}
+		viewModelScope.launch { requested.collect { retry() } }
 	}
 
 	fun type(text: String) {
@@ -129,7 +137,7 @@ class SearchModel(
 			results.value = Remote()
 			return@coroutineScope
 		}
-		for (each in if (kind == null) SeerrKind.entries else listOf(kind)) {
+		for (each in SeerrKind.entries) {
 			launch {
 				// The library's own results are the answer; Seerr being away only leaves its part out.
 				val titles = try {

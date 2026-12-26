@@ -133,12 +133,15 @@ Each phase ends with a release installed on the tablet.
    - The instrumented tests run `DetailBridgeTest` (the calls) and `DetailScreenTest` (the pages, with
      the app's own session restored onto the fake server) against the iPhone's FakePlex fixtures.
      `BackAnimationTest` films a page closing frame by frame.
-   - The baseline profile is recorded against the `nonMinifiedRelease` build, the one build with
-     `src/nonMinifiedRelease`. Its manifest names `ProfilingApplication` through the `marqueeApplication`
+   - The baseline profile is recorded against the `nonMinifiedRelease` build. Its manifest names `ProfilingApplication` through the `marqueeApplication`
      placeholder; that application serves the fixtures from a fake server and writes the fixture account
      into the secret store on every start, so the build is always signed in and the generators need no
      sign-in step. `DetailProfileGenerator` opens a movie and a show from Home, swipes an episode and
      opens it; the debug and release builds contain none of it.
+   - `ReleaseWalk` (`baselineprofile/`) walks through `benchmarkRelease`, which R8 optimises as it does the shipped
+     build; `WalkApplication` adds Seerr, M-Ray and a film that plays to the same fixtures. It opens every kind of
+     title page on a phone, also in the largest text, and on a tablet, and takes automatic backup through the system's
+     folder picker, restarts, a lost folder and a new device. It fails when the process dies.
 3. **Player.** Routes from Core, Auto quality with the link probe and Save Data, the track rules from
    Core (English subtitles on by default; original audio, or the English dub with its own subtitle for
    anime; a Tracks menu of On, Off, Style and one Advanced row), Bazarr and SpeechDock, subtitle style,
@@ -278,22 +281,31 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
   backup is read by an iPhone the same way. A restore ends with Close Marquee, because running models hold the old values.
 - The sealing key is in the Keystore and does not leave the device, so a backup opens elsewhere, or on an
   iPhone, only with the recovery passphrase (12–256 characters). Automatic backup cannot be turned on without
-  one, and removing it stops automatic backup.
-- Back Up Now and Restore use the system's document pickers. Automatic backup keeps one file in a folder
-  chosen with the folder picker (a persisted grant, so Drive and network providers work), 20 s after a change
-  and when Marquee leaves the foreground, and keeps the previous copy beside it.
-- Needs a device: the pickers and the persisted folder grant on Drive and a network share, opening a
-  `.marqueebackup` from a file manager, the Keystore keyring, the write when the app is stopped, the restore
-  and restart, and a restore both ways between an iPhone and this app.
+  one, and removing it stops automatic backup. A restore on a new device keeps the passphrase that opened the
+  backup, so automatic backup goes on from there.
+- Back Up Now and Restore use the system's document pickers.
+- Automatic backup keeps one file, `Marquee Automatic Backup.marqueebackup`, 20 s after a change and when Marquee
+  leaves the foreground, and the copy before it beside it. Switching it on asks for a recovery passphrase when there is
+  none, then always for the folder (a persisted grant, so Drive and network providers work). A folder rather than a
+  file, because one grant has to cover both copies. "Save Somewhere Else…" moves it.
+- "Use an Existing Backup…" is its own row while automatic backup is off, and wants a folder that holds one. Whichever
+  way the folder was chosen, a backup in it that is newer than anything this device saved is not written over: the page
+  offers to restore it or to replace it. A backup of another Plex account is refused. `Marquee.marqueebackup`, the name
+  up to 0.20.0, is still read, and is deleted once the new file is written.
+- The page shows the folder and when it last saved. The folder is checked at the start and when the page opens: a file
+  that is gone is written again, and a folder that cannot be reached is said there and as "Needs attention" in Settings.
+- Needs a device: a folder on Drive or a network share, opening a `.marqueebackup` from a file manager, and a restore
+  both ways between an iPhone and this app.
 
 ### Finding and Discover
 
 **Places** (`ui/shell/`). Home, Movies, TV Shows, Discover and Live TV (when the server has it) are the bar on a phone
 and the rail on a tablet, whose rail also holds the Watchlist and Saved with Settings at its end. The phone's profile
-menu holds the Watchlist, My requests, Saved, Edit Home and Settings; on a tablet Edit Home is the pencil on Home.
-`TabLayout` keeps each profile's order. A place that is not in the rail, as My requests is not at first, opens from
-Home's title. Another library opens from the title of Movies and TV Shows, where All, Collections and Recommended are
-one choice. A title's page keeps the bar or the rail.
+menu holds the Watchlist, My requests, Saved, Edit Home and Settings. `TabLayout` keeps each profile's order. On a
+tablet, Home's title opens the places that are not in the rail, as My requests is not at first, and Edit Home. The
+head of Home holds nothing else but the TV remote, where one is set up, and the profile. Another library opens from
+the title of Movies and TV Shows, where All, Collections and Recommended are one choice. A title's page keeps the bar
+or the rail.
 
 The rail (`SidebarSize`) has each place's name under its icon. Its edge drags down to the icons alone, or out to the
 wide form with the names beside them; the mark at its top opens and closes it. Names in the bar and the rail grow to
@@ -301,11 +313,13 @@ wide form with the names beside them; the mark at its top opens and closes it. N
 
 Menus, panels, sheets and toasts are drawn with `LucentTheme.panel`, which is always solid.
 
-**Finding** (`discover/FinderModel.kt`, `ui/discover/`). Search, Refine and Moods are one group on Home, Movies, TV
-Shows and Discover: a panel beside the page on a tablet; on a phone a sheet, a menu and a field over the title. What
-is chosen shows as chips; Back clears them before it leaves the page. The library's matches come first, then "More to
+**Finding** (`discover/FinderModel.kt`, `ui/discover/`). Search, Refine and Moods are one group on Movies, TV Shows
+and Discover: a panel beside the page on a tablet; on a phone a sheet, a menu and a field over the title. What is
+chosen shows as chips; Back clears them before it leaves the page. The library's matches come first, then "More to
 download"; a count that is not final says "N+". Where nothing matches, the page offers to drop the filter that leaves
-the most. The filters, moods and their order are Core's (`discover.*` bridge calls, `DiscoverCalls.swift`).
+the most. The filters, moods and their order are Core's (`discover.*` bridge calls, `DiscoverCalls.swift`). Each page
+has its own choice, and Home shows none of them. Search is one page wherever it is opened, with All, Movies, TV Shows
+and Episodes; it starts on what the page shows, and on All from Discover.
 
 **Discover** needs Seerr, and offers to connect it until it is set up. My requests come first, then the shelves. The
 scores under a poster come from MDBList, or from Seerr without it. "Real Films Only" is on by default and never
@@ -331,7 +345,7 @@ downloads and every 60 s otherwise; nothing is asked off screen, nor of a servic
   "Download in 4K" is in More.
 - Seerr can call a title available before Plex lists it. The page then says "Waiting for Plex to list it", asks
   `seerr.find` at most every 20 s while it is on screen, and turns into the library's page when it is found.
-- A theme opens Home with that theme chosen; a name in the cast opens the performer page.
+- A theme opens everything with that theme, library first; a name in the cast opens the performer page.
 - From 840 dp the picture stands at the top right with the text beside it, below that it runs across the top.
 
 **NZBGet and MDBList** (Settings › Integrations, off by default) keep their login and key in the secret store, and each

@@ -9,7 +9,7 @@ Plan and status: [docs/PLAN.md](docs/PLAN.md).
 
 Home, Movies, TV Shows, Discover and Live TV are the main places: a bar on a phone, a rail on a
 tablet, which adds the Watchlist and Saved (titles kept on the device). Search, Refine and Moods
-stand together at the top of the first four. With a Seerr server set up in Settings, Discover shows
+stand together at the top of Movies, TV Shows and Discover. With a Seerr server set up in Settings, Discover shows
 what can be added to the Plex library, downloads it, and follows it until it can be played; Radarr,
 Sonarr, NZBGet and MDBList are optional and add detail. Every service is off until it is set up.
 

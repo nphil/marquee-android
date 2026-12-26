@@ -10,7 +10,7 @@ enum SeerrCalls {
     private static let names: Set<String> = [
         "seerr.parse", "seerr.catalogue", "seerr.version", "seerr.signIn", "seerr.me", "seerr.serverSettings",
         "seerr.discover", "seerr.genres", "seerr.genreCards", "seerr.languages", "seerr.watchRegions",
-        "seerr.watchProviders", "seerr.search", "seerr.request", "seerr.requests", "seerr.find",
+        "seerr.watchProviders", "seerr.request", "seerr.requests", "seerr.find",
     ]
     /// One for the app, so its limits on how often a server is asked hold across title pages.
     private static let finder = SeerrPlexFinder()
@@ -83,9 +83,6 @@ enum SeerrCalls {
         case "seerr.watchProviders":
             let call = try decode(ProvidersCall.self, payload)
             return try slot.reply(await client.watchProviders(call.kind, region: call.region).map { SeerrProviderWire(id: $0.id, name: $0.name) })
-        case "seerr.search":
-            let call = try decode(SearchCall.self, payload)
-            return try slot.reply(await client.search(call.text).map(SeerrTitleWire.init))
         case "seerr.request":
             let call = try decode(RequestCall.self, payload)
             try await client.request(order(for: call, using: client))
@@ -134,10 +131,6 @@ enum SeerrCalls {
     private struct ProvidersCall: Decodable {
         let kind: SeerrMediaKind
         let region: String
-    }
-
-    private struct SearchCall: Decodable {
-        let text: String
     }
 
     private struct FindCall: Decodable {

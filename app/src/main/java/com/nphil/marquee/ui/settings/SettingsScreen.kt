@@ -107,6 +107,10 @@ fun SettingsScreen(
 	onDownloads: () -> Unit,
 ) {
 	val navigator = rememberListDetailPaneScaffoldNavigator<SettingsPage>()
+	// The navigator moves its panes only when it navigates, so a window that changes width with a page open (a tablet
+	// turned, a foldable opened) kept the panes of the old width: no list beside the page, nor a way back to it.
+	// Seeking back by nothing settles them on what the new width takes.
+	LaunchedEffect(navigator.scaffoldDirective.maxHorizontalPartitions) { navigator.seekBack(fraction = 0f) }
 	val scope = rememberCoroutineScope()
 	var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
 	val twoPane = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded &&

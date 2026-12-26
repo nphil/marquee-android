@@ -1,9 +1,11 @@
 package com.nphil.marquee.ui.settings
 
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nphil.marquee.R
 import com.nphil.marquee.backup.BackupCenter
+import com.nphil.marquee.backup.BackupFolderRule
 import com.nphil.marquee.backup.BackupPlatform
 import com.nphil.marquee.container
 import com.nphil.marquee.core.backupMessage
@@ -50,8 +53,9 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 	val container = context.container
 	val backup = container.backup
 	val state by backup.state.collectAsStateWithLifecycle()
-	val scope = rememberCoroutineScope()
 	var settingPassphrase by remember { mutableStateOf(false) }
+	/** What the person was doing when it turned out to need a passphrase; it goes on once there is one. */
+	var afterPassphrase by remember { mutableStateOf<(() -> Unit)?>(null) }
 	var removingPassphrase by remember { mutableStateOf(false) }
 	val noAccount by produceState("") { value = container.core.backupMessage("noAccount") }
 
@@ -62,15 +66,23 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 	LaunchedEffect(state.exportName) { state.exportName?.let { save.launch(it) } }
 	val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(backup::restore) }
 	val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { backup.chooseFolder(it) }
+	val existing = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { backup.chooseFolder(it, carryOn = true) }
 	val idle = state.working == null
+	val ready = idle && state.account != null
+
+	fun withPassphrase(go: () -> Unit) {
+		if (state.hasPassphrase) return go()
+		afterPassphrase = go
+		settingPassphrase = true
+	}
 
 	BrowseList(
 		modifier = Modifier.fillMaxSize(),
 		contentPadding = padding,
 		verticalArrangement = Arrangement.spacedBy(GroupGap),
 	) {
-		item { SettingsActionRow(0, 3, R.drawable.ic_download, "Back Up Now", enabled = idle && state.account != null, busy = state.working != null, onClick = backup::backUpNow) }
-		item { SettingsActionRow(1, 3, R.drawable.ic_restart_alt, "Restore from Backup…", enabled = idle && state.account != null, onClick = { pick.launch(arrayOf("*/*")) }) }
+		item { SettingsActionRow(0, 3, R.drawable.ic_download, "Back Up Now", enabled = ready, busy = state.working != null, onClick = backup::backUpNow) }
+		item { SettingsActionRow(1, 3, R.drawable.ic_restart_alt, "Restore from Backup…", enabled = ready, onClick = { pick.launch(arrayOf("*/*")) }) }
 		item { ValueRow(2, 3, "Last Backup", state.last?.let(::formatted) ?: "Never") }
 		item {
 			val note = when {
@@ -83,42 +95,46 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 		}
 
 		item { Heading("Automatic") }
-		val rows = if (state.automatic) 4 else 1
+		val rows = if (state.automatic) 4 else 2
 		item {
-			SettingsSwitchRow(0, rows, "Automatic Backup", state.automatic, enabled = idle) { on ->
-				if (!on) {
-					backup.stopAutomatic()
-				} else {
-					scope.launch { if (backup.prepareAutomatic()) folder.launch(null) }
-				}
+			SettingsSwitchRow(0, rows, "Automatic Backup", state.automatic, enabled = ready) { on ->
+				if (on) withPassphrase { folder.launch(DocumentsFolder) } else backup.stopAutomatic()
 			}
 		}
 		if (state.automatic) {
-			item { ValueRow(1, rows, "Folder", state.folderName.orEmpty()) }
+			item {
+				GroupRow(1, rows) {
+					Column(Modifier.weight(1f)) {
+						Text("Saved In", style = MaterialTheme.typography.titleMedium, color = lucent.ink)
+						Text(state.folderName ?: "The chosen folder", style = MaterialTheme.typography.bodyMedium, color = lucent.ink2)
+					}
+				}
+			}
 			item { ValueRow(2, rows, "Last Saved", state.lastAutomatic?.let(::formatted) ?: "Not yet") }
-			item { SettingsActionRow(3, rows, R.drawable.ic_folder_open, "Choose Another Folder…", enabled = idle, onClick = { folder.launch(null) }) }
+			item { SettingsActionRow(3, rows, R.drawable.ic_folder_open, "Save Somewhere Else…", enabled = ready, onClick = { folder.launch(DocumentsFolder) }) }
+		} else {
+			item { SettingsActionRow(1, rows, R.drawable.ic_folder_open, "Use an Existing Backup…", enabled = ready, onClick = { existing.launch(DocumentsFolder) }) }
 		}
 		item {
-			SettingsFootnote(
-				if (state.automatic) {
-					"The backup in the folder is replaced a short while after a setting changes. The copy before it stays beside it as “Marquee (previous).marqueebackup”."
-				} else {
-					"Keeps one backup up to date in a folder you choose."
-				},
-			)
+			val problem = state.automaticProblem
+			val newer = state.foundNewer
+			when {
+				problem != null -> ErrorLine(problem, Modifier.padding(horizontal = Space.s4))
+				newer != null -> SettingsFootnote("The folder holds a backup from ${formatted(newer)}, newer than anything this device saved. Automatic backup waits until one of these is chosen.")
+				state.automatic -> SettingsFootnote("“Marquee Automatic Backup” is replaced a short while after a setting changes. The copy before it stays beside it.")
+				else -> SettingsFootnote("Keeps one backup up to date. Turn it on and pick a folder, on this device or in Google Drive. To carry on with an earlier backup, pick the folder it is in.")
+			}
 		}
-		state.automaticProblem?.let { item { ErrorLine(it, Modifier.padding(horizontal = Space.s4)) } }
-		state.foundNewer?.let { newer ->
+		if (state.foundNewer != null) {
 			item { SettingsActionRow(0, 2, R.drawable.ic_restart_alt, "Restore That Backup", enabled = idle, onClick = backup::restoreFromFolder) }
-			item { SettingsActionRow(1, 2, R.drawable.ic_refresh, "Replace It with This Device’s Settings", enabled = idle, onClick = backup::replaceNewerInFolder) }
-			item { SettingsFootnote("The folder holds a backup from ${formatted(newer)}, newer than anything this device saved. Automatic backup waits until one of these is chosen.") }
+			item { SettingsActionRow(1, 2, R.drawable.ic_refresh, "Replace It with This Device’s Settings", enabled = idle, onClick = { withPassphrase(backup::replaceNewerInFolder) }) }
 		}
 
 		item { Heading("Recovery") }
 		val recovery = if (state.hasPassphrase) 3 else 2
 		item { ValueRow(0, recovery, "Recovery Passphrase", if (state.hasPassphrase) "Set" else "Not Set") }
 		item {
-			SettingsActionRow(1, recovery, R.drawable.ic_edit, if (state.hasPassphrase) "Change Passphrase…" else "Set Passphrase…", enabled = idle && state.account != null, onClick = { settingPassphrase = true })
+			SettingsActionRow(1, recovery, R.drawable.ic_edit, if (state.hasPassphrase) "Change Passphrase…" else "Set Passphrase…", enabled = ready, onClick = { settingPassphrase = true })
 		}
 		if (state.hasPassphrase) {
 			item { SettingsActionRow(2, recovery, R.drawable.ic_delete, "Remove Passphrase", enabled = idle, onClick = { removingPassphrase = true }, tint = lucent.danger) }
@@ -129,7 +145,14 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 	}
 
 	if (settingPassphrase) {
-		PassphraseDialog(backup, onDone = { settingPassphrase = false })
+		PassphraseDialog(
+			backup,
+			onDone = { set ->
+				settingPassphrase = false
+				if (set) afterPassphrase?.invoke()
+				afterPassphrase = null
+			},
+		)
 	}
 	if (removingPassphrase) {
 		AlertDialog(
@@ -147,14 +170,17 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 @Composable
 private fun ValueRow(index: Int, count: Int, label: String, value: String) {
 	GroupRow(index, count) {
-		Text(label, style = MaterialTheme.typography.titleMedium, color = lucent.ink, modifier = Modifier.weight(1f))
-		Text(value, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
+		// The value goes under the label where both do not fit, as in the largest text or the restore's narrow window.
+		FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+			Text(label, style = MaterialTheme.typography.titleMedium, color = lucent.ink, modifier = Modifier.padding(end = Space.s3))
+			Text(value, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
+		}
 	}
 }
 
-/** Sets or changes the passphrase; the two fields must match before Core checks its length. */
+/** Sets or changes the passphrase and says whether it did; the two fields must match before Core checks its length. */
 @Composable
-private fun PassphraseDialog(backup: BackupCenter, onDone: () -> Unit) {
+private fun PassphraseDialog(backup: BackupCenter, onDone: (set: Boolean) -> Unit) {
 	// Not kept across a rotation: a passphrase has no place in saved state.
 	var phrase by remember { mutableStateOf("") }
 	var again by remember { mutableStateOf("") }
@@ -162,7 +188,7 @@ private fun PassphraseDialog(backup: BackupCenter, onDone: () -> Unit) {
 	val scope = rememberCoroutineScope()
 	val current by backup.state.collectAsStateWithLifecycle()
 	AlertDialog(
-		onDismissRequest = onDone,
+		onDismissRequest = { onDone(false) },
 		title = { Text("Recovery Passphrase") },
 		text = {
 			Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
@@ -186,13 +212,13 @@ private fun PassphraseDialog(backup: BackupCenter, onDone: () -> Unit) {
 					} else {
 						scope.launch {
 							problem = backup.setPassphrase(phrase)
-							if (problem == null) onDone()
+							if (problem == null) onDone(true)
 						}
 					}
 				},
 			) { Text("Save") }
 		},
-		dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+		dismissButton = { TextButton(onClick = { onDone(false) }) { Text("Cancel") } },
 		containerColor = lucent.canvas,
 	)
 }
@@ -291,3 +317,6 @@ private fun formatted(seconds: Long): String = DateFormat.getDateTimeInstance(Da
 
 /** Not a type any provider knows, so the file keeps the name it was offered. */
 private const val BACKUP_MIME = "application/octet-stream"
+
+/** Where the folder picker opens. Android does not hand out the top of the storage, where it would open otherwise, so its button would be off. */
+private val DocumentsFolder = DocumentsContract.buildDocumentUri(BackupFolderRule.DEVICE_STORAGE, "primary:Documents")

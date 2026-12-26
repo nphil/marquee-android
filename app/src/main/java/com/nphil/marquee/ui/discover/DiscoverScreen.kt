@@ -90,7 +90,7 @@ fun DiscoverScreen(container: AppContainer, onRequests: () -> Unit, onSetUp: () 
 		onBack = onBack,
 		canFind = seerr.enabled,
 		canSearch = seerr.enabled,
-		search = { close -> DiscoverSearch(container, close) },
+		search = { close -> PlaceSearch(container, close) },
 	) {
 		when {
 			!seerr.loaded -> Unit

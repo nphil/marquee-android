@@ -249,7 +249,7 @@ private fun DetailPage(
 		)
 		val openTheme: (DiscoverTheme) -> Unit = { theme ->
 			val kind = seerr.subject?.kind
-			if (kind != null) navigator.openFinding(theme.name, FinderPlace.Home, DiscoverChoice(kind = kind, themes = listOf(theme)))
+			if (kind != null) navigator.openFinding(theme.name, FinderPlace.Everything, DiscoverChoice(kind = kind, themes = listOf(theme)))
 		}
 		BrowseList(
 			state = listState,

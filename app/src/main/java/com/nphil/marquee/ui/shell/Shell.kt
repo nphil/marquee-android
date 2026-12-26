@@ -75,7 +75,6 @@ import com.nphil.marquee.ui.components.MenuEntry
 import com.nphil.marquee.ui.discover.DiscoverScreen
 import com.nphil.marquee.ui.discover.MyRequestsScreen
 import com.nphil.marquee.ui.downloads.DownloadsScreen
-import com.nphil.marquee.ui.home.EditHomeButton
 import com.nphil.marquee.ui.home.HomeScreen
 import com.nphil.marquee.ui.library.LibraryScreen
 import com.nphil.marquee.ui.link.LinkEntryIcon
@@ -395,8 +394,8 @@ private fun Page(
 			onOpenWatchlist = { places.open(Destination.Watchlist) },
 			onSignIn = signOut,
 			places = places,
-			titlePlaces = if (shell.wide) places.others else emptyList(),
-			barActions = { edit -> if (shell.wide) EditHomeButton(edit) else HomeActions(container, shell, edit) },
+			wide = shell.wide,
+			barActions = { edit -> if (!shell.wide) HomeActions(container, shell, edit) },
 		)
 		Destination.Movies -> LibraryScreen(container, place, SeerrKind.Movie, onSignIn = signOut, onBack = back)
 		Destination.Shows -> LibraryScreen(container, place, SeerrKind.Tv, onSignIn = signOut, onBack = back)
@@ -413,7 +412,7 @@ private fun Page(
 	}
 }
 
-/** What a phone's Home has left of Search, Refine and Moods. A remote keeps a button of its own; the bar has room for one, so a linked phone goes in the menu beside another. */
+/** The top right of a phone's Home. A remote keeps a button of its own; the bar has room for one, so a linked phone goes in the menu beside another. */
 @Composable
 private fun HomeActions(container: AppContainer, shell: ShellState, onEditHome: () -> Unit) {
 	val glasses = container.glasses

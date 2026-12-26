@@ -10,7 +10,6 @@ import com.nphil.marquee.core.seerrDiscover
 import com.nphil.marquee.core.seerrParse
 import com.nphil.marquee.core.seerrRequest
 import com.nphil.marquee.core.seerrRequests
-import com.nphil.marquee.core.seerrSearch
 import com.nphil.marquee.core.seerrSignIn
 import com.nphil.marquee.core.seerrVersion
 import com.nphil.marquee.fakeplex.FakePlexServer
@@ -62,10 +61,7 @@ class SeerrBridgeTest {
 	}
 
 	@Test
-	fun aTitleIsFoundAndRequested() = runBlocking {
-		val found = core.seerrSearch(link, "Wing").value
-		assertEquals(listOf(9101, 9106), found.map { it.tmdbId })
-
+	fun aTitleIsRequested() = runBlocking {
 		core.seerrRequest(link, SeerrKind.Movie, 9101, seasons = emptySet(), is4K = false)
 
 		assertEquals(listOf(502, 501, 499, 498, 497, 496), core.seerrRequests(link).value.map { it.id })

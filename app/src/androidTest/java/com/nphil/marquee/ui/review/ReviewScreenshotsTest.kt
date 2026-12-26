@@ -111,17 +111,15 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	private fun searchResults() {
 		openSearch()
 		click(hasClickLabel("Search for Caminandes"))
-		for (title in listOf("Caminandes", "Llama Drama", "Gran Dillama", "Llamigos")) await(searchResult(title))
+		click(hasText("All") and hasClickAction())
+		for (title in listOf("Caminandes", "Llama Drama", "Gran Dillama", "Llamigos")) await(drive.found(title))
 		if (device != Device.Phone) {
 			// The third episode card sits in the right half of the window, so the results are not a column on the left.
-			val card = rule.onNode(searchResult("Llamigos")).fetchSemanticsNode().boundsInRoot
+			val card = rule.onNode(drive.found("Llamigos")).fetchSemanticsNode().boundsInRoot
 			val width = rule.onRoot().fetchSemanticsNode().size.width
 			assertTrue("Llamigos at ${card.left} of $width px", card.left > width / 2f)
 		}
 	}
-
-	private fun searchResult(title: String) =
-		if (device == Device.Phone) hasClickLabel("Open $title") else hasContentDescription(title, substring = true) and hasClickAction()
 
 	/** The page [row] of Settings opens. */
 	private fun settingsPage(row: String, anchor: SemanticsMatcher) {
@@ -130,7 +128,10 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 		await(anchor)
 	}
 
-	private fun openSearch() = drive.click(hasTestTag(FinderTags.Search))
+	private fun openSearch() {
+		drive.place("Movies")
+		drive.click(hasTestTag(FinderTags.Search))
+	}
 
 	private fun await(matcher: SemanticsMatcher) = drive.await(matcher)
 
