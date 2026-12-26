@@ -146,7 +146,7 @@ private fun Results(
 						}
 					}
 				}
-				found.libraryFailure == null && !found.isLoading -> line("none") {
+				found.libraryFailure == null && (!found.isLoading || found.ownedCount?.value == 0) -> line("none") {
 					Row(Modifier.fillMaxWidth().heightIn(min = Size.target), verticalAlignment = Alignment.CenterVertically) {
 						Text("Nothing in your library matches.", style = MaterialTheme.typography.bodyLarge, color = lucent.ink2, modifier = Modifier.weight(1f))
 						if (found.more.isEmpty()) TextAction("Clear all", finder::clear)

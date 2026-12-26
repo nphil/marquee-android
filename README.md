@@ -14,7 +14,7 @@ what can be added to the Plex library, downloads it, and follows it until it can
 Sonarr, NZBGet and MDBList are optional and add detail. Every service is off until it is set up.
 
 Settings offers Soft, Hard and Blur headers, and an option to hide scroll indicators without
-hiding the Library’s A–Z rail. Under Posters sets the title, details and library sort
+hiding the A–Z rail of Movies and TV Shows. Under Posters sets the title, details and library sort
 value separately for each Plex profile.
 
 ## AirPlay video

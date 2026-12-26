@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Records scrolling Home and the Library, where a session spends most of its time: shelves and a grid of posters, with
+ * Records scrolling Home and Movies, where a session spends most of its time: shelves and a grid of posters, with
  * their art arriving as they pass. The build answers from the iPhone app's fixtures, see [ProfileTarget].
  */
 @RunWith(AndroidJUnit4::class)
@@ -24,9 +24,9 @@ class BrowseProfileGenerator {
 	}
 
 	@Test
-	fun libraryScroll() = journey {
-		val tab = device.findObject(By.text("Library")) ?: device.findObject(By.desc("Library"))
-		checkNotNull(tab) { "there is no Library tab" }.click()
+	fun moviesScroll() = journey {
+		val tab = device.findObject(By.text("Movies")) ?: device.findObject(By.desc("Movies"))
+		checkNotNull(tab) { "there is no Movies tab" }.click()
 		// The grid's first posters; scrolling a page that is still empty would record none of it.
 		device.wait(Until.hasObject(By.descContains(", movie")), 8_000)
 		scrollThrough()

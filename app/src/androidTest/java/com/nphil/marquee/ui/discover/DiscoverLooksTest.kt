@@ -64,8 +64,7 @@ class DiscoverLooksTest(private val look: Look) {
 		reveal(hasText("Heists") and hasClickAction())
 		click(hasText("Heists") and hasClickAction())
 		await(hasContentDescription("The Velvet Vault", substring = true))
-		await(hasContentDescription("The Velvet Vault", substring = true) and hasContentDescription("critics", substring = true))
-		Thread.sleep(SCORES_MS)
+		awaitScores("The Velvet Vault", "A Perfectly Good Alibi", "Last Train to Monte Verde", "The Paper Diamond", "Quiet Hands", "The Understudy Job")
 		save("results")
 		click(hasTestTag(FinderTags.Refine))
 		await(hasTestTag("refine.Genre"))
@@ -76,7 +75,7 @@ class DiscoverLooksTest(private val look: Look) {
 		click(hasText("Cosy") and hasClickAction())
 		await(hasContentDescription("Remove Cosy"))
 		reveal(hasText("More to download", substring = true))
-		Thread.sleep(SCORES_MS)
+		awaitScores("The Teapot Year", "Rain on Sunday")
 		save("cosy")
 	}
 
@@ -113,6 +112,14 @@ class DiscoverLooksTest(private val look: Look) {
 		rule.saveWindow("$page-$look-$state")
 	}
 
+	/** The ratings under those of [titles] that are on screen: they come a moment after the posters. */
+	private fun awaitScores(vararg titles: String) = rule.waitUntil(20_000) {
+		titles.all { title ->
+			val poster = hasContentDescription("$title, ", substring = true)
+			rule.onAllNodes(poster).fetchSemanticsNodes().size == rule.onAllNodes(poster and hasContentDescription("critics", substring = true)).fetchSemanticsNodes().size
+		}
+	}
+
 	private fun show() {
 		val container = app.container
 		val mode = look.mode
@@ -137,9 +144,6 @@ class DiscoverLooksTest(private val look: Look) {
 	}
 
 	companion object {
-		/** The ratings under the posters come one title at a time, a moment after the posters. */
-		private const val SCORES_MS = 1_500L
-
 		@JvmStatic
 		@Parameterized.Parameters(name = "{0}")
 		fun looks() = Look.entries
