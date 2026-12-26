@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -449,7 +450,7 @@ private fun PhotoCount(count: Int, onOpen: () -> Unit, modifier: Modifier) {
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(6.dp),
 	) {
-		Icon(painterResource(R.drawable.ic_photo_library), contentDescription = null, tint = lucent.ink, modifier = Modifier.size(20.dp))
+		Icon(painterResource(R.drawable.ic_photo_library), contentDescription = null, tint = lucent.ink, modifier = Modifier.size(with(LocalDensity.current) { 20.sp.toDp() }))
 		Text(
 			count.toString(), color = lucent.ink,
 			style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),

@@ -62,6 +62,9 @@ internal class Picture {
 	/** Width for height, once known. */
 	val ratio: Float? get() = painter?.intrinsicSize?.takeIf { it.isSpecified && it.height > 0f }?.let { it.width / it.height }
 
+	/** It covers what is behind it: loaded, and done coming in. */
+	val isWhole: Boolean get() = painter != null && shown.value >= 1f
+
 	internal fun put(next: Painter) {
 		failed = false
 		painter = next
