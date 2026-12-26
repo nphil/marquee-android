@@ -18,8 +18,8 @@ import java.util.regex.Pattern
 
 /**
  * A walk through the build R8 has optimised as it does the shipped one, for what the instrumented tests, which run the
- * debug build, cannot see: every kind of title page in each window, and automatic backup through the system's own folder
- * picker, across restarts. It runs against benchmarkRelease (its WalkApplication answers from the fixtures) and only
+ * debug build, cannot see: every kind of title page in each window, automatic backup through the system's own folder
+ * picker, across restarts, and a subtitle preset saved and kept across one. It runs against benchmarkRelease (its WalkApplication answers from the fixtures) and only
  * when asked for with the argument `releaseWalk`, as the profile run would otherwise pick it up.
  */
 @RunWith(AndroidJUnit4::class)
@@ -220,6 +220,42 @@ class ReleaseWalk {
 		backupPage()
 		check(find("Restore That Backup") == null) { "the restored backup is offered again" }
 		shot("backup-restored")
+	}
+
+	@Test
+	fun subtitlePresets() {
+		show(Window.Phone)
+		launch()
+		openSettings()
+		reveal("Subtitle Style").click()
+		tap("Classic")
+		reveal("Bold").click()
+		tap("Save as Preset")
+		namePreset("Evening")
+		see("Options for Evening")
+		shot("subtitle-preset-saved")
+
+		launch()
+		openSettings()
+		reveal("Subtitle Style")
+		see("Evening")
+		reveal("Subtitle Style").click()
+		tap("Options for Evening")
+		tap("Rename")
+		namePreset("Late")
+		tap("Options for Late")
+		tap("Delete")
+		awaitGone("Options for Late")
+		tap("Undo")
+		see("Options for Late")
+		shot("subtitle-preset-kept")
+	}
+
+	private fun namePreset(name: String) {
+		type(0, name)
+		// Core looks at the name before it can be saved.
+		SystemClock.sleep(SETTLE_MS)
+		tap("Save")
 	}
 
 	/** The backup page as it is now, on a phone and on a tablet. */

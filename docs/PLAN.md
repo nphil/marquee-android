@@ -141,7 +141,8 @@ Each phase ends with a release installed on the tablet.
    - `ReleaseWalk` (`baselineprofile/`) walks through `benchmarkRelease`, which R8 optimises as it does the shipped
      build; `WalkApplication` adds Seerr, M-Ray and a film that plays to the same fixtures. It opens every kind of
      title page on a phone, also in the largest text, and on a tablet, and takes automatic backup through the system's
-     folder picker, restarts, a lost folder and a new device. It fails when the process dies.
+     folder picker, restarts, a lost folder and a new device. It saves a subtitle preset and finds it after a restart. It
+     fails when the process dies.
 3. **Player.** Routes from Core, Auto quality with the link probe and Save Data, the track rules from
    Core (English subtitles on by default; original audio, or the English dub with its own subtitle for
    anime; a Tracks menu of On, Off, Style and one Advanced row), Bazarr and SpeechDock, subtitle style,
