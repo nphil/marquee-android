@@ -21,9 +21,9 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipeDown
@@ -45,6 +45,7 @@ import com.nphil.marquee.testing.FakePerformers
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.ui.AppNavigation
+import com.nphil.marquee.ui.components.ProvidePlexImages
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
 import com.nphil.marquee.ui.theme.ThemeMode
@@ -100,7 +101,7 @@ class PersonPageTest {
 		rule.waitForIdle()
 		assertEquals(before, bounds("person_biography").height)
 
-		rule.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 200f) }
+		rule.onNode(hasTestTag("person_page")).performTouchInput { swipeUp(startY = centerY, endY = centerY - 200f) }
 		rule.waitForIdle()
 		val place = bounds("person_portrait")
 		tap("person_portrait")
@@ -147,7 +148,7 @@ class PersonPageTest {
 			page(device, View(size, ada), 23)
 			tap("person_biography")
 			settle("person-$device-open")
-			rule.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.35f, durationMillis = 800) }
+			rule.onNode(hasTestTag("person_page")).performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.35f, durationMillis = 800) }
 			settle("person-$device-scrolled")
 			back()
 			rule.waitForIdle()
@@ -214,7 +215,9 @@ class PersonPageTest {
 			DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(view.font) then DeviceConfigurationOverride.WindowInsets(insets)) {
 				MarqueeTheme(theme, container.typography) {
 					Box(Modifier.fillMaxSize().background(lucent.canvas)) {
-						AppNavigation(container) { navigator -> LaunchedEffect(Unit) { navigator.openPerson(view.subject) } }
+						ProvidePlexImages(container) {
+							AppNavigation(container) { navigator -> LaunchedEffect(Unit) { navigator.openPerson(view.subject) } }
+						}
 					}
 				}
 			}
@@ -238,7 +241,7 @@ class PersonPageTest {
 		try {
 			rule.waitUntilAtLeastOneExists(what, LoadMillis)
 		} catch (e: Throwable) {
-			throw AssertionError("The screen:\n${rule.onRoot().printToString()}\nAsked for:\n${app.fake.requests.joinToString("\n") { it.substringBefore('?') }}", e)
+			throw AssertionError("The screen:\n${rule.onAllNodes(isRoot()).printToString()}\nAsked for:\n${app.fake.requests.joinToString("\n") { it.substringBefore('?') }}", e)
 		}
 	}
 

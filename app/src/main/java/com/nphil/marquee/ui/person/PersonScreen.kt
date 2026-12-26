@@ -384,11 +384,13 @@ private fun Portrait(page: PersonPage, portrait: Picture, m: PersonMetrics, gall
 	val count = page.photos.size
 	val label = if (count > 1) "$count photos of ${page.name}" else "Photo of ${page.name}"
 	val nothing = page.portrait == null || portrait.failed
+	// Without a portrait there are still the other photos to open.
+	val opens = count > 1 || !nothing
 	Box(
 		modifier
 			.testTag("person_portrait")
 			.then(
-				if (nothing) Modifier else Modifier
+				if (!opens) Modifier else Modifier
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
 					.semantics { contentDescription = label; role = Role.Button },
 			),

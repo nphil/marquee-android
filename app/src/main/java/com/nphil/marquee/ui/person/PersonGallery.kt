@@ -328,7 +328,7 @@ internal fun PersonGallery(state: PersonGalleryState, name: String, portrait: Pi
 			for ((index, pair) in pictures) if (index != now) {
 				val rect = lerp(frame.stage.place(index, at), frame.stage.full(index, at), full)
 				if (rect.right <= 0f || rect.left >= size.width) continue
-				val alpha = if (full >= 1f) grow else around() * if (m.sideways) NEIGHBOUR else 1f
+				val alpha = if (full >= 1f) grow else around()
 				if (alpha <= 0f) continue
 				val radius = Radius.card.toPx() * (1 - full)
 				portrait(rect, radius, null, 0f, path) { pair.draw(this, rect, Focus.Top, fill, alpha) }
@@ -385,9 +385,6 @@ internal fun PersonGallery(state: PersonGalleryState, name: String, portrait: Pi
 }
 
 private const val PORTRAIT_RATIO = 2f / 3f
-
-/** On a wide screen several photos stand whole beside each other; the ones that are not the current one step back. */
-private const val NEIGHBOUR = 0.55f
 
 private fun smooth(x: Float): Float = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 

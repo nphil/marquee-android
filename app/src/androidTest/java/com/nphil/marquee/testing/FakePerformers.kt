@@ -16,6 +16,8 @@ class FakePerformers(private val fake: FakePlexServer) {
 	fun answer(request: FakeRequest): FakeReply? = when {
 		request.host.endsWith("wikimedia.org") ->
 			fake.router.answer(FakeRequest("GET", "image.tmdb.org", "/t/p/w780/art/" + request.path.substringAfterLast("px-")))
+		// The pictures M-Ray has of the same people.
+		request.path == "/t/p/h632/a.jpg" -> fake.router.answer(FakeRequest("GET", "image.tmdb.org", "/t/p/h632/art/sintel-poster.jpg"))
 		request.host == "mray.local" && request.path == "/v1/photos" -> photos(request.queryValue("person"))
 		request.host == "seerr.local" && request.path.startsWith("/api/v1/person/") -> {
 			val parts = request.path.removePrefix("/api/v1/person/").split('/')
