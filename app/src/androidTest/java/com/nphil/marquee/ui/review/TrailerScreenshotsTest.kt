@@ -1,11 +1,11 @@
 package com.nphil.marquee.ui.review
 
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -102,14 +102,14 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		await(hasContentDescription(Unmute))
 
 		// Full screen and back: the trailer goes on, still muted on the page.
-		click(hasClickLabel("Play full screen"))
-		await(hasContentDescription("Close"))
+		press("the trailer") { node -> node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label == "Play full screen" } }
+		awaitWindow("full screen") { it.find(::isClose) != null }
 		if (device == Device.Phone) {
 			Thread.sleep(SettleMillis)
-			InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().saveScreenshot("$name-full-screen")
+			automation.takeScreenshot().saveScreenshot("$name-full-screen")
 		}
-		click(hasContentDescription("Close"))
-		rule.waitUntilDoesNotExist(hasContentDescription("Close"), LoadMillis)
+		press("Close", ::isClose)
+		awaitWindow("the page") { it.find(::isClose) == null }
 		await(hasContentDescription(Unmute))
 
 		click(hasContentDescription("Back") and hasClickAction())
@@ -165,9 +165,26 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		rule.onAllNodes(matcher).onFirst().performClick()
 	}
 
-	private fun hasClickLabel(label: String) = SemanticsMatcher("clicks to \"$label\"") {
-		it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+	// Full screen the emulator draws the video too slowly for its main thread to ever go idle, which every call on [rule]
+	// waits for. Accessibility reads and presses what is on screen without waiting; the clock is stepped by hand.
+	private val automation get() = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+	private fun press(what: String, matches: (AccessibilityNodeInfo) -> Boolean) =
+		awaitWindow(what) { it.find(matches)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true }
+
+	private fun awaitWindow(what: String, condition: (AccessibilityNodeInfo) -> Boolean) {
+		val end = SystemClock.uptimeMillis() + LoadMillis
+		while (automation.rootInActiveWindow?.let(condition) != true) {
+			check(SystemClock.uptimeMillis() < end) { "$what did not show" }
+			rule.mainClock.advanceTimeByFrame()
+			Thread.sleep(PollMillis)
+		}
 	}
+
+	private fun AccessibilityNodeInfo.find(matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+		if (matches(this)) this else (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(matches) }
+
+	private fun isClose(node: AccessibilityNodeInfo) = node.contentDescription == "Close"
 
 	companion object {
 		/** Long enough for the emulator's first frames, the fixtures' answers and the page's dwell. */
@@ -175,6 +192,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 
 		/** The window's own opening animation runs on the system's clock. */
 		private const val SettleMillis = 1_000L
+		private const val PollMillis = 50L
 
 		private const val Mute = "Mute trailer"
 		private const val Unmute = "Unmute trailer"
