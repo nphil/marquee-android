@@ -45,8 +45,8 @@ import kotlinx.coroutines.launch
 
 /** The page a [FinderModel] finds for, which decides what is searched. */
 enum class FinderPlace(val kind: SeerrKind? = null) {
-	/** Every library of the kind, then what can be downloaded. */
-	Home,
+	/** A list opened from a title page, such as a theme's: every library of the kind, then what can be downloaded. */
+	Everything,
 
 	/** The library the page shows, then what can be downloaded. */
 	Movies(SeerrKind.Movie),
@@ -312,8 +312,8 @@ internal class FinderModel(
 		val keys = when (place) {
 			FinderPlace.Discover -> null
 			FinderPlace.Movies, FinderPlace.Shows -> listOf(now.library ?: return)
-			FinderPlace.Home -> try {
-				homeSections(now.choice.kind)
+			FinderPlace.Everything -> try {
+				allSections(now.choice.kind)
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -324,7 +324,7 @@ internal class FinderModel(
 		results.readSuggestions()
 	}
 
-	private suspend fun homeSections(kind: SeerrKind): List<String> {
+	private suspend fun allSections(kind: SeerrKind): List<String> {
 		val all = sections ?: source.sections().also { sections = it }
 		val profile = container.browse.source.place.value?.profile
 		val hidden = if (profile == null) emptySet() else container.browse.preferences.hiddenLibraries(profile).first()

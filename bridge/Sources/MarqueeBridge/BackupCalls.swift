@@ -58,8 +58,9 @@ enum BackupCalls {
             let opened = try await Task.detached(priority: .userInitiated) {
                 try Backup.open(call.file, account: call.account, keyring: call.keyring, passphrase: call.passphrase)
             }.value
-            // Backups made from now on carry the passphrase that opened this one.
-            var adopted = call.keyring
+            // Backups made from now on carry the passphrase that opened this one, also on a new device, which has no
+            // keyring yet.
+            var adopted = call.keyring ?? (opened.passphraseKey == nil ? nil : .create())
             adopted?.adopt(opened.passphraseKey)
             let changed = adopted != call.keyring ? adopted : nil
             return try Reply.ok(Opened(opened, keyring: changed))

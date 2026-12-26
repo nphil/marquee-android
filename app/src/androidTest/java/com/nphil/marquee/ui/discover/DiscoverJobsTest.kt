@@ -1,14 +1,17 @@
 package com.nphil.marquee.ui.discover
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.testing.AppDrive
@@ -17,7 +20,6 @@ import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
-import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -64,10 +66,10 @@ class DiscoverJobsTest(private val device: Device) {
 	fun tearDown() = app.disconnectServices()
 
 	@Test
-	fun aNinetiesHeistComedyFromHomeToItsRequest() = with(drive) {
+	fun aNinetiesHeistComedyFromMoviesToItsRequest() = with(drive) {
 		show()
-		await(hasText("Continue Watching"))
-		save("home")
+		place("Movies")
+		await(hasContentDescription("Big Buck Bunny", substring = true))
 		click(hasTestTag(FinderTags.Refine))
 		pick("Genre", "Comedy")
 		pick("Years", "1990s")
@@ -92,6 +94,24 @@ class DiscoverJobsTest(private val device: Device) {
 		awaitGone(hasContentDescription("Remove Comedy"))
 		place("Discover")
 		await(hasTestTag("request.movie/9130"))
+	}
+
+	@Test
+	fun homeHasNothingToFindWithAndShowsNoFilterOfAnotherPage() = with(drive) {
+		show()
+		place("Movies")
+		click(hasTestTag(FinderTags.Moods))
+		click(hasText("Cosy") and hasClickAction())
+		await(hasContentDescription("Remove Cosy"))
+		place("Home")
+		await(hasText("Continue Watching"))
+		for (control in listOf(FinderTags.Search, FinderTags.Refine, FinderTags.Moods, FinderTags.Clear)) {
+			rule.onAllNodes(hasTestTag(control)).assertCountEquals(0)
+		}
+		rule.onAllNodes(hasContentDescription("Remove Cosy")).assertCountEquals(0)
+		save("home")
+		place("Movies")
+		await(hasContentDescription("Remove Cosy"))
 	}
 
 	@Test
@@ -191,13 +211,18 @@ class DiscoverJobsTest(private val device: Device) {
 	@Test
 	fun searchFindsTheLibraryThenWhatCanBeDownloaded() = with(drive) {
 		show()
-		await(hasText("Continue Watching"))
+		place("Movies")
 		click(hasTestTag(FinderTags.Search))
-		await(hasSetTextAction())
+		await(hasText("Movies") and isSelected())
 		rule.onNode(hasSetTextAction()).performTextInput("Wing")
 		await(hasText("More to download", substring = true))
-		reveal(if (device == Device.Phone) hasClickLabel("Open Wing It!") else poster("Wing It!"))
+		reveal(found("Wing It!"))
 		save("search")
+		// The page's own kind is only where it starts.
+		rule.onNode(hasSetTextAction()).performTextReplacement("Caminandes")
+		click(hasText("All") and hasClickAction())
+		reveal(found("Caminandes"))
+		reveal(found("Gran Dillama"))
 	}
 
 	/** A row of Refine, one of its choices, and back to the rows. */

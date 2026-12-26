@@ -1,14 +1,19 @@
 package com.nphil.marquee.backup
 
 import android.content.ContentResolver
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.FileNotFoundException
 
 /** What an automatic backup finds in the folder before it writes. */
 internal object BackupFolderRule {
-	const val CURRENT = "Marquee.marqueebackup"
-	const val PREVIOUS = "Marquee (previous).marqueebackup"
+	const val CURRENT = "Marquee Automatic Backup.marqueebackup"
+	const val PREVIOUS = "Marquee Automatic Backup (previous).marqueebackup"
+
+	/** What the two were called up to 0.20.0. The first is still read; both go once a backup is saved under the new names. */
+	const val OLD_CURRENT = "Marquee.marqueebackup"
+	const val OLD_PREVIOUS = "Marquee (previous).marqueebackup"
 
 	/** The backup already in the folder: when it was made, and whether it is this account's. */
 	class Existing(val createdAt: Long, val belongs: Boolean)
@@ -29,13 +34,25 @@ internal object BackupFolderRule {
 		existing.createdAt > knownNewest && !replacingNewer -> Verdict.Newer(existing.createdAt)
 		else -> Verdict.Write
 	}
+
+	/**
+	 * Where a folder is, for the page: "This device › Documents › Marquee", or "Drive › Backups" where only the folder's
+	 * own [name] is known. [documentId] is a path on the device's storage alone; every other provider's is its own secret.
+	 */
+	fun place(authority: String?, documentId: String, name: String?, provider: String?): String? {
+		if (authority != DEVICE_STORAGE) return listOfNotNull(provider, name).ifEmpty { return null }.joinToString(" › ")
+		val volume = if (documentId.substringBefore(':') == "primary") "This device" else "Storage card"
+		return (listOf(volume) + documentId.substringAfter(':', "").split('/').filter { it.isNotEmpty() }).joinToString(" › ")
+	}
+
+	const val DEVICE_STORAGE = "com.android.externalstorage.documents"
 }
 
 /** A folder the person chose with the system's picker, reached through the storage framework so Drive and network providers work. */
 internal class BackupFolder(private val resolver: ContentResolver) {
 	/** The backup file in [tree], or null when there is none. */
-	fun read(tree: Uri, name: String = BackupFolderRule.CURRENT): ByteArray? {
-		val file = find(tree, name) ?: return null
+	fun read(tree: Uri): ByteArray? {
+		val file = find(tree, BackupFolderRule.CURRENT) ?: find(tree, BackupFolderRule.OLD_CURRENT) ?: return null
 		return resolver.openInputStream(file)?.use { it.readBytes() } ?: throw FileNotFoundException()
 	}
 
@@ -43,13 +60,21 @@ internal class BackupFolder(private val resolver: ContentResolver) {
 	fun write(tree: Uri, bytes: ByteArray, previous: ByteArray?) {
 		if (previous != null) put(tree, BackupFolderRule.PREVIOUS, previous)
 		put(tree, BackupFolderRule.CURRENT, bytes)
+		for (old in listOf(BackupFolderRule.OLD_CURRENT, BackupFolderRule.OLD_PREVIOUS)) {
+			// The new files are there, so an old one the provider will not delete is only untidy.
+			runCatching { find(tree, old)?.let { DocumentsContract.deleteDocument(resolver, it) } }
+		}
 	}
 
-	fun name(tree: Uri): String? {
-		val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-		return resolver.query(parent, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+	/** Where [tree] is, in words; [packages] knows the name of the app that keeps it. */
+	fun place(tree: Uri, packages: PackageManager): String? {
+		val id = DocumentsContract.getTreeDocumentId(tree)
+		val parent = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+		val name = resolver.query(parent, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
 			if (it.moveToFirst()) it.getString(0) else null
 		}
+		val provider = tree.authority?.let { packages.resolveContentProvider(it, 0) }?.applicationInfo?.loadLabel(packages)?.toString()
+		return BackupFolderRule.place(tree.authority, id, name, provider)
 	}
 
 	private fun put(tree: Uri, name: String, bytes: ByteArray) {

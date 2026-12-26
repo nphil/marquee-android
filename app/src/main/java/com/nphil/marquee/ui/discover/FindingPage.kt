@@ -126,11 +126,15 @@ internal fun FindingScreen(container: AppContainer, route: Finding, onBack: () -
 		finder = finder,
 		title = { PageTitle(if (finder.keepsName(choice, sort)) route.title else choice.kind.plural) },
 		onBack = onBack,
-		search = { close ->
-			val where by container.browse.source.place.collectAsStateWithLifecycle()
-			if (route.place == FinderPlace.Discover) DiscoverSearch(container, close) else where?.let { SearchScreen(container.browse, it, onBack = close) }
-		},
+		search = { close -> PlaceSearch(container, close, route.place.kind) },
 	) {}
+}
+
+/** The search of everything, for a page that does not know its place. */
+@Composable
+internal fun PlaceSearch(container: AppContainer, onBack: () -> Unit, kind: SeerrKind? = null) {
+	val place by container.browse.source.place.collectAsStateWithLifecycle()
+	place?.let { SearchScreen(container.browse, it, onBack, kind = kind) }
 }
 
 @Composable

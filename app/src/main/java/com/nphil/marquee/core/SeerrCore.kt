@@ -60,10 +60,6 @@ suspend fun MarqueeCore.seerrWatchRegions(link: SeerrLink): SeerrReply<List<Seer
 suspend fun MarqueeCore.seerrWatchProviders(link: SeerrLink, kind: SeerrKind, region: String): SeerrReply<List<SeerrProvider>> =
 	call("seerr.watchProviders", link.params { put("kind", kind.wire); put("region", region) })
 
-/** What matches [text] and Plex does not have yet. */
-suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String): SeerrReply<List<SeerrTitle>> =
-	call("seerr.search", link.params { put("text", text) })
-
 /** The library's item for a title Seerr calls available ([SeerrDetails.inPlex]), or when to ask again. */
 suspend fun MarqueeCore.seerrFind(
 	server: PlexServer, remembered: String?, kind: SeerrKind, tmdbId: Int, link: SeerrPlexLink?,

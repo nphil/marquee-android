@@ -79,18 +79,25 @@ import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.components.BrowseList
 import com.nphil.marquee.ui.components.BrowseScaffold
 import com.nphil.marquee.ui.theme.lucent
+import kotlinx.coroutines.flow.drop
 
 /**
  * Search (DESIGN §8.2), in the place of the page it was opened on: the kinds of title to cover, then the server's groups
- * for what is typed and, with Seerr, the titles that can be downloaded. [kind] keeps it to the movies or the TV shows of
- * their own page. With nothing typed it lists the profile's recent searches, which a submitted search or an opened result
- * adds to. A recent search swipes away.
+ * for what is typed and, with Seerr, the titles that can be downloaded. From the page of one [kind] it starts on that
+ * kind. With nothing typed it lists the profile's recent searches, which a submitted search or an opened result adds to.
+ * A recent search swipes away.
  */
 @Composable
 fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, onBack: () -> Unit, modifier: Modifier = Modifier, kind: SeerrKind? = null) {
 	val container = LocalContext.current.container
 	val model: SearchModel = viewModel(key = "search:${place.key}:$kind") {
-		SearchModel(env, place, kind) { text, each -> if (container.seerr.enabled.value) container.discover.moreMatching(text, each, page = 1).titles else emptyList() }
+		SearchModel(
+			env,
+			place,
+			SearchScope.of(kind),
+			more = { text, each -> if (container.seerr.enabled.value) container.discover.moreMatching(text, each, page = 1).titles else emptyList() },
+			requested = container.seerr.requestsSent.drop(1),
+		)
 	}
 	val ui by model.ui.collectAsStateWithLifecycle()
 	val navigator = LocalNavigator.current
@@ -99,11 +106,7 @@ fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, onBack: () -> Unit,
 		topBar = {
 			SearchTopBar(
 				text = ui.query,
-				placeholder = when (kind) {
-					null -> "Movies, shows and episodes"
-					SeerrKind.Movie -> "Movies"
-					SeerrKind.Tv -> "TV shows"
-				},
+				placeholder = "Movies, shows and episodes",
 				onText = model::type,
 				onBack = onBack,
 				onSubmit = { model.keep(ui.query) },
@@ -111,7 +114,7 @@ fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, onBack: () -> Unit,
 		},
 	) { padding ->
 		Column(Modifier.padding(padding).fillMaxSize()) {
-			if (kind == null) ScopeChips(ui.scope, model::choose)
+			ScopeChips(ui.scope, model::choose)
 			val query = ui.query.trim()
 			val results = ui.results
 			when {

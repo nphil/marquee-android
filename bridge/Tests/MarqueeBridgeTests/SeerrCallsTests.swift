@@ -111,16 +111,12 @@ import Testing
         #expect((rows[3]["filter"] as? [String: Any])?["upcoming"] as? Bool == true)
     }
 
-    @Test func aKeySignsInAndASearchFindsRequestableTitles() async throws {
+    @Test func aKeySignsIn() async throws {
         let transport = Fixtures()
         let clients = SeerrClients()
         let user = try await call("seerr.signIn", on: transport, clients: clients)
         #expect((user["value"] as? [String: Any])?["name"] as? String == "Jordan")
         #expect(user["session"] == nil)
-        let found = try await call("seerr.search", ["text": "Wing"], on: transport, clients: clients)
-        let titles = try #require(found["value"] as? [[String: Any]])
-        #expect(titles.first?["id"] as? String == "movie/9101")
-        #expect(titles.first?["badge"] == nil)
         #expect(transport.sent.withLock { $0.allSatisfy { $0.headers["X-Api-Key"] == Self.key } })
     }
 

@@ -3,13 +3,13 @@ package com.nphil.marquee.ui.detail
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
@@ -125,7 +125,7 @@ class TitlePageTest(private val device: Device) {
 		await(hasTestTag(StatusTag) and hasText("Requested"))
 		reveal(hasText("More to download"))
 		await(hasTestTag("title.season.2"))
-		rule.onNodeWithTag("title.season.1").assertIsNotEnabled()
+		await(hasTestTag("title.season.1") and isNotEnabled())
 		rule.onNodeWithTag("title.season.2").assertIsEnabled()
 		save("seasons-more")
 	}
@@ -208,7 +208,8 @@ class TitlePageTest(private val device: Device) {
 		click(hasTestTag(FinderTags.Search))
 		await(hasSetTextAction())
 		rule.onNode(hasSetTextAction()).performTextInput(name)
-		click(hasContentDescription(name, substring = true) and hasClickAction())
+		reveal(found(name))
+		click(found(name))
 	}
 
 	private fun save(state: String) {

@@ -28,7 +28,7 @@ class BrowseFrameBenchmark {
 		}) {
 			ProfileTarget.scroll(device, down = true)
 			val newTop = device.findObject(firstShelf)?.visibleBounds?.top
-			check(device.hasObject(By.desc("Moods")) && (newTop == null || newTop < headingTop)) {
+			check(device.hasObject(By.text("Home")) && (newTop == null || newTop < headingTop)) {
 				"The swipe did not scroll Home"
 			}
 		}

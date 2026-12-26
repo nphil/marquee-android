@@ -23,4 +23,12 @@ class BackupFolderRuleTest {
 		assertEquals(Verdict.Write, BackupFolderRule.verdict(Existing(100, true), 100, false))
 		assertEquals(Verdict.Write, BackupFolderRule.verdict(Existing(50, true), 100, false))
 	}
+
+	@Test
+	fun theFolderIsNamedByItsPathWhereThereIsOneAndByItsProviderWhereThereIsNot() {
+		val storage = BackupFolderRule.DEVICE_STORAGE
+		assertEquals("This device › Documents › Marquee", BackupFolderRule.place(storage, "primary:Documents/Marquee", "Marquee", "External Storage"))
+		assertEquals("Storage card › Backups", BackupFolderRule.place(storage, "1A2B-3C4D:Backups", "Backups", "External Storage"))
+		assertEquals("Drive › Backups", BackupFolderRule.place("com.google.android.apps.docs.storage", "acc=1;doc=encoded=x/y", "Backups", "Drive"))
+	}
 }

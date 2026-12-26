@@ -86,12 +86,8 @@ class DiscoverPlacesTest(private val device: Device) {
 			await(hasText(library) and hasClickLabel("Choose library"))
 		}
 		place("Home")
-		if (device == Device.Phone) {
-			click(hasContentDescription("Your places and Settings"))
-			click(hasText("Edit Home") and hasClickAction())
-		} else {
-			click(hasContentDescription("Edit Home"))
-		}
+		click(if (device == Device.Phone) hasContentDescription("Your places and Settings") else hasClickLabel("Open the menu"))
+		click(hasText("Edit Home") and hasClickAction())
 		await(hasText("Home Rows"))
 		click(hasText("Done") and hasClickAction())
 		if (device == Device.Phone) {
