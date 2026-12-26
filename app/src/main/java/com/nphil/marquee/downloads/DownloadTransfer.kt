@@ -106,7 +106,7 @@ internal class DownloadTransfer(private val core: MarqueeCore, private val store
 				val next = copy(entry, source, buffer, resource)
 				if (next == null) {
 					// The file changed or the server no longer accepts the old prefix. Never join the two copies.
-					if (entry.downloaded == 0L) throw DownloadFailure("The server returned an invalid download range.")
+					if (entry.downloaded == 0L) throw DownloadFailure("The server returned an invalid part of the file.")
 					entry = resetBytes(entry.id)
 				} else {
 					entry = next
@@ -137,7 +137,7 @@ internal class DownloadTransfer(private val core: MarqueeCore, private val store
 				if (e.status != 404) throw e
 				// Only a missing queue item, not an error fetching its file, can allow a new submission.
 				keep(id) { it.copy(conversion = null, restartConversion = false, downloaded = 0, length = null, validator = null) }
-				throw IOException("The server's download queue expired.")
+				throw IOException("The server's queue expired.")
 			}
 			when (state.status) {
 				ConversionPhase.Available -> {
@@ -222,7 +222,7 @@ internal class DownloadTransfer(private val core: MarqueeCore, private val store
 				throw DownloadFailure("The server didn't return a video file.")
 			}
 			val range = DownloadRange.read(response.code, at, body.contentLength(), response.header("Content-Range"))
-				?: throw DownloadFailure("The server returned an invalid download range.")
+				?: throw DownloadFailure("The server returned an invalid part of the file.")
 			val validator = DownloadValidator.read(response.headers, resource)
 			val changedLength = entry.length != null && range.length != entry.length
 			if (range.start > 0 && (validator != entry.validator || changedLength)) {
@@ -247,7 +247,7 @@ internal class DownloadTransfer(private val core: MarqueeCore, private val store
 					currentCoroutineContext().ensureActive()
 					val n = input.read(buffer, 0, buffer.size)
 					if (n == -1) break
-					if (range.count != null && n > range.count - received) throw DownloadFailure("The download was longer than the server said.")
+					if (range.count != null && n > range.count - received) throw DownloadFailure("The file was longer than the server said.")
 					storage { output.write(buffer, 0, n) }
 					received += n
 					val now = SystemClock.elapsedRealtime()

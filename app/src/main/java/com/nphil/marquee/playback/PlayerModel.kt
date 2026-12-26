@@ -696,8 +696,8 @@ class PlayerModel(
 			if (gen == generation) {
 				if (receiver == null && reconnecting && kind == CoreException.Kind.Unreachable && healOpen(gen, startAt)) return
 				val message = when {
-					e is DownloadFailure -> e.message ?: "This download is unavailable."
-					isOffline -> "This download could not be opened."
+					e is DownloadFailure -> e.message ?: "This saved copy is unavailable."
+					isOffline -> "This saved copy could not be opened."
 					kind == CoreException.Kind.Unreachable -> "The server could not be reached."
 					receiver != null -> castOpenProblem(receiver, kind)
 					else -> "This video could not be opened."
@@ -764,8 +764,8 @@ class PlayerModel(
 	// A completed Swift start must leave its session ID behind even if the user switched output or closed the player.
 	private suspend fun start(request: StartRequest): PlayPlan = withContext(NonCancellable) {
 		if (isOffline) {
-			val id = localId ?: throw DownloadFailure("This download is no longer available.")
-			val local = container.downloads.acquire(id) ?: throw DownloadFailure("This download is no longer available.")
+			val id = localId ?: throw DownloadFailure("This saved copy is no longer available.")
+			val local = container.downloads.acquire(id) ?: throw DownloadFailure("This saved copy is no longer available.")
 			localEntry = local.entry
 			val server = container.session.state.value.server
 			return@withContext container.core.startDownload(local, request.copy(memory = server?.let { kept(it) }))

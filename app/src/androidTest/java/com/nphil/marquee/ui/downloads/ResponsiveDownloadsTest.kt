@@ -110,17 +110,17 @@ class ResponsiveDownloadsTest {
 
 		val title = rule.onNodeWithText(active.title.title, useUnmergedTree = true).assertFits()
 		val status = rule.onNodeWithText("Preparing on Plex · 27%", useUnmergedTree = true).assertFits()
-		val pause = rule.onNodeWithContentDescription("Pause download").assertIsDisplayed()
+		val pause = rule.onNodeWithContentDescription("Pause saving").assertIsDisplayed()
 		assertTrue(pause.bounds().bottom < title.bounds().top)
 		assertTrue(title.bounds().bottom <= status.bounds().top)
 		pause.performClick()
 		rule.runOnIdle { assertEquals(active.id, paused) }
 
-		rule.onNodeWithContentDescription("Remove download").performClick()
-		rule.onNodeWithText("Remove download?").assertIsDisplayed()
+		rule.onNodeWithContentDescription("Remove saved copy").performClick()
+		rule.onNodeWithText("Remove from this ", substring = true).assertIsDisplayed()
 		rule.runOnIdle { pane = DpSize(1000.dp, 400.dp) }
 		restoration.emulateSavedInstanceStateRestore()
-		rule.onNodeWithText("Remove download?").assertIsDisplayed()
+		rule.onNodeWithText("Remove from this ", substring = true).assertIsDisplayed()
 		rule.onNodeWithText("Remove").performClick()
 		rule.runOnIdle { assertEquals(active.id, removed) }
 	}

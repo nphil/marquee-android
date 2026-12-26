@@ -103,7 +103,7 @@ internal class Downloads(
 		if (session.state.value.downloadScope != offer.scope || choice.refusal != null) return@act
 		if (store.create(offer.scope, offer.choices, offer.version, choice)) {
 			scheduleTransfer()
-			toasts.show("Added to Downloads")
+			toasts.show("Added to Saved")
 		}
 	}
 
@@ -136,10 +136,10 @@ internal class Downloads(
 		if (session.state.value.downloadScope == key) {
 			toasts.show(when {
 				added > 0 && missed > 0 -> "$added added · $missed couldn't be added"
-				added > 0 -> "$added added to Downloads"
+				added > 0 -> "$added added to Saved"
 				missed > 0 -> "No episodes could be added at that quality"
-				keys.isEmpty() -> "No episodes to download"
-				else -> "Already in Downloads"
+				keys.isEmpty() -> "No episodes to save"
+				else -> "Already in Saved"
 			})
 		}
 	}
@@ -342,7 +342,7 @@ internal class Downloads(
 
 	private fun currentScope(): DownloadScope {
 		val state = session.state.value
-		if (state.needsProfileVerification) throw DownloadFailure("Reconnect to Plex to verify this profile before downloading.")
+		if (state.needsProfileVerification) throw DownloadFailure("Reconnect to Plex to verify this profile before saving titles.")
 		return state.downloadScope ?: throw DownloadFailure("Choose a Plex server first.")
 	}
 
@@ -412,13 +412,13 @@ private fun transient(error: Exception): Boolean = when (error) {
 }
 
 internal fun downloadMessage(error: Exception): String = when (error) {
-	is DownloadFailure, is StorageFailure -> error.message ?: "Couldn't save the download."
-	is TransferResponse -> "The server couldn't send the download (HTTP ${error.status})."
+	is DownloadFailure, is StorageFailure -> error.message ?: "Couldn't save this title."
+	is TransferResponse -> "The server couldn't send the file (HTTP ${error.status})."
 	is CoreException -> when {
 		transient(error) -> "Couldn't reach the Plex server."
-		error.kind == CoreException.Kind.Unauthorized -> "The server no longer allows this download."
-		error.status == 404 -> "The server couldn't find this title or its download queue."
-		else -> "The server couldn't prepare this download."
+		error.kind == CoreException.Kind.Unauthorized -> "The server no longer allows saving this title."
+		error.status == 404 -> "The server couldn't find this title or its queue."
+		else -> "The server couldn't prepare this title."
 	}
-	else -> "Couldn't save the download."
+	else -> "Couldn't save this title."
 }

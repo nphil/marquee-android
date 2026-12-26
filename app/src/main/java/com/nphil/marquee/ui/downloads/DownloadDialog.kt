@@ -45,6 +45,7 @@ import com.nphil.marquee.ui.components.ErrorLine
 import com.nphil.marquee.ui.components.GroupGap
 import com.nphil.marquee.ui.components.GroupRow
 import com.nphil.marquee.ui.components.RetryButton
+import com.nphil.marquee.ui.components.deviceWord
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
 import kotlinx.coroutines.CancellationException
@@ -61,22 +62,23 @@ internal fun downloadAction(item: PlexItem?, version: Int, downloads: Downloads,
 	val title = item ?: return null
 	val saved = records.firstOrNull { it.title.ratingKey == title.ratingKey }
 	if (saved != null) return when {
-		saved.phase == DownloadPhase.Ready -> DownloadAction("Play Download", R.drawable.ic_play_arrow, selected = true) { navigator.openDownload(saved) }
-		saved.phase.active -> DownloadAction("Pause Download", R.drawable.ic_pause) { downloads.pause(saved) }
-		saved.phase == DownloadPhase.Paused && !saved.submissionPending -> DownloadAction("Resume Download", R.drawable.ic_download) { downloads.resume(saved) }
-		saved.phase == DownloadPhase.Failed && !saved.submissionPending -> DownloadAction("Retry Download", R.drawable.ic_refresh) { downloads.resume(saved) }
+		saved.phase == DownloadPhase.Ready -> DownloadAction("Play Saved Copy", R.drawable.ic_play_arrow, selected = true) { navigator.openDownload(saved) }
+		saved.phase.active -> DownloadAction("Pause Saving", R.drawable.ic_pause) { downloads.pause(saved) }
+		saved.phase == DownloadPhase.Paused && !saved.submissionPending -> DownloadAction("Resume Saving", R.drawable.ic_mobile_arrow_down) { downloads.resume(saved) }
+		saved.phase == DownloadPhase.Failed && !saved.submissionPending -> DownloadAction("Retry Saving", R.drawable.ic_refresh) { downloads.resume(saved) }
 		else -> null
 	}
 	if (!onServer) return null
+	val device = deviceWord()
 	val label = when (title.type) {
-		MediaType.Movie, MediaType.Episode -> "Download…"
-		MediaType.Show -> "Download Show…"
-		MediaType.Season -> "Download Season…"
+		MediaType.Movie, MediaType.Episode -> "Save to this $device"
+		MediaType.Show -> "Save show to this $device"
+		MediaType.Season -> "Save season to this $device"
 		else -> return null
 	}
 	var open by rememberSaveable(title.ratingKey) { mutableStateOf(false) }
 	if (open) DownloadDialog(title, version, downloads, onDismiss = { open = false })
-	return DownloadAction(label, R.drawable.ic_download) { open = true }
+	return DownloadAction(label, R.drawable.ic_mobile_arrow_down) { open = true }
 }
 
 @Composable
@@ -84,7 +86,7 @@ private fun DownloadDialog(item: PlexItem, version: Int, downloads: Downloads, o
 	if (item.type == MediaType.Show || item.type == MediaType.Season) {
 		val prefs by downloads.preferences.collectAsStateWithLifecycle()
 		AlertDialog(
-			onDismissRequest = onDismiss, title = { Text("Download episodes?") },
+			onDismissRequest = onDismiss, title = { Text("Save episodes to this ${deviceWord()}?") },
 			modifier = Modifier.downloadDialogWidth(), properties = DialogProperties(usePlatformDefaultWidth = false),
 			text = {
 				Text(
@@ -92,7 +94,7 @@ private fun DownloadDialog(item: PlexItem, version: Int, downloads: Downloads, o
 					modifier = Modifier.verticalScroll(rememberScrollState()),
 				)
 			},
-			confirmButton = { TextButton(onClick = { downloads.enqueueEpisodes(item); onDismiss() }) { Text("Download episodes") } },
+			confirmButton = { TextButton(onClick = { downloads.enqueueEpisodes(item); onDismiss() }) { Text("Save episodes") } },
 			dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 		)
 		return
@@ -117,7 +119,7 @@ private fun DownloadDialog(item: PlexItem, version: Int, downloads: Downloads, o
 	val choice = ready?.choices?.options?.find { it.id == chosen && it.refusal == null }
 	AlertDialog(
 		onDismissRequest = onDismiss,
-		title = { Text("Download quality") },
+		title = { Text("Save to this ${deviceWord()}") },
 		modifier = Modifier.downloadDialogWidth(), properties = DialogProperties(usePlatformDefaultWidth = false),
 		text = {
 			Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
@@ -141,7 +143,7 @@ private fun DownloadDialog(item: PlexItem, version: Int, downloads: Downloads, o
 					downloads.enqueue(ready, choice)
 					onDismiss()
 				}
-			}) { Text("Download") }
+			}) { Text("Save") }
 		},
 		dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 	)

@@ -77,7 +77,7 @@ internal fun BackupSyncPage(padding: PaddingValues) {
 				state.problem != null -> null
 				state.account == null -> noAccount
 				state.working != null -> state.working + "…"
-				else -> "One encrypted file with the settings, themes, tab layout, integrations and their keys, and paired TVs. The Plex sign-in, downloads and caches are not in it. It can be saved anywhere the file picker reaches: Google Drive, a network share, a folder on this device."
+				else -> "One encrypted file with the settings, themes, tab layout, integrations and their keys, and paired TVs. The Plex sign-in, saved titles and caches are not in it. It can be saved anywhere the file picker reaches: Google Drive, a network share, a folder on this device."
 			}
 			if (note != null) SettingsFootnote(note) else ErrorLine(state.problem.orEmpty(), Modifier.padding(horizontal = Space.s4))
 		}

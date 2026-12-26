@@ -72,7 +72,7 @@ internal data class LocalDownload(
 
 internal data class DownloadDisk(val downloads: Long = 0, val available: Long = 0)
 
-internal class StorageFailure(cause: IOException? = null) : Exception("Couldn't save the download. Check available storage.", cause)
+internal class StorageFailure(cause: IOException? = null) : Exception("Couldn't save this title. Check available storage.", cause)
 
 /** One atomic record per download. Media writes never hold the lock for the index. */
 internal class DownloadStore(private val root: File) {

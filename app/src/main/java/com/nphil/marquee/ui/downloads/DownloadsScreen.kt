@@ -64,6 +64,7 @@ import com.nphil.marquee.ui.components.ChoiceRow
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.GroupGap
 import com.nphil.marquee.ui.components.GroupRow
+import com.nphil.marquee.ui.components.deviceWord
 import com.nphil.marquee.ui.components.plusInset
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
@@ -85,7 +86,7 @@ internal fun DownloadsScreen(downloads: Downloads, onBack: (() -> Unit)?) {
 	val navigator = LocalNavigator.current
 	BrowseScaffold(
 		topBar = {
-			TopAppBar(title = { Text("Downloads") }, navigationIcon = {
+			TopAppBar(title = { Text("Saved") }, navigationIcon = {
 				if (onBack != null) IconButton(onClick = onBack) {
 					Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
 				}
@@ -125,8 +126,8 @@ internal fun DownloadsContent(
 				Modifier.fillMaxSize().padding(verticalPadding).verticalScroll(rememberScrollState()),
 				verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
 			) {
-				if (verifyProfile) EmptyState(R.drawable.ic_download, "Reconnect to Plex", "Connect once to verify this profile. Downloads stay on this device.")
-				else EmptyState(R.drawable.ic_download, "No Downloads", "Choose Download on a movie or episode to watch it without a connection.")
+				if (verifyProfile) EmptyState(R.drawable.ic_mobile_arrow_down, "Reconnect to Plex", "Connect once to verify this profile. What is saved stays on this ${deviceWord()}.")
+				else EmptyState(R.drawable.ic_mobile_arrow_down, "Nothing saved yet", "Save a movie or episode to this ${deviceWord()} to watch it without a connection.")
 			}
 		} else {
 			val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -156,11 +157,11 @@ internal fun DownloadsContent(
 	val selected = records.firstOrNull { it.id == removing }
 	if (selected != null) {
 		AlertDialog(
-			onDismissRequest = { removing = null }, title = { Text("Remove download?") },
+			onDismissRequest = { removing = null }, title = { Text("Remove from this ${deviceWord()}?") },
 			modifier = Modifier.downloadDialogWidth(), properties = DialogProperties(usePlatformDefaultWidth = false),
 			text = {
 				Text(
-					"The saved copy of ${selected.title.title} will be removed from this device, not from Plex.",
+					"The saved copy of ${selected.title.title} will be removed from this ${deviceWord()}, not from Plex.",
 					modifier = Modifier.verticalScroll(rememberScrollState()),
 				)
 			},
@@ -179,7 +180,7 @@ private fun DownloadRow(
 	val ready = entry.phase == DownloadPhase.Ready
 	Column(
 		Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(lucent.sheet)
-			.then(if (ready) Modifier.clickable(role = Role.Button, onClickLabel = "Play download", onClick = onPlay) else Modifier)
+			.then(if (ready) Modifier.clickable(role = Role.Button, onClickLabel = "Play saved copy", onClick = onPlay) else Modifier)
 			.padding(horizontal = Space.s4, vertical = Space.s3),
 		verticalArrangement = Arrangement.spacedBy(Space.s2),
 	) {
@@ -231,11 +232,11 @@ private fun DownloadDetails(entry: DownloadEntry, metered: Boolean, modifier: Mo
 		val progress = fraction?.let { " · ${(it * 100).roundToInt()}%" }
 			?: entry.downloaded.takeIf { it > 0 }?.let { " · ${fileSize(it)} saved" }.orEmpty()
 		val status = when (entry.phase) {
-			DownloadPhase.Queued -> (if (metered) "Waiting to download" else "Waiting for Wi-Fi or its turn") + progress
+			DownloadPhase.Queued -> (if (metered) "Waiting to save" else "Waiting for Wi-Fi or its turn") + progress
 			DownloadPhase.Converting -> "Preparing on Plex$progress"
-			DownloadPhase.Downloading -> "Downloading$progress"
+			DownloadPhase.Downloading -> "Saving$progress"
 			DownloadPhase.Paused -> if (entry.submissionPending) "Plex may already be preparing this copy" else "Paused$progress"
-			DownloadPhase.Failed -> entry.failure ?: "Download failed"
+			DownloadPhase.Failed -> entry.failure ?: "Couldn't save"
 			DownloadPhase.Ready -> when {
 				entry.watch.offset > 0 -> "Resume at ${entry.watch.offset / 60_000} min"
 				entry.watch.watched -> "Watched · Saved offline"
@@ -255,14 +256,14 @@ private fun DownloadDetails(entry: DownloadEntry, metered: Boolean, modifier: Mo
 private fun DownloadControls(entry: DownloadEntry, onPause: () -> Unit, onResume: () -> Unit, onRemove: () -> Unit) {
 	when {
 		entry.phase.active -> IconButton(onClick = onPause) {
-			Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause download", tint = lucent.ink)
+			Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause saving", tint = lucent.ink)
 		}
 		!entry.submissionPending && (entry.phase == DownloadPhase.Paused || entry.phase == DownloadPhase.Failed) -> IconButton(onClick = onResume) {
-			Icon(painterResource(R.drawable.ic_refresh), contentDescription = if (entry.phase == DownloadPhase.Paused) "Resume download" else "Retry download", tint = lucent.ink)
+			Icon(painterResource(R.drawable.ic_refresh), contentDescription = if (entry.phase == DownloadPhase.Paused) "Resume saving" else "Retry saving", tint = lucent.ink)
 		}
 	}
 	IconButton(onClick = onRemove) {
-		Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove download", tint = lucent.ink2)
+		Icon(painterResource(R.drawable.ic_delete), contentDescription = "Remove saved copy", tint = lucent.ink2)
 	}
 }
 
@@ -284,7 +285,7 @@ internal fun DownloadSettingsPage(downloads: Downloads, padding: PaddingValues, 
 				}
 			}
 			item {
-				DownloadSwitch("Download over metered connections", "Includes mobile data", 1, 3, prefs.metered) {
+				DownloadSwitch("Save over metered connections", "Includes mobile data", 1, 3, prefs.metered) {
 					downloads.changePreferences { it.copy(metered = !it.metered) }
 				}
 			}
@@ -297,7 +298,7 @@ internal fun DownloadSettingsPage(downloads: Downloads, padding: PaddingValues, 
 				GroupRow(0, 1, modifier = Modifier.padding(top = Space.s4), onClick = openDownloads) {
 					Icon(painterResource(R.drawable.ic_download), contentDescription = null, tint = lucent.ink2)
 					Column(Modifier.weight(1f)) {
-						Text("Manage Downloads", style = MaterialTheme.typography.titleMedium, color = lucent.ink)
+						Text("Manage Saved", style = MaterialTheme.typography.titleMedium, color = lucent.ink)
 						disk?.let {
 							Text("${fileSize(it.downloads)} used · ${fileSize(it.available)} available", style = MaterialTheme.typography.bodyMedium, color = lucent.ink2)
 						}

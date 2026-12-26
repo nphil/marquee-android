@@ -189,7 +189,7 @@ private fun Failure(error: CoreException.Kind, canRetry: Boolean, verifyProfile:
 				contentDescription = null,
 				tint = lucent.ink,
 			)
-			val note = if (verifyProfile && canRetry) "Reconnect to Plex once to verify the saved profile. Downloads stay on this device."
+			val note = if (verifyProfile && canRetry) "Reconnect to Plex once to verify the saved profile. Saved titles stay on this device."
 				else message(error)
 			Text(note, style = MaterialTheme.typography.bodyLarge, color = lucent.ink, textAlign = TextAlign.Center)
 		}

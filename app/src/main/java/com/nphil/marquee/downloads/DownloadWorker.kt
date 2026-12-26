@@ -40,11 +40,11 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : Coroutine
 	private fun foreground(entry: DownloadEntry): ForegroundInfo {
 		val context = applicationContext
 		context.getSystemService(NotificationManager::class.java)
-			.createNotificationChannel(NotificationChannel(Channel, "Downloads", NotificationManager.IMPORTANCE_LOW))
+			.createNotificationChannel(NotificationChannel(Channel, "Saving titles", NotificationManager.IMPORTANCE_LOW))
 		val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 		val notification = NotificationCompat.Builder(context, Channel)
 			.setSmallIcon(R.drawable.ic_download)
-			.setContentTitle("Downloading ${entry.title.title}")
+			.setContentTitle("Saving ${entry.title.title}")
 			.setContentText(entry.choice.label)
 			.setContentIntent(open)
 			.setOnlyAlertOnce(true)
