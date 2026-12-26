@@ -52,6 +52,8 @@ enum SubtitleCalls {
         case "subtitles.reveal":
             let call = try read(RevealCall.self)
             return try Reply.ok(call.cues.map { $0.words(in: call.mode) })
+        case _ where name.hasPrefix("subtitles.style"):
+            return try SubtitleStyleCalls.handle(name, payload)
         default:
             throw BridgeError.unknownMethod(name)
         }

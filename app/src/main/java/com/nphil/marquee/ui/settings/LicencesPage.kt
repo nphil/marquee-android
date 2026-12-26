@@ -37,13 +37,17 @@ private const val FFMPEG_NOTICE =
 		"as separate libraries (libavcodec, libavutil, libswresample) that a copy rebuilt from the same source can replace."
 
 /**
- * What the app owes the parts it ships. The OFL asks Manrope's licence to travel with the font; the LGPL asks for its
- * text, notice that FFmpeg is used, and a way to the source. Both texts are bundled assets.
+ * What the app owes the parts it ships. The OFL asks each font's licence to travel with it; the LGPL asks for its
+ * text, notice that FFmpeg is used, and a way to the source. The texts are bundled assets.
  */
 @Composable
 fun LicencesPage(contentPadding: PaddingValues) {
 	val context = LocalContext.current
-	val fontLicence by licenceText("Manrope-OFL.txt")
+	val fonts = listOf(
+		"Manrope" to licenceText("Manrope-OFL.txt"),
+		"Atkinson Hyperlegible" to licenceText("AtkinsonHyperlegible-OFL.txt"),
+		"Nunito" to licenceText("Nunito-OFL.txt"),
+	)
 	val ffmpegLicence by licenceText("FFmpeg-LGPL-2.1.txt")
 	val airkastLicence by licenceText("Airkast-Apache-2.0.txt")
 	val ffmpegLinks = listOf(
@@ -56,8 +60,10 @@ fun LicencesPage(contentPadding: PaddingValues) {
 		verticalArrangement = Arrangement.spacedBy(Space.s4),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
-		item(key = "font") { Licence("Manrope", "SIL Open Font License 1.1") }
-		fontLicence?.let { licence -> item(key = "font-text") { LicenceText(licence) } }
+		for ((font, licence) in fonts) {
+			item(key = font) { Licence(font, "SIL Open Font License 1.1") }
+			licence.value?.let { text -> item(key = "$font-text") { LicenceText(text) } }
+		}
 		item(key = "ffmpeg") {
 			Licence("FFmpeg", "GNU LGPL 2.1 or later · version ${FfmpegBuild.FFMPEG_VERSION}") {
 				Text(FFMPEG_NOTICE, style = MaterialTheme.typography.bodySmall, color = lucent.ink2)

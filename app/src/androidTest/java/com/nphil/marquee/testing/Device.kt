@@ -53,17 +53,18 @@ fun DeviceWindow(size: DpSize, content: @Composable () -> Unit) {
 }
 
 /**
- * Makes the emulator's own display [device]'s, with [fontScale] as its text size, and puts it back afterwards. A menu, a
+ * Makes the emulator's own display [device]'s, [turned] on its other side or not, with [fontScale] as its text size, and puts it back afterwards. A menu, a
  * panel or a sheet is a window of its own: [DeviceWindow] does not reach it, so it would show at the emulator's size
  * over a page laid out at another. A test that pictures one uses this rule before its compose rule, and [WholeWindow].
  */
-class DeviceDisplay(private val device: Device, private val fontScale: Float = 1f) : ExternalResource() {
+class DeviceDisplay(private val device: Device, private val fontScale: Float = 1f, private val turned: Boolean = false) : ExternalResource() {
 	private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
 	override fun before() {
 		val scale = device.dpi / 160f
-		val width = (device.size.width.value * scale).roundToInt()
-		val height = (device.size.height.value * scale).roundToInt()
+		val size = if (turned) DpSize(device.size.height, device.size.width) else device.size
+		val width = (size.width.value * scale).roundToInt()
+		val height = (size.height.value * scale).roundToInt()
 		shell("wm size ${width}x$height")
 		shell("wm density ${device.dpi}")
 		shell("settings put system font_scale $fontScale")
@@ -83,7 +84,7 @@ class DeviceDisplay(private val device: Device, private val fontScale: Float = 1
 				seen = Configuration(now)
 				since = SystemClock.uptimeMillis()
 			}
-			now.densityDpi == device.dpi && now.fontScale == fontScale && now.screenWidthDp == device.size.width.value.roundToInt() &&
+			now.densityDpi == device.dpi && now.fontScale == fontScale && now.screenWidthDp == size.width.value.roundToInt() &&
 				SystemClock.uptimeMillis() - since > STEADY_MS
 		}) { "the app was not told of the display: ${context.resources.configuration}" }
 	}

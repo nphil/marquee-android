@@ -187,11 +187,15 @@ abstract class CoreAssets : DefaultTask() {
 
 	@get:InputFile
 	@get:PathSensitive(PathSensitivity.NONE)
-	abstract val font: RegularFileProperty
+	abstract val fontLicence: RegularFileProperty
+
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.NAME_ONLY)
+	abstract val fonts: ConfigurableFileCollection
 
 	@get:InputFile
 	@get:PathSensitive(PathSensitivity.NONE)
-	abstract val fontLicence: RegularFileProperty
+	abstract val subtitleFontLicence: RegularFileProperty
 
 	@get:OutputDirectory
 	abstract val outputDir: DirectoryProperty
@@ -204,11 +208,12 @@ abstract class CoreAssets : DefaultTask() {
 		files.sync {
 			into(outputDir)
 			from(themes)
-			from(font) { into("fonts") }
+			from(fonts) { into("fonts") }
 			from(fontLicence) {
 				into("licences")
 				rename { "Manrope-OFL.txt" }
 			}
+			from(subtitleFontLicence) { into("licences") }
 		}
 	}
 }
@@ -232,8 +237,12 @@ val buildBridge = tasks.register<BuildBridge>("buildBridge") {
 val coreAssets = tasks.register<CoreAssets>("coreAssets") {
 	val resources = rootProject.layout.projectDirectory.dir("core/Resources")
 	themes.set(resources.file("themes.json"))
-	font.set(resources.file("Fonts/Manrope.ttf"))
+	fonts.from(
+		resources.file("Fonts/Manrope.ttf"),
+		listOf("Regular", "Italic", "Bold", "BoldItalic").map { resources.file("Fonts/AtkinsonHyperlegible-$it.ttf") },
+	)
 	fontLicence.set(resources.file("Fonts/OFL.txt"))
+	subtitleFontLicence.set(resources.file("Fonts/AtkinsonHyperlegible-OFL.txt"))
 	outputDir.set(layout.buildDirectory.dir("generated/core/assets"))
 }
 

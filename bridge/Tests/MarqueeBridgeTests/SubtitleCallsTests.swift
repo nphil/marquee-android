@@ -97,6 +97,43 @@ import Testing
         #expect(cue.words(in: .line).map(\.atMs) == [0, 0, 1_100, 1_100])
     }
 
+    @Test func aPresetIsSavedAppliedAndGivenBackInTheStoredForm() async throws {
+        // What an older version of the app stored: Outline in cyan.
+        let old = #"{"preset":"Outline","colour":"Cyan","opacity":100,"edge":"Outline","box":false,"softens":false}"#
+        let before = try await style(look: old)
+        #expect(before["selection"] as? String == "custom" && before["offersSave"] as? Bool == true)
+        let name = try #require(before["suggestedName"] as? String)
+
+        let saved = try await style(from: before, ["kind": "save", "name": name])
+        let id = try #require(saved["selected"] as? String)
+        #expect(saved["selection"] as? String == "saved" && saved["title"] as? String == name)
+        #expect(saved["offersSave"] as? Bool == false)
+
+        let builtIn = try await style(from: saved, ["kind": "builtIn", "id": "netflix"])
+        #expect(builtIn["selection"] as? String == "builtIn" && builtIn["selected"] as? String == "netflix")
+        let again = try await style(from: builtIn, ["kind": "saved", "id": id])
+        #expect(again["selected"] as? String == id && (again["look"] as? [String: Any])?["colour"] as? String == "cyan")
+
+        let taken = try await style(from: again, ["kind": "save", "name": name.uppercased()])
+        let problem = try #require(taken["problem"] as? [String: Any])
+        #expect(problem["kind"] as? String == "taken" && problem["taken"] as? String == id)
+        #expect((taken["presets"] as? [Any])?.count == 1)
+
+        let deleted = try await style(from: again, ["kind": "delete", "id": id])
+        #expect((deleted["presets"] as? [Any])?.isEmpty == true && deleted["selection"] as? String == "custom")
+    }
+
+    private func style(look: String? = nil, presets: String? = nil, _ action: [String: Any]? = nil) async throws -> [String: Any] {
+        var fields: [String: Any] = ["stored": ["look": look, "presets": presets].compactMapValues { $0 }]
+        fields["action"] = action
+        let server = Server()
+        return try await subtitle("style", fields, in: services(server), on: server)
+    }
+
+    private func style(from reply: [String: Any], _ action: [String: Any]) async throws -> [String: Any] {
+        try await style(look: reply["storedLook"] as? String, presets: reply["storedPresets"] as? String, action)
+    }
+
     private static let plex = PlexServer(
         name: "Fixture", clientIdentifier: "machine-test", accessToken: "fixture-only",
         connections: [PlexConnection(uri: URL(string: "https://plex.example.test")!, isLocal: true)]

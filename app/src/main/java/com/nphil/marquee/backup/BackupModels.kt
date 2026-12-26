@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -96,6 +97,8 @@ internal data class BackupPayload(
 	val appVersion: String,
 	val entries: List<BackupEntry> = emptyList(),
 	val integrations: Map<String, BackupIntegration> = emptyMap(),
+	/** Each profile's own subtitle presets by its Plex uuid, which either platform can apply too. */
+	val subtitlePresets: Map<String, JsonObject> = emptyMap(),
 )
 
 /** A line of the restore review: a kind of setting in words, never a value. */

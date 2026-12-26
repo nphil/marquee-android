@@ -29,6 +29,8 @@ internal class MRayFrame(
 	val upright: Boolean,
 	/** The film picture, where M-Ray's face boxes are measured. */
 	val film: Rect,
+	/** The player's picture while M-Ray is not up: in the middle of the window, a letterbox in the file included. */
+	val resting: Rect,
 	/** How far the picture moves up from the middle of the window; 0 unless [upright]. */
 	val lift: Float,
 )
@@ -76,18 +78,19 @@ internal fun mrayFrame(
 	val whole = Rect(0f, 0f, window.width, window.height)
 	val fitted = whole.fit(shape)
 	val upright = window.height > window.width && fitted.height <= window.height * UPRIGHT_PICTURE
-	val drawn = when {
-		upright || aspect == PlayerAspect.Fit -> fitted
-		aspect == PlayerAspect.Fill -> whole.cover(shape)
+	val resting = when (aspect) {
+		PlayerAspect.Fit -> fitted
+		PlayerAspect.Fill -> whole.cover(shape)
 		else -> whole
 	}
+	val drawn = if (upright) fitted else resting
 	val lift = if (upright) drawn.top - (safe.top + TITLE_ROW * fontScale.coerceAtLeast(1f)) else 0f
 	// The server leaves out bars that are part of the file, so its picture can be smaller than the player's.
 	val film = drawn.translate(0f, -lift).let { on ->
 		val inner = frame?.takeIf { known && aspect != PlayerAspect.Stretch }?.ratio(pixel)
 		if (inner == null) on else on.fit(inner)
 	}
-	return MRayFrame(window, safe, tablet, upright, film, lift)
+	return MRayFrame(window, safe, tablet, upright, film, resting, lift)
 }
 
 private fun MRaySize.ratio(pixel: Float): Float? = if (width > 0 && height > 0) (width * pixel / height).toFloat() else null

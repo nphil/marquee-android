@@ -91,7 +91,8 @@ internal object BackupScope {
 	fun profileOf(key: String): String? = when {
 		key.startsWith("playback.") -> key.removePrefix("playback.").substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
 		key.startsWith("posters.") -> key.removePrefix("posters.").substringAfter('.', "").takeIf { it.isNotEmpty() }
-		key.startsWith("subtitles.") && key.endsWith(".look") -> key.removePrefix("subtitles.").removeSuffix(".look").takeIf { it.isNotEmpty() }
+		key.startsWith("subtitles.") && (key.endsWith(".look") || key.endsWith(PRESETS)) ->
+			key.removePrefix("subtitles.").substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
 		key.startsWith("home.layout.") -> key.removePrefix("home.layout.").takeIf { it.isNotEmpty() }
 		key.startsWith("home.rewatchDismissed.") -> key.removePrefix("home.rewatchDismissed.").takeIf { it.isNotEmpty() }
 		key.startsWith("library.hidden.") -> key.removePrefix("library.hidden.").takeIf { it.isNotEmpty() }
@@ -165,6 +166,17 @@ internal object BackupScope {
 		}
 		return found
 	}
+
+	/** Each profile's subtitle presets in [entries], in Core's form, which both platforms read. */
+	fun subtitlePresetsFrom(entries: List<BackupEntry>): Map<String, JsonObject> = entries.mapNotNull { entry ->
+		if (entry.store != SETTINGS || !entry.key.endsWith(PRESETS)) return@mapNotNull null
+		val profile = profileOf(entry.key) ?: return@mapNotNull null
+		entry.string()?.let(::parseObject)?.let { profile to it }
+	}.toMap()
+
+	/** The entries an iPhone's subtitle presets come to on Android. */
+	fun subtitleEntriesFrom(presets: Map<String, JsonObject>): List<BackupEntry> =
+		presets.mapNotNull { (profile, saved) -> entry(SETTINGS, "subtitles.$profile$PRESETS", saved.toString()) }
 
 	/** The entries an iPhone's integrations come to on Android. */
 	fun entriesFrom(integrations: Map<String, BackupIntegration>): List<BackupEntry> {
@@ -244,6 +256,9 @@ internal object BackupScope {
 		const val MDBLIST = "mdblist"
 		const val DIAGNOSTICS = "diagnostics"
 	}
+
+	/** Ends the key of a profile's subtitle presets. */
+	private const val PRESETS = ".presets"
 
 	private const val DIAGNOSTICS_ITEM = "Diagnostic Logs"
 

@@ -1,39 +1,36 @@
 package com.nphil.marquee.data
 
-import androidx.datastore.preferences.core.mutablePreferencesOf
-import androidx.datastore.preferences.core.stringPreferencesKey
+import com.nphil.marquee.core.CoreJson
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleLookTest {
 	@Test
-	fun blendIsTheDefaultAndHoldsWhiteJustUnderFullBrightness() {
-		assertEquals(SubtitleLook(), SubtitleLook.of(SubtitlePreset.Blend))
-		// White lifted to 0.94 (240) at 90 % (229), against Apple TV's plain white at full strength.
-		assertEquals(0xE5F0F0F0.toInt(), SubtitleLook().textArgb)
-		assertEquals(0xFFFFFFFF.toInt(), SubtitleLook.of(SubtitlePreset.AppleTV).textArgb)
+	fun softenHoldsWhiteJustUnderFullBrightness() {
+		assertEquals(0xFFF0F0F0.toInt(), SubtitleLook().textArgb)
+		assertEquals(0xFFFFFFFF.toInt(), SubtitleLook(blendsWithVideo = false).textArgb)
+		assertEquals(0xBF000000.toInt(), SubtitleLook().boxArgb)
 	}
 
+	/** Core reads a setting it cannot find or does not know as its default, so a wrong name would lose a choice quietly. */
 	@Test
-	fun aPresetIsOnlyTickedWhileNothingIsChangedFromIt() {
-		SubtitlePreset.entries.forEach { assertTrue(SubtitleLook.of(it, SubtitleReveal.Line).isPreset) }
-		assertFalse(SubtitleLook.of(SubtitlePreset.Netflix).copy(size = 130).isPreset)
-		// Keeping the file's styling is off until asked for, and is no change to a preset.
-		assertFalse(SubtitleLook().keepsFileStyling)
-		assertTrue(SubtitleLook().copy(keepsFileStyling = true).isPreset)
-	}
-
-	@Test
-	fun aLookIsKeptPerProfileAndAnUnreadableOneFallsBackToBlend() {
-		val prefs = mutablePreferencesOf()
-		val chosen = SubtitleLook.of(SubtitlePreset.LargePrint, SubtitleReveal.Word).copy(colour = SubtitleColour.Cyan)
-		prefs.setSubtitleLook("a", chosen)
-		assertEquals(chosen, prefs.subtitleLook("a"))
-		assertEquals(SubtitleLook(), prefs.subtitleLook("b"))
-		assertEquals(SubtitleLook(), prefs.subtitleLook(null))
-		prefs[stringPreferencesKey("subtitles.c.look")] = """{"preset":"Gone"}"""
-		assertEquals(SubtitleLook(), prefs.subtitleLook("c"))
+	fun everySettingIsWrittenUnderCoresNames() {
+		val look = SubtitleLook(
+			font = SubtitleFont.AvenirNext, colour = SubtitleColour.SoftWhite, edge = SubtitleEdge.DropShadow,
+			background = SubtitleBackground.LineBox, backgroundColour = SubtitleBoxColour.Slate, anchor = SubtitleAnchor.Top,
+			reveal = SubtitleReveal.Word, keepsFileStyling = true, savedPreset = "id",
+		)
+		val json = CoreJson.encodeToJsonElement(SubtitleLook.serializer(), look).jsonObject.mapValues { it.value.jsonPrimitive.content }
+		assertEquals(
+			mapOf(
+				"preset" to "blend", "font" to "avenirNext", "isBold" to "true", "size" to "100", "colour" to "softWhite", "opacity" to "90",
+				"edge" to "dropShadow", "edgeWidth" to "2", "background" to "lineBox", "backgroundColour" to "slate",
+				"backgroundOpacity" to "75", "cornerRadius" to "0", "padding" to "6", "anchor" to "top", "edgeDistance" to "100",
+				"lineSpacing" to "100", "blendsWithVideo" to "true", "reveal" to "word", "fileStyling" to "true", "savedPreset" to "id",
+			),
+			json,
+		)
 	}
 }

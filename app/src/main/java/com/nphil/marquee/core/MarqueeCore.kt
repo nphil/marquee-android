@@ -81,7 +81,8 @@ class MarqueeCore(private val identity: suspend () -> ClientIdentity) {
 		return send(method, params)
 	}
 
-	private suspend fun configure() {
+	/** Tells the bridge who this client is, once. Every call does it first. */
+	internal suspend fun configure() {
 		if (configured) return
 		setup.withLock {
 			if (configured) return

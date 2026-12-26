@@ -57,6 +57,17 @@ class BackupRestoreTest {
 	}
 
 	@Test
+	fun subtitlePresetsReachTheOtherPlatformsBackupAndComeBackFromIt() {
+		val saved = """{"version":1,"presets":[{"id":"1","name":"Night"}]}"""
+		val presets = BackupScope.subtitlePresetsFrom(listOf(setting("subtitles.kid.presets", saved), setting("subtitles.kid.look", "{}")))
+		assertEquals(setOf("kid"), presets.keys)
+
+		val plan = RestorePlan.of(BackupPayload("ios", "1", subtitlePresets = presets))
+		assertFalse(plan.replacesAll)
+		assertEquals(listOf(setting("subtitles.kid.presets", saved)), plan.writes)
+	}
+
+	@Test
 	fun secretsAreWrittenFirstAndNothingOutsideTheScopeIsTouched() {
 		val store = FakeStore(device)
 		val outside = BackupEntry("settings", "plex.clientIdentifier", kind = "string", value = kotlinx.serialization.json.JsonPrimitive("x"))

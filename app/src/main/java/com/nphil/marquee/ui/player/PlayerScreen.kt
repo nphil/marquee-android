@@ -26,12 +26,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LoadingIndicator
@@ -56,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -83,7 +80,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
 import com.nphil.marquee.cast.CastProvider
@@ -98,6 +94,7 @@ import com.nphil.marquee.core.PersonSubject
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.QualityPreset
 import com.nphil.marquee.core.titlesOf
+import com.nphil.marquee.data.SubtitleBackground
 import com.nphil.marquee.data.SubtitleLook
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
@@ -107,6 +104,7 @@ import com.nphil.marquee.playback.PlayerPhase
 import com.nphil.marquee.ui.cast.CastChooser
 import com.nphil.marquee.ui.cast.LookForCastDevices
 import com.nphil.marquee.ui.person.PersonOverPlayer
+import com.nphil.marquee.ui.subtitles.rememberSubtitleStyleEditor
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
 import java.util.Locale
@@ -260,16 +258,20 @@ internal fun PlayerScreen(
 	var bufferedMs by remember { mutableLongStateOf(0L) }
 	val sleep = rememberSaveable(saver = SleepTimer.Saver) { SleepTimer() }
 	val profile by remember(container) { container.session.state.map { it.user?.uuid }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-	val look by remember(container, profile) { container.settings.subtitleLook(profile) }.collectAsStateWithLifecycle(SubtitleLook())
+	val subtitles = rememberSubtitleStyleEditor(container, profile)
+	val look = subtitles.style.look
 	LaunchedEffect(model, look.reveal) { model.tracks.setReveal(look.reveal) }
-	val sample = remember { listOf(Cue.Builder().setText("Subtitles look like this").build()) }
+	val sample = remember { listOf(Cue.Builder().setText("This is how subtitles will look.").build()) }
 	val focus = remember { FocusRequester() }
 	val lastPages = remember { arrayOf(listOf(TracksPage.Subtitles)) }
-	if (pages.isNotEmpty()) lastPages[0] = pages
 	val panelOpen = pages.isNotEmpty()
 	// A narrow screen has no room beside the picture for the episodes: they come up from the bottom instead.
 	val wide = LocalConfiguration.current.screenWidthDp.dp >= WIDE
 	val episodesSheet = !wide && pages.lastOrNull() == TracksPage.Episodes
+	val styling = pages.lastOrNull() == TracksPage.Style
+	val styleSheet = !wide && styling
+	val sidePanel = panelOpen && !episodesSheet && !styleSheet
+	if (sidePanel) lastPages[0] = pages
 	val menuOpen = panelOpen || choosingCast
 
 	val drawsHere = !container.glasses.drawsPicture
@@ -553,7 +555,7 @@ internal fun PlayerScreen(
 		}
 		pages = emptyList()
 	}
-	val chromeOn = (shown || scrub.active) && !locked && !pip.active && full && !tuning && !mrayUp
+	val chromeOn = (shown || scrub.active) && !locked && !pip.active && full && !tuning && !mrayUp && !styling
 	val barOn = chromeOn || mrayUp
 	// The bar's position is read from the player only while the bar is on screen.
 	LaunchedEffect(model, barOn) {
@@ -577,7 +579,8 @@ internal fun PlayerScreen(
 	// full screen. Everything over it is laid out at the window's size and cut by the frame, so the controls never
 	// squeeze. A video's letterbox is black on every theme (the frame paints it): the theme's canvas would frame it in
 	// light on a light one.
-	val upright = mrayUp && mrayFrame.upright
+	val upright = (mrayUp || styleSheet) && mrayFrame.upright
+	val sheetHeight = if (mrayFrame.upright) (mrayFrame.window.height - mrayFrame.film.bottom).dp - Space.s2 else mrayFrame.window.height.dp * STYLE_SHEET
 	val lift = animateFloatAsState(if (upright) mrayFrame.lift else 0f, glide(), label = "picture lift")
 	if (engine != null && !container.glasses.drawsPicture) Video(
 		engine, if (upright) PlayerAspect.Fit else aspect, keepScreenOn = playing && full, pip = pip, dock = dock, lift = lift,
@@ -597,13 +600,16 @@ internal fun PlayerScreen(
 			CaptionView(
 				cues = when {
 					mrayUp && !upright && captionRoom == null -> emptyList()
-					pages.lastOrNull() == TracksPage.Style && model.tracks.cues.isEmpty() -> sample
+					styling && model.tracks.cues.isEmpty() -> sample
 					else -> model.tracks.cues
 				},
 				look = look,
-				controlsUp = chromeOn || (mrayUp && !upright),
-				modifier = if (upright) Modifier.within(mrayFrame.film) else Modifier.fillMaxSize(),
-				clearance = captionRoom.takeIf { mrayUp } ?: CHROME_BOTTOM_CLEARANCE,
+				controlsUp = chromeOn || ((mrayUp || styleSheet) && !upright),
+				modifier = Modifier.fillMaxSize().offset { IntOffset(0, -lift.value.dp.roundToPx()) },
+				picture = if (upright) mrayFrame.film.translate(0f, mrayFrame.lift) else mrayFrame.resting,
+				// The style page beside the picture leaves the rest of it to the lines, which stand where they always will.
+				covered = if (styling && wide) PANEL_WIDTH else 0.dp,
+				clearance = if (styleSheet) sheetHeight else captionRoom.takeIf { mrayUp } ?: CHROME_BOTTOM_CLEARANCE,
 			)
 			if (!pip.active && full) {
 				Box(Modifier.fillMaxSize().pointerInput(picture) { detectPictureGestures(picture) })
@@ -700,7 +706,7 @@ internal fun PlayerScreen(
 					),
 					scrub = scrub,
 					previews = model.previews,
-					captionHeight = captionHeight(model.tracks.cues, look, mrayFrame.window.height),
+					captionHeight = captionHeight(model.tracks.cues, look, mrayFrame.resting.height.coerceAtMost(mrayFrame.window.height)),
 					onCaptions = { captionRoom = it },
 				)
 			}
@@ -782,16 +788,15 @@ internal fun PlayerScreen(
 				Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { pages = emptyList() }) })
 			}
 			AnimatedVisibility(
-				visible = panelOpen && !episodesSheet,
+				visible = sidePanel,
 				modifier = Modifier.align(Alignment.CenterEnd),
 				enter = fadeIn(motion.defaultEffectsSpec()) + slideInHorizontally(motion.defaultSpatialSpec<IntOffset>()) { it / 3 },
 				exit = fadeOut(motion.fastEffectsSpec()) + slideOutHorizontally(motion.fastSpatialSpec<IntOffset>()) { it / 3 },
 			) {
 				TracksPanel(
 					model = model,
-					look = look,
-					onLook = { change -> profile?.let { id -> container.scope.launch { container.settings.updateSubtitleLook(id, change) } } },
-					pages = pages.ifEmpty { lastPages[0] },
+					subtitles = subtitles,
+					pages = if (sidePanel) pages else lastPages[0],
 					aspect = aspect,
 					onAspect = { changeAspect(it) },
 					sleep = sleep,
@@ -811,6 +816,19 @@ internal fun PlayerScreen(
 				exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec<IntOffset>()) { it / 3 },
 			) {
 				EpisodeSheet(model, onClose = { pages = emptyList() }, onTouch = { panelTouched = SystemClock.elapsedRealtime() })
+			}
+			AnimatedVisibility(
+				visible = styleSheet,
+				modifier = Modifier.align(Alignment.BottomCenter),
+				enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec<IntOffset>()) { it / 3 },
+				exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.fastSpatialSpec<IntOffset>()) { it / 3 },
+			) {
+				StyleSheet(
+					subtitles, sheetHeight,
+					onBack = if (pages.size > 1) ({ pages = pages.dropLast(1) }) else null,
+					onClose = { pages = emptyList() },
+					onTouch = { panelTouched = SystemClock.elapsedRealtime() },
+				)
 			}
 			if (locked) {
 				UnlockPill(unlockStamp, onUnlock = { unlock() }, modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(Space.s4))
@@ -863,15 +881,16 @@ private fun Video(engine: ExoPlayer, aspect: PlayerAspect, keepScreenOn: Boolean
 	)
 }
 
-/** Exactly over [film], in dp of the window. */
-private fun Modifier.within(film: Rect) = absoluteOffset(film.left.dp, film.top.dp).size(film.width.dp, film.height.dp)
-
-/** About how much of the window the subtitle lines take, in dp; pictures of text count as two lines. */
+/** About how much of a picture this high the subtitle lines take, in dp; pictures of text count as two lines. */
 @OptIn(UnstableApi::class)
-private fun captionHeight(cues: List<Cue>, look: SubtitleLook, window: Float): Float {
+private fun captionHeight(cues: List<Cue>, look: SubtitleLook, picture: Float): Float {
 	val lines = cues.sumOf { cue -> cue.text?.let { text -> text.count { it == '\n' } + 1 } ?: 2 }
-	return lines * CAPTION_LINE * SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * look.size / 100f * window
+	val box = if (look.background == SubtitleBackground.None) 0f else look.padding / SUBTITLE_PICTURE
+	return lines * (CAPTION_LINE * SUBTITLE_TEXT * look.size / 100f + box) * picture
 }
+
+/** The style page's part of a narrow window whose picture has no room of its own above it. */
+private const val STYLE_SHEET = 0.55f
 
 private const val CAPTION_LINE = 1.3f
 

@@ -17,14 +17,17 @@ internal interface BackupStore {
 internal class RestorePlan(val writes: List<BackupEntry>, val replacesAll: Boolean) {
 	companion object {
 		/**
-		 * An Android backup replaces everything in scope. An iPhone's carries only its integrations, which are
-		 * written over the ones here, and nothing else on this device changes.
+		 * An Android backup replaces everything in scope. An iPhone's carries its integrations and each
+		 * profile's subtitle presets, which are written over the ones here, and nothing else on this device changes.
 		 */
 		fun of(payload: BackupPayload): RestorePlan =
 			if (payload.platform == BackupPlatform.ANDROID) {
 				RestorePlan(payload.entries.filter(BackupScope::covers), replacesAll = true)
 			} else {
-				RestorePlan(BackupScope.entriesFrom(payload.integrations), replacesAll = false)
+				RestorePlan(
+					BackupScope.entriesFrom(payload.integrations) + BackupScope.subtitleEntriesFrom(payload.subtitlePresets),
+					replacesAll = false,
+				)
 			}
 	}
 }

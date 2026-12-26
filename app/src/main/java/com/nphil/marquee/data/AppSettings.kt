@@ -62,13 +62,6 @@ class AppSettings(context: Context) : BrowsePreferences, MarkStore {
 		store.edit { prefs -> prefs.setPlaybackPrefs(profile, change(prefs.playbackPrefs(profile))) }
 	}
 
-	/** How subtitles look for a Home profile (the player's Subtitle Style); the Blend look for one that never chose. */
-	fun subtitleLook(profile: String?): Flow<SubtitleLook> = store.data.map { it.subtitleLook(profile) }.distinctUntilChanged()
-
-	suspend fun updateSubtitleLook(profile: String, change: (SubtitleLook) -> SubtitleLook) {
-		store.edit { prefs -> prefs.setSubtitleLook(profile, change(prefs.subtitleLook(profile))) }
-	}
-
 	/** SpeechDock is off while there is no service address on this device. */
 	internal val speechDockAddress: Flow<String?> = store.data.map { it[SPEECH_DOCK] }.distinctUntilChanged()
 

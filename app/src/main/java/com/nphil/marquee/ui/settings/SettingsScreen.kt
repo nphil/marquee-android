@@ -52,6 +52,7 @@ import com.nphil.marquee.ui.diagnostics.DiagnosticLogsPage
 import com.nphil.marquee.ui.downloads.DownloadSettingsPage
 import com.nphil.marquee.ui.profiles.ProfilesPage
 import com.nphil.marquee.ui.servers.ServerList
+import com.nphil.marquee.ui.subtitles.SubtitleStylePage
 import com.nphil.marquee.ui.theme.ThemeChoice
 import com.nphil.marquee.ui.theme.ThemeMode
 import com.nphil.marquee.ui.theme.Themes
@@ -71,6 +72,7 @@ enum class SettingsPage(val title: String) {
 	FavoriteLibraries("Favorite Libraries"),
 	UnderPosters("Under Posters"),
 	VideoPlayback("Video & Playback"),
+	SubtitleStyle("Subtitle Style"),
 	Downloads("Saved"),
 	Seerr("Seerr"),
 	Bazarr("Bazarr"),
@@ -181,6 +183,7 @@ private fun SettingsList(
 	val link by container.link.state.collectAsStateWithLifecycle()
 	val linkSummary = if (!link.enabled) "Off" else if (link.phones.isEmpty()) "On" else "${link.phones.size} linked"
 	val profile = state.user?.uuid.orEmpty()
+	val subtitleStyle by remember(container, profile) { container.subtitleStyles.style(profile) }.collectAsStateWithLifecycle(null)
 	val hidden by remember(profile) { container.browse.preferences.hiddenLibraries(profile) }.collectAsStateWithLifecycle(emptySet())
 	val seerrSummary = when {
 		seerr.enabled -> "On"
@@ -247,13 +250,19 @@ private fun SettingsList(
 			}
 			item(key = "playback") { Heading("Playback") }
 			item(key = "videoPlayback") {
-				PageRow(0, 2, SettingsPage.VideoPlayback, selected, onOpen) {
+				PageRow(0, 3, SettingsPage.VideoPlayback, selected, onOpen) {
 					IconBadge(R.drawable.ic_movie)
 					Labels("Video & Playback", playbackSummary)
 				}
 			}
+			item(key = "subtitleStyle") {
+				PageRow(1, 3, SettingsPage.SubtitleStyle, selected, onOpen) {
+					IconBadge(R.drawable.ic_closed_caption)
+					Labels(SettingsPage.SubtitleStyle.title, subtitleStyle?.title.orEmpty())
+				}
+			}
 			item(key = "downloads") {
-				PageRow(1, 2, SettingsPage.Downloads, selected, onOpen) {
+				PageRow(2, 3, SettingsPage.Downloads, selected, onOpen) {
 					IconBadge(R.drawable.ic_mobile_arrow_down)
 					Labels(SettingsPage.Downloads.title, "Titles kept on this ${deviceWord()}")
 				}
@@ -366,7 +375,7 @@ private fun SettingsList(
 			item(key = "licences") {
 				PageRow(1, 2, SettingsPage.Licences, selected, onOpen) {
 					IconBadge(R.drawable.ic_description)
-					Labels("Licences", "Manrope, FFmpeg")
+					Labels("Licences", "Fonts, FFmpeg")
 				}
 			}
 			item(key = "signOut") {
@@ -456,6 +465,10 @@ private fun SettingsDetail(
 			}
 			SettingsPage.DiagnosticLogs -> DiagnosticLogsPage(padding.plusInset())
 			SettingsPage.VideoPlayback -> VideoPlaybackPage(padding.plusInset())
+			SettingsPage.SubtitleStyle -> {
+				val profile by session.state.collectAsStateWithLifecycle()
+				SubtitleStylePage(LocalContext.current.container, profile.user?.uuid, padding.plusInset())
+			}
 			SettingsPage.Downloads -> DownloadSettingsPage(LocalContext.current.container.downloads, padding.plusInset(), onDownloads)
 			SettingsPage.Seerr -> SeerrPage(padding.plusInset())
 			SettingsPage.Bazarr -> SubtitleServicePage(SubtitleService.Bazarr, padding.plusInset())

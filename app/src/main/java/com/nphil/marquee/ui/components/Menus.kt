@@ -66,11 +66,12 @@ internal fun MenuChoice(
 
 /** One place or action of a menu: it opens or happens when tapped, so no check goes beside it. */
 @Composable
-internal fun MenuEntry(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MenuEntry(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
 	DropdownMenuItem(
-		text = { Text(text, style = MaterialTheme.typography.bodyLarge, color = lucent.ink) },
+		text = { Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) lucent.ink else lucent.ink3) },
 		onClick = onClick,
 		modifier = modifier,
-		leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = lucent.ink2) },
+		enabled = enabled,
+		leadingIcon = { Icon(painterResource(icon), contentDescription = null, tint = if (enabled) lucent.ink2 else lucent.ink3) },
 	)
 }

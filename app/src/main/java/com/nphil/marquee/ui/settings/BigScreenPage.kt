@@ -40,10 +40,10 @@ internal fun BigScreenPage(padding: PaddingValues) {
 		item { SettingsSwitchRow(0, 1, "Big Screen", prefs.enabled, enabled = true, onChange = glasses::setEnabled) }
 		if (prefs.enabled) {
 			item {
-				ChoiceRow("When a Display Connects", prefs.use, BigScreenUse.entries, { it.title }, 0, 2, glasses::setUse)
+				ChoiceRow("When a Display Connects", prefs.use, BigScreenUse.entries, { it.title }, 0, 2, onChange = glasses::setUse)
 			}
 			item {
-				ChoiceRow("Display Type", glasses.shownKind, DisplayKind.entries, { it.title }, 1, 2, glasses::chooseKind)
+				ChoiceRow("Display Type", glasses.shownKind, DisplayKind.entries, { it.title }, 1, 2, onChange = glasses::chooseKind)
 			}
 		}
 		item {

@@ -48,9 +48,13 @@ core/       git submodule: nphil/marquee-ios, pinned; MarqueeCore and the shared
   stream). Passthrough to a receiver stays Media3's own where one
   is attached. Subtitles: SRT sidecars
   as on iPhone, a cue starting `{\an8}` at the top, and the file's own text tracks; which audio and
-  subtitle play is Core's `TrackRules`. The app draws the lines itself (Media3's `SubtitleView` over the
-  picture, the player's own one hidden) in the profile's subtitle style; a file's own font sizes never
-  override it. The server never burns a subtitle in for this player: picture subtitles (PGS,
+  subtitle play is Core's `TrackRules`. The app draws the lines itself (`CaptionView`
+  over the picture, the player's own `SubtitleView` hidden) in the profile's subtitle style; a file's own font sizes
+  never override it. The style and the profile's named presets are Core's (`SubtitleStyle`, by the `subtitles.style*`
+  bridge calls), kept per profile by `SubtitleStyles`. One page (`ui/subtitles/`) sets them in Settings, over a
+  sample picture, and in the player, over the film: a side panel on a wide window, a bottom sheet with the picture
+  lifted above it on a narrow one. Atkinson Hyperlegible and Nunito stand in for the iPhone's Legible and Rounded;
+  Avenir Next is listed only when a preset from an iPhone uses it. The server never burns a subtitle in for this player: picture subtitles (PGS,
   VobSub) are listed as not shown on the tablet. VideoEngine's on-device remux is not used: Android
   needs no repackaging.
 - **UI.** Compose with Material 3 Expressive. `NavigationSuiteScaffold` gives a rail on tablets and a bar
@@ -270,8 +274,8 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
   client identifier, Seerr's session, linked phones and caches are not in it; anything added later is in until
   listed out in `BackupScope`.
 - Restore is all or nothing: every value is checked first, secrets are written first, and a failure puts back
-  what was touched. An iPhone's backup applies only its integrations, and an Android backup is read by an
-  iPhone the same way. A restore ends with Close Marquee, because running models hold the old values.
+  what was touched. An iPhone's backup applies only its integrations and subtitle presets, and an Android
+  backup is read by an iPhone the same way. A restore ends with Close Marquee, because running models hold the old values.
 - The sealing key is in the Keystore and does not leave the device, so a backup opens elsewhere, or on an
   iPhone, only with the recovery passphrase (12–256 characters). Automatic backup cannot be turned on without
   one, and removing it stops automatic backup.

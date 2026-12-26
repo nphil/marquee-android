@@ -13,13 +13,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +43,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nphil.marquee.R
 import com.nphil.marquee.cast.CastProvider
@@ -44,19 +51,13 @@ import com.nphil.marquee.core.DELIVERY_BURNED_IN
 import com.nphil.marquee.core.DELIVERY_IN_STREAM
 import com.nphil.marquee.core.DELIVERY_SIDECAR
 import com.nphil.marquee.core.SubtitlePick
-import com.nphil.marquee.data.SubtitleColour
-import com.nphil.marquee.data.SubtitleEdge
-import com.nphil.marquee.data.SubtitleFont
-import com.nphil.marquee.data.SubtitleLook
-import com.nphil.marquee.data.SubtitlePreset
-import com.nphil.marquee.data.SubtitleReveal
 import com.nphil.marquee.playback.PlayerModel
-import com.nphil.marquee.ui.components.ChoiceRow
 import com.nphil.marquee.ui.components.GroupGap
 import com.nphil.marquee.ui.components.GroupRow
 import com.nphil.marquee.ui.settings.SettingsActionRow
 import com.nphil.marquee.ui.settings.SettingsFootnote
-import com.nphil.marquee.ui.settings.SettingsSwitchRow
+import com.nphil.marquee.ui.subtitles.SubtitleStyleControls
+import com.nphil.marquee.ui.subtitles.SubtitleStyleEditor
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
@@ -68,7 +69,7 @@ internal const val PANEL_DWELL_MS = 30_000L
 internal const val DRAG_FADE_MS = 200
 internal const val QUICK_FADE_MS = 90
 
-private val PANEL_WIDTH = 380.dp
+internal val PANEL_WIDTH = 380.dp
 
 /** The pages of the player's side panel. */
 internal enum class TracksPage(val title: String) {
@@ -98,8 +99,7 @@ internal enum class TracksPage(val title: String) {
 @Composable
 internal fun TracksPanel(
 	model: PlayerModel,
-	look: SubtitleLook,
-	onLook: ((SubtitleLook) -> SubtitleLook) -> Unit,
+	subtitles: SubtitleStyleEditor,
 	pages: List<TracksPage>,
 	aspect: PlayerAspect,
 	onAspect: (PlayerAspect) -> Unit,
@@ -131,16 +131,19 @@ internal fun TracksPanel(
 				transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
 				label = "panel page",
 			) { shown ->
-				// The episodes are a list that scrolls on its own, which a scrolling column cannot hold.
+				// The episodes and the subtitle style are lists that scroll on their own, which a scrolling column cannot hold.
 				if (shown == TracksPage.Episodes) {
 					EpisodesPage(model, EpisodeLayout.Side, onClose, Modifier.fillMaxSize())
 					return@AnimatedContent
 				}
+				if (shown == TracksPage.Style) {
+					SubtitleStyleControls(subtitles, Modifier.fillMaxSize(), inset = 0.dp, bottom = 0.dp, onTouch = onTouch)
+					return@AnimatedContent
+				}
 				Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 					when (shown) {
-						TracksPage.Subtitles -> SubtitlesPage(model, look, onPush, onClose)
+						TracksPage.Subtitles -> SubtitlesPage(model, subtitles.style.title, onPush, onClose)
 						TracksPage.Audio -> AudioPage(model)
-						TracksPage.Style -> StylePage(look, onLook)
 						TracksPage.Advanced -> AdvancedPage(model, onClose)
 						TracksPage.More -> MorePage(model, pip, aspect, sleep, onPush, onClose)
 						TracksPage.Quality -> QualityPage(model)
@@ -150,11 +153,31 @@ internal fun TracksPanel(
 						TracksPage.Chapters -> ChaptersPage(model, onClose)
 						TracksPage.Sleep -> SleepPage(model, sleep)
 						TracksPage.Info -> PlaybackInfoPage(model)
-						TracksPage.Episodes -> Unit
+						TracksPage.Episodes, TracksPage.Style -> Unit
 					}
 				}
 			}
 		}
+	}
+}
+
+/**
+ * The subtitle style over the bottom of a narrow window, with the picture in view above it: a sheet [height] high. The
+ * colours are the app's theme, as on the side panel. [onTouch] hears every touch on it, for the panel's dwell.
+ */
+@Composable
+internal fun StyleSheet(editor: SubtitleStyleEditor, height: Dp, onBack: (() -> Unit)?, onClose: () -> Unit, onTouch: () -> Unit) {
+	Column(
+		Modifier
+			.fillMaxWidth()
+			.height(height)
+			.background(lucent.canvas, RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
+			.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+			.padding(top = Space.s2)
+			.watchesTouch(onTouch),
+	) {
+		Box(Modifier.padding(horizontal = Space.s3)) { Header(TracksPage.Style, onBack, onClose) }
+		SubtitleStyleControls(editor, Modifier.weight(1f).fillMaxWidth(), inset = Space.inset, bottom = 0.dp, onTouch = onTouch)
 	}
 }
 
@@ -185,7 +208,7 @@ private fun Header(page: TracksPage, onBack: (() -> Unit)?, onClose: () -> Unit)
 }
 
 @Composable
-private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, onPush: (TracksPage) -> Unit, onClose: () -> Unit) {
+private fun SubtitlesPage(model: PlayerModel, styleTitle: String, onPush: (TracksPage) -> Unit, onClose: () -> Unit) {
 	val tracks = model.tracks
 	val showing = tracks.lists.subtitles.firstOrNull { it.id == tracks.subtitleId }
 	val casting = model.castReceiver != null
@@ -221,7 +244,7 @@ private fun SubtitlesPage(model: PlayerModel, look: SubtitleLook, onPush: (Track
 		}
 	}
 	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-		NavRow(0, 2, "Subtitle Style", look.preset.title.takeIf { look.isPreset } ?: "Custom") { onPush(TracksPage.Style) }
+		NavRow(0, 2, "Subtitle Style", styleTitle) { onPush(TracksPage.Style) }
 		NavRow(1, 2, "Advanced", null) { onPush(TracksPage.Advanced) }
 	}
 }
@@ -269,39 +292,6 @@ private fun AdvancedPage(model: PlayerModel, onClose: () -> Unit) {
 			onClick = { model.findSubtitles(); onClose() },
 		)
 	}
-}
-
-@Composable
-private fun StylePage(look: SubtitleLook, onLook: ((SubtitleLook) -> SubtitleLook) -> Unit) {
-	val presets = SubtitlePreset.entries
-	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-		presets.forEachIndexed { index, preset ->
-			PickRow(index, presets.size, preset.title, selected = look.preset == preset && look.isPreset) {
-				onLook { SubtitleLook.of(preset, reveal = it.reveal).copy(keepsFileStyling = it.keepsFileStyling) }
-			}
-		}
-	}
-	Column(verticalArrangement = Arrangement.spacedBy(GroupGap)) {
-		ChoiceRow("Size", look.size, SubtitleLook.SIZES, { "$it%" }, 0, 7) { size -> onLook { it.copy(size = size) } }
-		ChoiceRow("Font", look.font, SubtitleFont.entries, { it.name }, 1, 7) { font -> onLook { it.copy(font = font) } }
-		ChoiceRow("Colour", look.colour, SubtitleColour.entries, { it.title }, 2, 7) { colour -> onLook { it.copy(colour = colour) } }
-		ChoiceRow("Edge", look.edge, SubtitleEdge.entries, { it.title() }, 3, 7) { edge -> onLook { it.copy(edge = edge) } }
-		SettingsSwitchRow(4, 7, "Bold", look.bold, enabled = true) { bold -> onLook { it.copy(bold = bold) } }
-		SettingsSwitchRow(5, 7, "Background", look.box, enabled = true) { box -> onLook { it.copy(box = box) } }
-		SettingsSwitchRow(6, 7, "Keep the File's Styling", look.keepsFileStyling, enabled = true) { keep ->
-			onLook { it.copy(keepsFileStyling = keep) }
-		}
-	}
-	ChoiceRow("Reveal as Spoken", look.reveal, SubtitleReveal.entries, { it.title }, 0, 1) { mode ->
-		onLook { it.copy(reveal = mode) }
-	}
-}
-
-private fun SubtitleEdge.title() = when (this) {
-	SubtitleEdge.None -> "None"
-	SubtitleEdge.Outline -> "Outline"
-	SubtitleEdge.DropShadow -> "Drop Shadow"
-	SubtitleEdge.SoftShadow -> "Soft Shadow"
 }
 
 /** A track row's second line, such as "Captions", or null with nothing to say. */

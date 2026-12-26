@@ -30,6 +30,7 @@ import com.nphil.marquee.data.MdbListStore
 import com.nphil.marquee.data.NzbGetStore
 import com.nphil.marquee.data.SecretStore
 import com.nphil.marquee.data.SubtitleServices
+import com.nphil.marquee.data.SubtitleStyles
 import com.nphil.marquee.data.YatteeStore
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagRequestLog
@@ -82,6 +83,7 @@ class AppContainer(
 	/** Requests: off until Settings › Integrations › Seerr turns it on. Its own secrets survive a Plex sign-out. */
 	val seerr = Seerr(core, settings, SecretStore(context, "seerr"), session, scope)
 	internal val subtitleServices = SubtitleServices(settings, SecretStore(context, "subtitle_services"), scope)
+	internal val subtitleStyles = SubtitleStyles(settings, core, scope)
 	internal val homeLabber = HomeLabberStore(SecretStore(context, "homelabber"), scope)
 
 	/** M-Ray, who is on screen while a title is paused: off until Settings › Integrations › M-Ray turns it on. */

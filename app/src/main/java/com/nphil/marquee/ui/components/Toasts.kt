@@ -145,7 +145,7 @@ fun ToastHost(center: ToastCenter, modifier: Modifier = Modifier, taken: Density
 }
 
 @Composable
-private fun ToastBar(toast: Toast, onUndo: () -> Unit) {
+internal fun ToastBar(toast: Toast, onUndo: () -> Unit) {
 	val shape = RoundedCornerShape(Radius.row)
 	Row(
 		modifier = Modifier

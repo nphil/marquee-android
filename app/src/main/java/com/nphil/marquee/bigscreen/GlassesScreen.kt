@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,6 +81,8 @@ import com.nphil.marquee.playback.PlayerModel
 import com.nphil.marquee.playback.PlayerPhase
 import com.nphil.marquee.ui.components.PlexArt
 import com.nphil.marquee.ui.player.CaptionView
+import com.nphil.marquee.ui.player.PlayerAspect
+import com.nphil.marquee.ui.player.rememberMRayFrame
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
 import com.nphil.marquee.ui.theme.ThemeChoice
@@ -556,11 +560,13 @@ private fun GlassesPlayerView(model: PlayerModel, navigator: GlassesNavigator, c
 		}
 	}
 	val profile by remember(container) { container.session.state.map { it.user?.uuid }.distinctUntilChanged() }.collectAsStateWithLifecycle(null)
-	val look by remember(container, profile) { container.settings.subtitleLook(profile) }.collectAsStateWithLifecycle(SubtitleLook())
+	val look by remember(container, profile) { container.subtitleStyles.look(profile) }.collectAsStateWithLifecycle(SubtitleLook())
 	LaunchedEffect(model, look.reveal) { model.tracks.setReveal(look.reveal) }
 	val scrubbed = navigator.scrubTime
 	val controls = chrome || scrubbed != null || !model.isPlaying || model.phase != PlayerPhase.Playing
-	Box(Modifier.fillMaxSize().background(if (layout.usesBlackCanvas) Color.Black else lucent.canvas)) {
+	var size by remember { mutableStateOf(IntSize.Zero) }
+	val frame = rememberMRayFrame(engine, null, PlayerAspect.Fit, size)
+	Box(Modifier.fillMaxSize().onSizeChanged { size = it }.background(if (layout.usesBlackCanvas) Color.Black else lucent.canvas)) {
 		if (engine != null) {
 			AndroidView(
 				factory = { context ->
@@ -575,7 +581,7 @@ private fun GlassesPlayerView(model: PlayerModel, navigator: GlassesNavigator, c
 				onRelease = { it.player = null },
 				modifier = Modifier.fillMaxSize(),
 			)
-			CaptionView(cues = model.tracks.cues, look = look, controlsUp = controls, modifier = Modifier.fillMaxSize())
+			CaptionView(cues = model.tracks.cues, look = look, controlsUp = controls, modifier = Modifier.fillMaxSize(), picture = frame.resting)
 		}
 		AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut()) {
 			PlayerOsd(model, positionMs, scrubbed, layout)

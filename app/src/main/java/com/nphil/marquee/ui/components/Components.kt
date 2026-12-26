@@ -26,6 +26,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -151,9 +153,18 @@ fun GroupRow(
 /** The gap between the rows of a group. */
 val GroupGap = 2.dp
 
-/** A row that shows its choice and opens a menu of the [options]. */
+/** A row that shows its choice and opens a menu of the [options], each in its own [optionStyle] when they have one. */
 @Composable
-fun <T> ChoiceRow(label: String, value: T, options: List<T>, title: (T) -> String, index: Int, count: Int, onChange: (T) -> Unit) {
+fun <T> ChoiceRow(
+	label: String,
+	value: T,
+	options: List<T>,
+	title: (T) -> String,
+	index: Int,
+	count: Int,
+	optionStyle: ((T) -> TextStyle)? = null,
+	onChange: (T) -> Unit,
+) {
 	var open by remember { mutableStateOf(false) }
 	GroupRow(index, count, onClick = { open = true }) {
 		Text(label, style = MaterialTheme.typography.titleMedium, color = lucent.ink, modifier = Modifier.weight(1f))
@@ -162,7 +173,7 @@ fun <T> ChoiceRow(label: String, value: T, options: List<T>, title: (T) -> Strin
 			DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 				options.forEach { option ->
 					DropdownMenuItem(
-						text = { Text(title(option)) },
+						text = { Text(title(option), style = LocalTextStyle.current.merge(optionStyle?.invoke(option))) },
 						onClick = {
 							open = false
 							onChange(option)

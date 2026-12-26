@@ -559,7 +559,10 @@ internal class BackupCenter(
 
 	private suspend fun snapshot(): BackupPayload = withContext(Dispatchers.IO) {
 		val entries = store.read().sortedBy { it.id }
-		BackupPayload(BackupPlatform.ANDROID, BuildConfig.VERSION_NAME, entries, BackupScope.integrationsFrom(entries))
+		BackupPayload(
+			BackupPlatform.ANDROID, BuildConfig.VERSION_NAME, entries,
+			BackupScope.integrationsFrom(entries), BackupScope.subtitlePresetsFrom(entries),
+		)
 	}
 
 	private suspend fun readFile(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
