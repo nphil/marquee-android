@@ -1,5 +1,8 @@
 package com.nphil.marquee.core
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -37,8 +40,8 @@ internal suspend fun MarqueeCore.discoverLibrary(
 internal suspend fun MarqueeCore.discoverTmdbId(server: PlexServer, remembered: String?, ratingKey: String): Int? =
 	call<TmdbIdentity>("discover.tmdb", serverParams(server, remembered) { put("ratingKey", ratingKey) }).tmdbId
 
-@kotlinx.serialization.Serializable
-internal class TmdbIdentity(@kotlinx.serialization.SerialName("tmdbID") val tmdbId: Int? = null)
+@Serializable
+internal class TmdbIdentity(@SerialName("tmdbID") val tmdbId: Int? = null)
 
 internal fun JsonObjectBuilder.putFilter(filter: DiscoverFilter) {
 	put("filter", CoreJson.encodeToJsonElement(DiscoverFilter.serializer(), filter))
@@ -67,5 +70,5 @@ internal suspend fun MarqueeCore.mdblistAccount(link: MdbListLink): MdbListAccou
 
 /** Drops the scores kept on this device. */
 internal suspend fun MarqueeCore.mdblistForget(link: MdbListLink) {
-	call<kotlinx.serialization.json.JsonObject>("mdblist.forget", link.params())
+	call<JsonObject>("mdblist.forget", link.params())
 }

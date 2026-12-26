@@ -47,7 +47,8 @@ class FakeReply(
  * The fixture rules of the iPhone app's `FakePlexRouter` (core/App/Testing/FakePlex.swift), minus SpeechDock's
  * alignment window and the Live TV time shift: what `core/UITests/FakePlex/README.md` says a request reads. Plain
  * Kotlin so a JVM test can check the rules. A router is one fake account's state: its writes and watch marks live
- * as long as it does, and the fixture files never change.
+ * as long as it does, and the fixture files never change. Seerr, Radarr, Sonarr, NZBGet and MDBList answer from the
+ * same fixtures under their own hosts.
  */
 class FakePlexRouter(private val fixtures: Fixtures) {
 	private val lock = Any()

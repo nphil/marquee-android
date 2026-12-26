@@ -3,11 +3,8 @@ package com.nphil.marquee.discover
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.TitleScores
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test

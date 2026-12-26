@@ -62,7 +62,7 @@ import com.nphil.marquee.ui.theme.lucent
 private enum class Field { Address, Key }
 
 /**
- * Settings › Integrations › Seerr: the switch that makes Requests exist, and under it, once on, where Seerr is and how
+ * Settings › Integrations › Seerr: the switch Discover needs, and under it, once on, where Seerr is and how
  * to sign in. The switch is always there to turn; what is typed is tested by itself, and Requests appears when the
  * test works.
  */

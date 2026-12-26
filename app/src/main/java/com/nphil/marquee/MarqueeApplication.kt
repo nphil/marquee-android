@@ -6,19 +6,19 @@ import android.os.Build
 import android.provider.Settings
 import coil3.ImageLoader
 import coil3.PlatformContext
-import coil3.disk.DiskCache
 import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import com.nphil.marquee.backup.AndroidBackupStore
+import com.nphil.marquee.backup.BackupCenter
+import com.nphil.marquee.bigscreen.GlassesCenter
 import com.nphil.marquee.browse.BrowseEnvironment
 import com.nphil.marquee.browse.SessionBrowseSource
 import com.nphil.marquee.browse.Snapshots
 import com.nphil.marquee.cast.Casting
-import com.nphil.marquee.backup.AndroidBackupStore
-import com.nphil.marquee.backup.BackupCenter
 import com.nphil.marquee.core.ArrKind
 import com.nphil.marquee.core.ClientIdentity
 import com.nphil.marquee.core.LibraryChanges
-import com.nphil.marquee.bigscreen.GlassesCenter
 import com.nphil.marquee.core.MarqueeCore
 import com.nphil.marquee.core.NativeCore
 import com.nphil.marquee.core.NativeTransport
@@ -33,16 +33,16 @@ import com.nphil.marquee.data.SubtitleServices
 import com.nphil.marquee.data.YatteeStore
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagRequestLog
+import com.nphil.marquee.discover.Discover
+import com.nphil.marquee.discover.DiscoverFeedback
+import com.nphil.marquee.discover.RequestWatch
+import com.nphil.marquee.discover.ScoreShelf
 import com.nphil.marquee.downloads.Downloads
 import com.nphil.marquee.link.LinkedPhones
 import com.nphil.marquee.live.LiveTv
 import com.nphil.marquee.playback.PlaybackCoordinator
 import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
-import com.nphil.marquee.discover.Discover
-import com.nphil.marquee.discover.DiscoverFeedback
-import com.nphil.marquee.discover.RequestWatch
-import com.nphil.marquee.discover.ScoreShelf
 import com.nphil.marquee.session.AppSession
 import com.nphil.marquee.session.watchNetworkChanges
 import com.nphil.marquee.tvremote.TvRemote
@@ -171,13 +171,6 @@ class AppContainer(
 		scope.launch { Snapshots.forgetWhenLeft(session, core, browse.snapshots) }
 	}
 
-	private companion object {
-		const val SCORES_TOGETHER = 50
-
-		/** Without MDBList each title is a request of its own to Seerr. */
-		const val SCORES_ALONE = 8
-	}
-
 	/** What this tablet tells Plex about itself, made once. */
 	suspend fun clientIdentity(): ClientIdentity = identityOnce.await()
 
@@ -191,6 +184,13 @@ class AppContainer(
 		device = Build.MODEL,
 		deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
 	)
+
+	private companion object {
+		const val SCORES_TOGETHER = 50
+
+		/** Without MDBList each title is a request of its own to Seerr. */
+		const val SCORES_ALONE = 8
+	}
 }
 
 open class MarqueeApplication : Application(), SingletonImageLoader.Factory {

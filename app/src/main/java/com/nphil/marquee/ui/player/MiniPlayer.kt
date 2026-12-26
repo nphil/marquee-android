@@ -167,7 +167,8 @@ private class TitleMedia(private val model: PlayerModel) : DockedMedia {
  * The app's player, above the pages. Each session is one title or channel: it keeps its own composition, so the one
  * ExoPlayer and the one picture serve the full screen and the bar, and minimising and expanding never reload. [live]
  * draws a channel's session, which belongs to the Live TV package. The layer slides off the screen while [hidden], as a
- * trailer plays over the pages; [onTitle] and [onDiscover] open a page behind it; [hosted] says the pages on the stack are the tabs, which the bar then sits under.
+ * trailer plays over the pages; [onTitle] and [onDiscover] open a page behind it; [hosted] says the page on
+ * show keeps the app's own bar or rail, which the mini bar then sits within.
  */
 @Composable
 internal fun PlayerDockLayer(
@@ -454,7 +455,7 @@ internal fun DockFrame(dock: PlayerDock, id: Long, media: DockedMedia, hosted: B
 	motion.spatial = spatial
 	motion.barHeight = { barSize.height * motion.density }
 
-	// The bar sits under the tabs' pages while they are the page on the stack, above the system bars otherwise. When
+	// The bar sits at the foot of the pages while they keep the app's own bar or rail, above the system bars otherwise. When
 	// that changes it glides from where it was instead of jumping.
 	val tabsHosted = rememberUpdatedState(hosted)
 	val underTabs by remember(anchor) { derivedStateOf { tabsHosted.value && anchor.pages != null } }
