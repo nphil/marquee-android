@@ -56,8 +56,10 @@ owns each part on Android and where Android differs.
   card's heading beside the people where a small phone leaves too little height. Only a person's card moves Play aside.
 - Upright, the picture moves to the top and the people are listed under it. Subtitles move above the cards, and are
   left out where they would reach Play.
-- A tap on a name opens the person's card. "See all" opens the Plex person page; there is no Discover person page on
-  Android.
+- A tap on a name opens the person's card. "See all" (or "More about …" for someone the libraries have in nothing
+  else) opens the performer page over the paused player. Back goes one step at a time, from the gallery to the page to
+  the card, and the film stays paused; a title opened there shrinks the player to the mini bar. The page dims with the
+  player and the keys for playing do nothing while it is open.
 - Two minutes paused and untouched dim the whole player to a fifth (`IdleDim`), with M-Ray on or off. The touch or key
   that brings it back does nothing else.
 

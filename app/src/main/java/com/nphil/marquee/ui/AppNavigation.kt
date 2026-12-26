@@ -51,7 +51,9 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.nphil.marquee.AppContainer
 import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.core.PersonSubject
 import com.nphil.marquee.core.PlexRole
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.copiesOf
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
@@ -61,7 +63,6 @@ import com.nphil.marquee.ui.components.ToastHost
 import com.nphil.marquee.ui.detail.DeletionFollowUpDialog
 import com.nphil.marquee.ui.detail.DetailScreen
 import com.nphil.marquee.ui.detail.ExtraScreen
-import com.nphil.marquee.ui.detail.PersonScreen
 import com.nphil.marquee.ui.live.LiveSession
 import com.nphil.marquee.ui.live.RecordingsDestination
 import com.nphil.marquee.ui.player.DockAnchor
@@ -73,6 +74,9 @@ import com.nphil.marquee.ui.player.MiniBarSize
 import com.nphil.marquee.ui.player.PlayRequest
 import com.nphil.marquee.ui.player.PlayerDock
 import com.nphil.marquee.ui.player.PlayerDockLayer
+import com.nphil.marquee.ui.person.PersonScreen
+import com.nphil.marquee.ui.requests.RequestsTitle
+import com.nphil.marquee.ui.requests.TitleScreen
 import com.nphil.marquee.ui.theme.Radius
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -97,9 +101,13 @@ data object Root : Route
 @Serializable
 data class Detail(val ratingKey: String, val catalogue: PlexItem? = null) : Route
 
-/** Everything a cast member appears in on the server. */
+/** A performer: who they are, what they are in and their photos. */
 @Serializable
-data class Person(val id: String, val name: String) : Route
+internal data class Person(val subject: PersonSubject) : Route
+
+/** Discover's page of a title, opened from a performer's other titles. */
+@Serializable
+internal data class Discover(val kind: SeerrKind, val tmdbId: Int) : Route
 
 /** A trailer or other bonus video, full screen. */
 @Serializable
@@ -158,10 +166,13 @@ class Navigator internal constructor(
 		}
 	}
 
-	fun openPerson(role: PlexRole) {
-		val id = role.id ?: return
-		push(Person(id, role.name))
-	}
+	/** A cast member of [item]. */
+	fun openPerson(role: PlexRole, item: PlexItem) = openPerson(PersonSubject.of(role, item))
+
+	internal fun openPerson(subject: PersonSubject) = push(Person(subject))
+
+	/** A title that is not in the libraries, on Discover's page of it. */
+	internal fun openDiscover(kind: SeerrKind, tmdbId: Int) = push(Discover(kind, tmdbId))
 
 	fun openExtra(item: PlexItem) = push(Extra(item))
 
@@ -291,6 +302,7 @@ private val BackStack = SavedStateConfiguration {
 			subclass(Root::class)
 			subclass(Detail::class)
 			subclass(Person::class)
+			subclass(Discover::class)
 			subclass(Extra::class)
 			subclass(Recordings::class)
 		}
@@ -344,13 +356,14 @@ fun AppNavigation(container: AppContainer, shell: @Composable (Navigator) -> Uni
 							entry<Root> { Visible { shell(navigator) } }
 							entry<Detail> { route -> Visible { DetailScreen(container, route, navigator) } }
 							entry<Person> { route -> Visible { PersonScreen(container, route, navigator) } }
+							entry<Discover> { route -> Visible { TitleScreen(container, RequestsTitle(route.kind, route.tmdbId), navigator::back) } }
 							entry<Extra> { route -> Visible { ExtraScreen(route.item, navigator) } }
 							entry<Recordings> { route -> Visible { RecordingsDestination(container, route, navigator::back) } }
 						},
 					)
 				}
 			}
-			PlayerDockLayer(dock, hidden = top is Extra, hosted = onTabs, onTitle = navigator::openItem, onPerson = navigator::openPerson) { session, request ->
+			PlayerDockLayer(dock, hidden = top is Extra, hosted = onTabs, onTitle = navigator::openItem, onDiscover = navigator::openDiscover) { session, request ->
 				LiveSession(container, dock, session, request, onTabs)
 			}
 			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter))

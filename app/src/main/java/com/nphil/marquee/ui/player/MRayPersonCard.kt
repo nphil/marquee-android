@@ -128,10 +128,16 @@ internal fun MRayPersonCard(
 		}
 		when {
 			found == null -> Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = lucent.accent) }
-			found.isEmpty() -> Text(
-				"Nothing else in your libraries.", style = MaterialTheme.typography.bodyMedium, color = lucent.ink2,
-				modifier = Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
-			)
+			found.isEmpty() -> {
+				Text(
+					"Nothing else in your libraries.", style = MaterialTheme.typography.bodyMedium, color = lucent.ink2,
+					modifier = Modifier.padding(horizontal = Space.s4, vertical = Space.s3),
+				)
+				// Someone the libraries have in nothing else still has a page: who they are, their photos and other titles.
+				if (person.tmdbId != null) Button(
+					onClick = onSeeAll, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s4).heightIn(min = 48.dp),
+				) { Text("More about ${person.firstName}") }
+			}
 			else -> {
 				Row(Modifier.padding(start = Space.s4, end = Space.s2), verticalAlignment = Alignment.CenterVertically) {
 					Text(

@@ -92,7 +92,7 @@ private fun RequestsStack(container: AppContainer, onBack: (() -> Unit)?) {
 		entryProvider = entryProvider {
 			entry<RequestsHome> { RequestsHomeScreen(container, nav, onBack) }
 			entry<RequestsBrowse> { route -> BrowseScreen(container, route.feed, nav) }
-			entry<RequestsTitle> { route -> TitleScreen(container, route, nav) }
+			entry<RequestsTitle> { route -> TitleScreen(container, route, nav::back) }
 		},
 	)
 }

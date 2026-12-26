@@ -255,7 +255,7 @@ private fun DetailPage(
 					}
 				}
 				seasonsSection(state, model, navigator, wide)
-				castSection(item, navigator)
+				castSection(item, navigator, opens = state.onServer)
 				extrasSection(state, navigator)
 				relatedSection(state, navigator)
 			}

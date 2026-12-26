@@ -83,7 +83,7 @@ private val COMPACT_POSTER = 112.dp
 
 /** A title: its facts, where it stands with Seerr, and the way to request it. */
 @Composable
-internal fun TitleScreen(container: AppContainer, route: RequestsTitle, nav: RequestsNav) {
+internal fun TitleScreen(container: AppContainer, route: RequestsTitle, onBack: () -> Unit) {
 	val model = viewModel { TitleModel(container.seerr, container.trailers, route) }
 	val state by model.state.collectAsStateWithLifecycle()
 	var requesting by rememberSaveable { mutableStateOf(false) }
@@ -100,7 +100,7 @@ internal fun TitleScreen(container: AppContainer, route: RequestsTitle, nav: Req
 			TopAppBar(
 				title = {},
 				navigationIcon = {
-					IconButton(onClick = nav::back) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") }
+					IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") }
 				},
 			)
 		},

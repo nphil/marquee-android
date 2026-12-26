@@ -283,25 +283,25 @@ internal fun subtitleDetail(track: SubtitleChoice): String =
 /** PGS, VOBSUB and DVB are pictures: they cannot be restyled or searched, so they say so. */
 internal fun subtitleChips(track: SubtitleChoice): List<String> = (listOfNotNull(track.imageFormat) + track.badges).distinct()
 
-fun LazyListScope.castSection(item: PlexItem, navigator: Navigator) {
+/** The cast. A tap opens the person's page, except on a title the server does not have, whose cast it does not know. */
+fun LazyListScope.castSection(item: PlexItem, navigator: Navigator, opens: Boolean) {
 	val cast = item.roles.take(CastLimit).withIndex().toList()
 	if (cast.isEmpty()) return
 	item(key = "cast", contentType = "shelf") {
 		Column(Modifier.padding(top = Space.s6), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 			SectionHeader("Cast")
-			ShelfRow(cast, key = { it.index }) { (_, role) -> CastCard(role, navigator) }
+			ShelfRow(cast, key = { it.index }) { (_, role) -> CastCard(role, if (opens) ({ navigator.openPerson(role, item) }) else null) }
 		}
 	}
 }
 
 @Composable
-private fun CastCard(role: PlexRole, navigator: Navigator) {
-	val opens = role.id != null
+private fun CastCard(role: PlexRole, onOpen: (() -> Unit)?) {
 	Column(
 		modifier = Modifier
 			.size(width = CastPhoto + Space.s4, height = CastPhoto + Space.s8 + Space.s4)
 			.clip(RoundedCornerShape(Radius.control))
-			.then(if (opens) Modifier.clickable(role = Role.Button, onClickLabel = "Titles with ${role.name}") { navigator.openPerson(role) } else Modifier),
+			.then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${role.name}'s page", onClick = onOpen) else Modifier),
 		horizontalAlignment = Alignment.CenterHorizontally,
 		verticalArrangement = Arrangement.spacedBy(Space.s1),
 	) {

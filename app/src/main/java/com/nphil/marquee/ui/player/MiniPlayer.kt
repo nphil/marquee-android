@@ -88,7 +88,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nphil.marquee.R
 import com.nphil.marquee.container
-import com.nphil.marquee.core.PlexRole
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
 import com.nphil.marquee.playback.CloseReason
@@ -167,7 +167,7 @@ private class TitleMedia(private val model: PlayerModel) : DockedMedia {
  * The app's player, above the pages. Each session is one title or channel: it keeps its own composition, so the one
  * ExoPlayer and the one picture serve the full screen and the bar, and minimising and expanding never reload. [live]
  * draws a channel's session, which belongs to the Live TV package. The layer slides off the screen while [hidden], as a
- * trailer plays over the pages; [onTitle] and [onPerson] open a page behind it; [hosted] says the pages on the stack are the tabs, which the bar then sits under.
+ * trailer plays over the pages; [onTitle] and [onDiscover] open a page behind it; [hosted] says the pages on the stack are the tabs, which the bar then sits under.
  */
 @Composable
 internal fun PlayerDockLayer(
@@ -175,7 +175,7 @@ internal fun PlayerDockLayer(
 	hidden: Boolean,
 	hosted: Boolean,
 	onTitle: (String) -> Unit,
-	onPerson: (PlexRole) -> Unit,
+	onDiscover: (SeerrKind, Int) -> Unit,
 	live: @Composable (DockSession, PlayRequest.Channel) -> Unit,
 ) {
 	val motion = MaterialTheme.motionScheme
@@ -190,7 +190,7 @@ internal fun PlayerDockLayer(
 		if (session != null) {
 			DockedSession(dock, session) { request ->
 				when (request) {
-					is PlayRequest.Title -> TitleSession(dock, session, request, hosted, onTitle, onPerson)
+					is PlayRequest.Title -> TitleSession(dock, session, request, hosted, onTitle, onDiscover)
 					is PlayRequest.Channel -> live(session, request)
 				}
 			}
@@ -216,7 +216,7 @@ private fun DockedSession(dock: PlayerDock, session: DockSession, content: @Comp
 
 @Composable
 private fun TitleSession(
-	dock: PlayerDock, session: DockSession, request: PlayRequest.Title, hosted: Boolean, onTitle: (String) -> Unit, onPerson: (PlexRole) -> Unit,
+	dock: PlayerDock, session: DockSession, request: PlayRequest.Title, hosted: Boolean, onTitle: (String) -> Unit, onDiscover: (SeerrKind, Int) -> Unit,
 ) {
 	val context = LocalContext.current
 	val container = context.container
@@ -228,7 +228,7 @@ private fun TitleSession(
 		)
 	}
 	val media = remember(model) { TitleMedia(model) }
-	DockFrame(dock, session.id, media, hosted) { motion -> PlayerScreen(model, motion, onTitle, onPerson) { motion.close() } }
+	DockFrame(dock, session.id, media, hosted) { motion -> PlayerScreen(model, motion, onTitle, onDiscover) { motion.close() } }
 }
 
 /**

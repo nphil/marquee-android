@@ -291,6 +291,22 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
   `.marqueebackup` from a file manager, the Keystore keyring, the write when the app is stopped, the restore
   and restart, and a restore both ways between an iPhone and this app.
 
+### Performer page
+
+`ui/person/`, opened from a title's cast and from M-Ray on the paused player. Core's `PersonPage` finds the person,
+their titles and their photos and words every line; `person.*` bridge calls carry its states (`PersonCalls.swift`,
+`PersonCore.kt`), and Core holds a changed photo list back while the gallery is open.
+
+- `PersonMetrics` places the parts for four shapes of window: the portrait over the text on an upright phone, in the
+  right corner everywhere else. `PhotoStage` and `PhotoStrip` place the gallery's photos and thumbnails.
+- The portrait is one picture from the page to the gallery's first photo and back. `PersonGalleryState` holds a few
+  numbers that springs and fingers both move, and the photos are drawn from them in one canvas, so nothing is laid out
+  while something moves. Only the photos near the current one hold a large picture.
+- With M-Ray off no photo is asked for, and the portrait opens alone on the whole screen.
+- The cast of a Watchlist title that is not on the server does not open: its ids are plex.tv's, not the server's.
+  Discover's title page shows no cast.
+- Other titles open Discover's title page as a page of its own (`Discover` route).
+
 ## 7. Facts measured
 
 - 2026-11-21: MarqueeCore builds unchanged for `aarch64-unknown-linux-android28` (Swift 6.4.1 with its
