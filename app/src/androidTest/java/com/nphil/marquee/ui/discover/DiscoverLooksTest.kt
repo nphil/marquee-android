@@ -4,6 +4,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -74,9 +75,26 @@ class DiscoverLooksTest(private val look: Look) {
 		save("cosy")
 	}
 
-	private fun save(state: String) {
+	@Test
+	fun titlePages() = with(drive) {
+		show()
+		place("Discover")
+		click(hasTestTag("request.movie/9103"))
+		await(hasTestTag("title.status") and hasStateDescription("62 percent"))
+		save("downloading", "title")
+		click(hasTestTag("title.status"))
+		await(hasText("Live from NZBGet"))
+		save("downloading-open", "title")
+		back()
+		place("TV Shows")
+		click(hasContentDescription("Caminandes", substring = true) and hasClickAction())
+		await(hasText("Play") and hasClickAction())
+		save("library-series", "title")
+	}
+
+	private fun save(state: String, page: String = "discover") {
 		app.art.awaitSettled(rule)
-		rule.saveWindow("discover-$look-$state")
+		rule.saveWindow("$page-$look-$state")
 	}
 
 	private fun show() {

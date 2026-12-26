@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -30,13 +27,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,16 +42,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,77 +59,88 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
+import com.nphil.marquee.core.ArrKind
 import com.nphil.marquee.core.CoreException
 import com.nphil.marquee.core.DeleteOutcome
-import com.nphil.marquee.core.ItemText
+import com.nphil.marquee.core.DiscoverChoice
+import com.nphil.marquee.core.DiscoverTheme
 import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.TrailerTitle
 import com.nphil.marquee.core.Watchlist
 import com.nphil.marquee.core.backdropPath
 import com.nphil.marquee.core.formatChips
-import com.nphil.marquee.core.logoPath
-import com.nphil.marquee.core.metaLine
-import com.nphil.marquee.core.minutesLeft
 import com.nphil.marquee.core.posterPath
 import com.nphil.marquee.core.versionLabel
+import com.nphil.marquee.discover.FinderPlace
 import com.nphil.marquee.playback.ThemeMusicEffect
 import com.nphil.marquee.playback.TrailerPlan
-import com.nphil.marquee.playback.TrailerPreview
-import com.nphil.marquee.ui.Detail
 import com.nphil.marquee.ui.Navigator
-import com.nphil.marquee.ui.components.ArtSpec
+import com.nphil.marquee.ui.components.BrowseList
 import com.nphil.marquee.ui.components.EmptyState
-import com.nphil.marquee.ui.components.PlexArt
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.components.cardHeight
 import com.nphil.marquee.ui.components.forPage
-import com.nphil.marquee.ui.downloads.DownloadAction
 import com.nphil.marquee.ui.downloads.downloadAction
-import com.nphil.marquee.ui.heroSharedElement
 import com.nphil.marquee.ui.player.LocalDockRoom
+import com.nphil.marquee.ui.requests.WideBreakpoint
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
-import com.nphil.marquee.ui.components.BrowseList
 import com.nphil.marquee.ui.theme.lucent
-
-/** Wide enough for the hero to sit beside the title and actions, and for episodes to run in two columns. */
-private val WideBreakpoint = 840.dp
 
 /** The top bar below the status bar. */
 private val BarHeight = Size.rowMin
 
-/** A movie's, show's, season's or episode's page (DESIGN §8.3 and §8.4). */
+/** Wide enough for the actions and the overview to stand side by side under the hero. */
+private val PairBreakpoint = 600.dp
+
+/** Sideways the picture takes the end of the page and the text its start, with the picture fading out where they meet. */
+private const val HERO_SHARE = 0.68f
+private const val TEXT_SHARE = 0.42f
+
+/** Any title's page: a movie, show, season or episode of the library (DESIGN §8.3 and §8.4), or one it does not have. */
 @Composable
-fun DetailScreen(container: AppContainer, route: Detail, navigator: Navigator) {
-	val model = viewModel { DetailModel(container, route) }
+internal fun DetailScreen(container: AppContainer, subject: TitleSubject, navigator: Navigator) {
+	val model = viewModel { DetailModel(container, subject) }
 	val state by model.state.collectAsStateWithLifecycle()
+	val seerr by model.discovery.state.collectAsStateWithLifecycle()
 	val changes by container.changes.state.collectAsStateWithLifecycle()
 	val item = state.item
 	// A title deleted here, or from a page above this one, takes its page with it.
-	androidx.compose.runtime.LaunchedEffect(item, changes.deleted) {
+	LaunchedEffect(item, changes.deleted) {
 		if (item != null && changes.deleted.contains(item)) navigator.back()
 	}
-	val onTop = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	LaunchedEffect(model, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.follow() } }
+	val onTop = lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
 	val listState = rememberLazyListState()
 	val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 240 } }
 	// A show's page, and each of its seasons', plays the show's theme tune; another page or the app leaving covers it.
 	ThemeMusicEffect(item?.takeIf { it.type == MediaType.Show || it.type == MediaType.Season }, covered = !onTop)
-	// The art of the poster that was tapped, read once: the hero draws it from the first frame and keeps it until its own has loaded.
-	val carrier = remember { navigator.originArt(route.ratingKey) }
+	val facts = remember(item, seerr.title, state.onServer) {
+		TitleFacts.of(item, seerr.title, state.onServer)
+			?: (subject as? TitleSubject.Online)?.route?.takeIf { it.name.isNotBlank() }?.let { TitleFacts(it.name, meta = it.year?.toString()) }
+	}
 	Box(Modifier.fillMaxSize().background(lucent.canvas)) {
 		val failure = state.failure
-		if (item == null && failure != null) {
-			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+		val seerrFailure = seerr.failure
+		when {
+			facts != null || (failure == null && seerrFailure == null) ->
+				DetailPage(container, subject, facts, state, seerr, model, navigator, listState, onTop)
+			failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 				LoadFailure(failure, container.session.state.value.server?.name ?: "the server", model::retry)
 			}
-		} else {
-			DetailPage(container, route.ratingKey, item, carrier, state, model, navigator, listState, onTop)
+			else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				EmptyState(R.drawable.ic_cloud_off, "Can't load title", seerrFailure.orEmpty(), action = { RetryButton("Retry", onClick = model.discovery::reload) })
+			}
 		}
-		TopBar(if (scrolled) item?.title else null, scrolled, navigator::back)
+		TopBar(if (scrolled) facts?.name else null, scrolled, navigator::back)
 	}
 }
 
@@ -193,49 +194,62 @@ internal fun TopBar(title: String?, scrolled: Boolean, onBack: () -> Unit) {
 @Composable
 private fun DetailPage(
 	container: AppContainer,
-	ratingKey: String,
-	item: PlexItem?,
-	carrier: ArtSpec?,
+	subject: TitleSubject,
+	facts: TitleFacts?,
 	state: DetailState,
+	seerr: TitleDiscovery.State,
 	model: DetailModel,
 	navigator: Navigator,
 	listState: LazyListState,
 	onTop: Boolean,
 ) {
 	BoxWithConstraints(Modifier.fillMaxSize()) {
+		val item = state.item
 		val wide = maxWidth >= WideBreakpoint
-		val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 		// The player's bar, while it shows, sits above the navigation bar and takes the room under the page.
 		val bottom = WindowInsets.navigationBars.forPage().calculateBottomPadding() + LocalDockRoom.current
 		var version by rememberSaveable { mutableIntStateOf(0) }
 		val versionIndex = version.coerceIn(0, maxOf(0, (item?.media?.size ?: 1) - 1))
 		var tracksOpen by rememberSaveable { mutableStateOf(false) }
 		var showAirings by rememberSaveable(item?.ratingKey) { mutableStateOf(false) }
+		var picked by rememberSaveable { mutableStateOf(emptyList<Int>()) }
 		var deleting by remember { mutableStateOf<DeleteTarget?>(null) }
-		val trailer = remember(state.extras, item?.primaryExtraKey) { trailerOf(state.extras, item?.primaryExtraKey) }
-		val plan = remember(state.item, state.extras, state.extrasKnown, state.onServer) { trailerPlan(state) }
-		val heroPx = with(LocalDensity.current) { (maxWidth * 9 / 16).toPx() }
-		val heroOnScreen by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < heroPx / 2 } }
+		val heroWidth = if (wide) maxWidth * HERO_SHARE else maxWidth
+		val heroPx = with(LocalDensity.current) { cardHeight(heroWidth).toPx() }
+		val heroOnScreen by remember(heroPx) { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < heroPx / 2 } }
+		val picture = heroPicture(subject, state, seerr, navigator, onTop && heroOnScreen)
 		val context = LocalContext.current
-		val download = downloadAction(item, versionIndex, container.downloads, navigator, state.onServer)
-		val actions = item?.let { page ->
-			val target = if (state.onServer) playTarget(page, state) else null
-			ItemActions(
-				state = state,
-				item = page,
-				playLabel = target?.let { playLabel(it, page) },
-				onPlay = target?.let { { navigator.openPlayer(it) } },
-				onPlayFromStart = target?.takeIf { it.isResumable }?.let { { navigator.openPlayer(it, fromStart = true) } },
-				onWatched = { model.setWatched(page.ratingKey, !page.isWatched) },
-				onWatchlist = model::toggleWatchlist,
-				onTrailer = trailer?.let { extra -> { navigator.openExtra(extra) } },
-				onTracks = { tracksOpen = true },
-				onRecord = if (page.type == MediaType.Show) ({ showAirings = true }) else null,
-				onShare = { share(context, page) },
-				download = download,
-				onDeleteVersion = { deleting = DeleteTarget.Version(page, versionIndex) },
-				onDelete = { deleting = DeleteTarget.Title(page) },
-			)
+		val looks by remember(seerr.subject?.kind) {
+			container.arrServices.saved(if (seerr.subject?.kind == SeerrKind.Tv) ArrKind.Sonarr else ArrKind.Radarr)
+		}.collectAsStateWithLifecycle()
+		val trailer = remember(state.extras, item?.primaryExtraKey) { trailerOf(state.extras, item?.primaryExtraKey) }
+		val actions = TitleActions(
+			detail = state,
+			seerr = seerr,
+			target = if (state.onServer && item != null) playTarget(item, state) else null,
+			searches = looks != null,
+			picked = picked.toSet(),
+			onPick = { picked = it.toList() },
+			onRequest = { is4K ->
+				model.discovery.request(is4K, picked.toSet())
+				picked = emptyList()
+			},
+			onAnotherCopy = model.discovery::anotherCopy,
+			onAskSeerr = model.discovery::reload,
+			onPlay = { fromStart -> item?.let { playTarget(it, state) }?.let { navigator.openPlayer(it, fromStart) } },
+			onWatched = { item?.let { model.setWatched(it.ratingKey, !it.isWatched) } },
+			onWatchlist = model::toggleWatchlist,
+			onTrailer = trailer?.let { extra -> { navigator.openExtra(extra) } },
+			onTracks = { tracksOpen = true },
+			onRecord = if (item?.type == MediaType.Show) ({ showAirings = true }) else null,
+			onShare = { share(context, facts?.name.orEmpty(), state.guid ?: item?.guid) },
+			save = downloadAction(item, versionIndex, container.downloads, navigator, state.onServer),
+			onDeleteVersion = { if (item != null) deleting = DeleteTarget.Version(item, versionIndex) },
+			onDelete = { if (item != null) deleting = DeleteTarget.Title(item) },
+		)
+		val openTheme: (DiscoverTheme) -> Unit = { theme ->
+			val kind = seerr.subject?.kind
+			if (kind != null) navigator.openFinding(theme.name, FinderPlace.Home, DiscoverChoice(kind = kind, themes = listOf(theme)))
 		}
 		BrowseList(
 			state = listState,
@@ -243,22 +257,25 @@ private fun DetailPage(
 			contentPadding = PaddingValues(bottom = bottom + Space.s8 * 2),
 		) {
 			item(key = "header", contentType = "header") {
+				val block: @Composable () -> Unit = { DetailsBlock(item, facts, state, versionIndex, { version = it }, { tracksOpen = true }) }
 				if (wide) {
-					WideHeader(ratingKey, item, carrier, state, navigator, actions, plan, onTop && heroOnScreen, top, maxWidth, versionIndex, { version = it })
+					WideHeader(picture, facts, state, seerr, navigator, actions, maxWidth, heroWidth, block, openTheme)
 				} else {
-					CompactHeader(ratingKey, item, carrier, navigator, actions, plan, onTop && heroOnScreen, top, maxWidth)
+					CompactHeader(picture, facts, state, seerr, navigator, actions, maxWidth, block)
 				}
 			}
-			if (item != null) {
-				if (!wide) {
-					item(key = "details", contentType = "details") {
-						DetailsBlock(item, state, versionIndex, { version = it }, { tracksOpen = true }, Modifier.padding(horizontal = Space.inset))
+			if (facts != null) {
+				if (actions.offersMore) {
+					item(key = "more-seasons", contentType = "more-seasons") {
+						MoreSeasons(actions.page!!, actions.picked, actions.onPick, seerr.sending) { actions.onRequest(false) }
 					}
 				}
-				seasonsSection(state, model, navigator, wide)
-				castSection(item, navigator, opens = state.onServer)
+				if (item != null) seasonsSection(state, model, navigator, wide)
+				castSection(facts.cast, navigator)
 				extrasSection(state, navigator)
 				relatedSection(state, navigator)
+				if (!wide) themesSection(facts.themes, openTheme)
+				aboutSection(facts.about)
 			}
 		}
 		if (tracksOpen) {
@@ -299,49 +316,65 @@ private fun DetailPage(
 	}
 }
 
-/** What the page's action row and More menu can do right now. */
-private class ItemActions(
-	val state: DetailState,
-	val item: PlexItem,
-	/** The Play button's words and what it does; null when nothing plays from this page. */
-	val playLabel: String?,
-	val onPlay: (() -> Unit)?,
-	val onPlayFromStart: (() -> Unit)?,
-	val onWatched: () -> Unit,
-	val onWatchlist: () -> Unit,
-	val onTrailer: (() -> Unit)?,
-	val onTracks: () -> Unit,
-	val onRecord: (() -> Unit)?,
-	val onShare: () -> Unit,
-	val download: DownloadAction?,
-	val onDeleteVersion: () -> Unit,
-	val onDelete: () -> Unit,
-)
+/** What the hero shows. A title opened from Discover keeps its picture and its trailer when the library's page takes over. */
+@Composable
+private fun heroPicture(subject: TitleSubject, state: DetailState, seerr: TitleDiscovery.State, navigator: Navigator, visible: Boolean): HeroPicture {
+	val key = when (subject) {
+		is TitleSubject.Library -> subject.ratingKey
+		is TitleSubject.Catalogue -> subject.item.ratingKey
+		is TitleSubject.Online -> null
+	}
+	// The art of the poster that was tapped, read once: the hero draws it from the first frame and keeps it until its own has loaded.
+	val carrier = remember { key?.let(navigator::originArt) }
+	val videos = seerr.title?.page?.trailers.orEmpty()
+	val plan = if (subject is TitleSubject.Online) {
+		val named = subject.route.trailer ?: seerr.title?.page?.title?.let { TrailerTitle(it.kind, it.name, it.year, tmdbId = it.tmdbId) }
+		remember(named, videos, seerr.isExpected) { named?.let { TrailerPlan(it, videos = videos, settled = !seerr.isExpected) } }
+	} else {
+		remember(state.item, state.extras, state.extrasKnown, state.onServer, videos) { trailerPlan(state, videos) }
+	}
+	val online = seerr.title?.page?.title?.takeIf { subject is TitleSubject.Online }
+	val art = (online?.backdropPath ?: online?.posterPath)?.let { TitleArt(it, tmdb = true) } ?: state.item?.heroArt()
+	return HeroPicture(key, art, carrier, plan, visible)
+}
 
+/** The hero across the page with the title over its fade; where there is room the overview stands beside the actions. */
 @Composable
 private fun CompactHeader(
-	ratingKey: String,
-	item: PlexItem?,
-	carrier: ArtSpec?,
+	picture: HeroPicture,
+	facts: TitleFacts?,
+	state: DetailState,
+	seerr: TitleDiscovery.State,
 	navigator: Navigator,
-	actions: ItemActions?,
-	trailer: TrailerPlan?,
-	trailerVisible: Boolean,
-	top: Dp,
+	actions: TitleActions,
 	width: Dp,
+	details: @Composable () -> Unit,
 ) {
-	val height = cardHeight(width)
+	val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+	val column = width - Space.inset * 2
 	Box(Modifier.fillMaxWidth()) {
 		Column {
-			StatusStrip(item?.backdropPath ?: item?.posterPath, carrier, width, height)
-			Hero(ratingKey, item, carrier, trailer, trailerVisible, width, fade = true)
+			StatusStrip(picture, width)
+			Hero(picture, width, beside = false, muteTop = MuteInset)
 		}
-		Column(Modifier.padding(top = top + height - Space.s7), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-			if (item != null && actions != null) {
-				TitleBlock(item, navigator, Modifier.padding(horizontal = Space.inset))
-				ActionRow(actions, Modifier.padding(horizontal = Space.inset))
+		Column(
+			Modifier.padding(top = top + cardHeight(width) - Space.s7, start = Space.inset, end = Space.inset),
+			verticalArrangement = Arrangement.spacedBy(Space.s4),
+		) {
+			if (facts == null) {
+				HeaderSkeleton(Modifier)
 			} else {
-				HeaderSkeleton(Modifier.padding(horizontal = Space.inset))
+				TitleBlock(facts, state, seerr, navigator)
+				if (width >= PairBreakpoint) {
+					val half = (column - Space.s5) / 2
+					Row(horizontalArrangement = Arrangement.spacedBy(Space.s5)) {
+						Box(Modifier.width(half)) { ActionBlock(actions, half, bleed = 0.dp) }
+						Box(Modifier.width(half)) { details() }
+					}
+				} else {
+					ActionBlock(actions, column, bleed = Space.inset)
+					details()
+				}
 			}
 		}
 	}
@@ -349,109 +382,43 @@ private fun CompactHeader(
 
 @Composable
 private fun WideHeader(
-	ratingKey: String,
-	item: PlexItem?,
-	carrier: ArtSpec?,
+	picture: HeroPicture,
+	facts: TitleFacts?,
 	state: DetailState,
+	seerr: TitleDiscovery.State,
 	navigator: Navigator,
-	actions: ItemActions?,
-	trailer: TrailerPlan?,
-	trailerVisible: Boolean,
-	top: Dp,
+	actions: TitleActions,
 	width: Dp,
-	version: Int,
-	onVersion: (Int) -> Unit,
+	heroWidth: Dp,
+	details: @Composable () -> Unit,
+	onTheme: (DiscoverTheme) -> Unit,
 ) {
-	val gap = Space.s6
-	val heroWidth = (width - Space.inset * 2 - gap) * 0.56f
-	Row(
-		Modifier.fillMaxWidth().padding(start = Space.inset, end = Space.inset, top = top + BarHeight, bottom = Space.s4),
-		horizontalArrangement = Arrangement.spacedBy(gap),
-	) {
-		Hero(ratingKey, item, carrier, trailer, trailerVisible, heroWidth, fade = false)
-		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-			if (item != null && actions != null) {
-				TitleBlock(item, navigator, Modifier)
-				ActionRow(actions, Modifier)
-				DetailsBlock(item, state, version, onVersion, actions.onTracks, Modifier)
-			} else {
+	val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+	val column = width * TEXT_SHARE
+	Box(Modifier.fillMaxWidth().heightIn(min = cardHeight(heroWidth))) {
+		Hero(picture, heroWidth, beside = true, muteTop = top + Space.s1, modifier = Modifier.align(Alignment.TopEnd))
+		Column(
+			Modifier.padding(start = Space.inset, top = top + BarHeight + Space.s2, bottom = Space.s4).width(column),
+			verticalArrangement = Arrangement.spacedBy(Space.s4),
+		) {
+			if (facts == null) {
 				HeaderSkeleton(Modifier)
+			} else {
+				TitleBlock(facts, state, seerr, navigator)
+				ActionBlock(actions, column, bleed = 0.dp)
+				details()
+				ThemeChips(facts.themes, onTheme)
 			}
 		}
 	}
 }
 
-/** The hero, and the art in it: where each is on screen frame by frame is what the open-flight test reads. */
-const val HeroTag = "detail.hero"
-const val HeroArtTag = "detail.hero.art"
-
-/**
- * The 16:9 backdrop; the trailer plays over it once it has dwelt long enough, under the same fade into the canvas, so
- * the video blends into the page as the art does. It is on screen from the first frame, before the title has loaded,
- * so it can take the place of the poster that was tapped at once: it draws that poster's art ([carrier]) until its
- * own has loaded.
- */
 @Composable
-private fun Hero(ratingKey: String, item: PlexItem?, carrier: ArtSpec?, trailer: TrailerPlan?, trailerVisible: Boolean, width: Dp, fade: Boolean) {
-	val height = cardHeight(width)
-	val canvas = lucent.canvas
-	val corner = if (fade) 0.dp else Radius.card
-	Box(
-		Modifier
-			.testTag(HeroTag)
-			.heroSharedElement(ratingKey, carrier, width, corner)
-			.size(width, height)
-			.clip(RoundedCornerShape(corner)),
-	) {
-		PlexArt(item?.backdropPath ?: item?.posterPath, width, height, Modifier.testTag(HeroArtTag), placeholder = carrier)
-		if (trailer != null) TrailerPreview(trailer, trailerVisible, Modifier.matchParentSize())
-		if (fade) {
-			// The art melts into the canvas over its lower half, reaching 85% where the title starts.
-			Box(
-				Modifier.matchParentSize().background(
-					Brush.verticalGradient(
-						0.45f to Color.Transparent,
-						0.60f to canvas.copy(alpha = 0.10f),
-						0.75f to canvas.copy(alpha = 0.35f),
-						0.88f to canvas.copy(alpha = 0.70f),
-						0.95f to canvas.copy(alpha = 0.85f),
-						1f to canvas,
-					),
-				),
-			)
-		}
-	}
-}
-
-/** Above the hero the art runs on to the top edge as a blurred mirror of its top rows, so the page bleeds under the status bar. */
-@Composable
-private fun StatusStrip(art: String?, carrier: ArtSpec?, width: Dp, heroHeight: Dp) {
-	val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-	if (top <= 0.dp || (art == null && carrier == null)) return
-	val topPx = with(LocalDensity.current) { top.toPx() }
-	Box(Modifier.fillMaxWidth().height(top).clipToBounds()) {
-		PlexArt(
-			art,
-			width,
-			heroHeight,
-			Modifier
-				.requiredSize(width, heroHeight)
-				.graphicsLayer {
-					transformOrigin = TransformOrigin(0.5f, topPx / 2f / size.height)
-					scaleY = -1f
-				}
-				.blur(20.dp),
-			placeholder = carrier,
-		)
-		Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(lucent.canvas.copy(alpha = 0.5f), Color.Transparent))))
-	}
-}
-
-@Composable
-private fun TitleBlock(item: PlexItem, navigator: Navigator, modifier: Modifier) {
-	Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-		val showKey = item.grandparentRatingKey
-		if (item.type == MediaType.Episode && showKey != null && item.grandparentTitle != null) {
+private fun TitleBlock(facts: TitleFacts, state: DetailState, seerr: TitleDiscovery.State, navigator: Navigator) {
+	val item = state.item
+	Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+		val showKey = item?.grandparentRatingKey
+		if (item?.type == MediaType.Episode && showKey != null && item.grandparentTitle != null) {
 			Row(
 				Modifier
 					.heightIn(min = Size.target)
@@ -462,12 +429,11 @@ private fun TitleBlock(item: PlexItem, navigator: Navigator, modifier: Modifier)
 				Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = lucent.accentText, modifier = Modifier.size(20.dp))
 			}
 		}
-		val logo = item.logoPath
-		if (logo != null) {
-			LogoArt(logo, item.title)
+		if (facts.logo != null) {
+			LogoArt(facts.logo, facts.name)
 		} else {
 			Text(
-				item.title,
+				facts.name,
 				style = MaterialTheme.typography.displaySmall,
 				color = lucent.ink,
 				maxLines = 3,
@@ -475,171 +441,32 @@ private fun TitleBlock(item: PlexItem, navigator: Navigator, modifier: Modifier)
 				modifier = Modifier.semantics { heading() },
 			)
 		}
-		val meta = item.metaLine
-		val score = item.audienceRating ?: item.rating
-		if (meta != null || score != null) {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
-				if (meta != null) Text(meta, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
-				if (score != null) {
-					if (meta != null) Spacer(Modifier.width(Space.s1))
-					Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = lucent.ink2, modifier = Modifier.size(16.dp))
-					Text(ItemText.score(score), style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
-				}
-			}
-		}
-		val chips = item.media.firstOrNull()?.formatChips.orEmpty()
+		if (facts.meta != null) Text(facts.meta, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
+		Ratings(facts.scores, facts.star, expected = seerr.isExpected && item?.type != MediaType.Season && item?.type != MediaType.Episode)
+		val chips = item?.media?.firstOrNull()?.formatChips.orEmpty()
 		if (chips.isNotEmpty()) {
-			Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-				chips.forEach { chip ->
-					Text(
-						chip,
-						style = MaterialTheme.typography.labelSmall,
-						color = lucent.ink2,
-						modifier = Modifier
-							.border(1.dp, lucent.edge, RoundedCornerShape(Radius.control))
-							.padding(horizontal = Space.s2, vertical = 2.dp),
-					)
-				}
-			}
-		}
-		item.minutesLeft?.let { left ->
-			Text(ItemText.left(left), style = MaterialTheme.typography.labelLarge, color = lucent.accentText)
+			Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) { chips.forEach { Chip(it) } }
 		}
 	}
 }
 
+/** What the title is about and which file plays: the version, the tagline, the synopsis and the tracks (DESIGN §8.3 items 4 to 6). */
 @Composable
-private fun ActionRow(actions: ItemActions, modifier: Modifier) {
-	val item = actions.item
-	val state = actions.state
-	Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-		val play = actions.onPlay
-		if (actions.playLabel != null && play != null) PlayButton(actions.playLabel, play)
-		Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-			if (state.onServer) {
-				RoundAction(
-					icon = if (item.isWatched) R.drawable.ic_check_circle_filled else R.drawable.ic_check_circle,
-					label = if (item.isWatched) "Mark unwatched" else "Mark watched",
-					selected = item.isWatched,
-					onClick = actions.onWatched,
-				)
-			}
-			val listed = state.watchlisted
-			if (listed != null) {
-				RoundAction(
-					icon = if (listed) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
-					label = if (listed) "Remove from Watchlist" else "Add to Watchlist",
-					selected = listed,
-					onClick = actions.onWatchlist,
-				)
-			}
-			actions.download?.let { RoundAction(it.icon, it.label, selected = it.selected, onClick = it.open) }
-			MoreMenu(actions)
-		}
-	}
-}
-
-/** The page's main action: a full-width pill on the accent. */
-@Composable
-private fun PlayButton(label: String, onClick: () -> Unit) {
-	Row(
-		modifier = Modifier
-			.fillMaxWidth()
-			.height(Size.target)
-			.clip(CircleShape)
-			.background(lucent.accent)
-			.clickable(role = Role.Button, onClick = onClick),
-		horizontalArrangement = Arrangement.Center,
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = lucent.accentInk, modifier = Modifier.size(24.dp))
-		Spacer(Modifier.width(Space.s2))
-		Text(label, style = MaterialTheme.typography.labelLarge, color = lucent.accentInk, maxLines = 1)
-	}
-}
-
-@Composable
-private fun MoreMenu(actions: ItemActions) {
-	var open by remember { mutableStateOf(false) }
-	val item = actions.item
-	val state = actions.state
-	val deletable = state.onServer && state.info.allowsMediaDeletion
-	val hasTracks = item.media.firstOrNull()?.parts?.firstOrNull()?.tracks != null
-	val shareable = Watchlist.shareUrl(item.guid) != null
-	Box {
-		RoundAction(R.drawable.ic_more_horiz, "More", selected = false, onClick = { open = true })
-		DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-			@Composable
-			fun entry(text: String, icon: Int, onClick: () -> Unit) = DropdownMenuItem(
-				text = { Text(text) },
-				leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-				onClick = {
-					open = false
-					onClick()
-				},
-			)
-			actions.onPlayFromStart?.let { entry("Play from Beginning", R.drawable.ic_replay, it) }
-			actions.download?.let { entry(it.label, it.icon, it.open) }
-			actions.onTrailer?.let { entry("Play Trailer", R.drawable.ic_play_arrow, it) }
-			actions.onRecord?.let { entry("Record on Live TV…", R.drawable.ic_tv, it) }
-			if (hasTracks && state.onServer) entry("Audio & Subtitles", R.drawable.ic_closed_caption, actions.onTracks)
-			if (shareable) entry("Share", R.drawable.ic_share, actions.onShare)
-			if (deletable && item.media.size > 1 && (item.type == MediaType.Movie || item.type == MediaType.Episode)) {
-				entry("Delete This Version…", R.drawable.ic_delete, actions.onDeleteVersion)
-			}
-			if (deletable) entry("Delete…", R.drawable.ic_delete, actions.onDelete)
-		}
-	}
-}
-
-/** A 48 dp round glyph button: on the sheet at rest, on the accent's container when it is on. */
-@Composable
-private fun RoundAction(icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
-	Box(
-		modifier = Modifier
-			.size(Size.target)
-			.clip(CircleShape)
-			.background(if (selected) MaterialTheme.colorScheme.secondaryContainer else lucent.sheet)
-			.border(1.dp, lucent.edge, CircleShape)
-			.clickable(role = Role.Button, onClick = onClick)
-			.semantics { contentDescription = label },
-		contentAlignment = Alignment.Center,
-	) {
-		Icon(
-			painterResource(icon),
-			contentDescription = null,
-			tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else lucent.ink,
-			modifier = Modifier.size(24.dp),
-		)
-	}
-}
-
-/** The details under the actions: the version, the synopsis and the tracks (DESIGN §8.3 items 4 to 6). */
-@Composable
-private fun DetailsBlock(
-	item: PlexItem,
-	state: DetailState,
-	version: Int,
-	onVersion: (Int) -> Unit,
-	onTracks: () -> Unit,
-	modifier: Modifier,
-) {
-	Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-		if (!state.onServer) {
-			Text("Not on your servers", style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
-		}
-		if (item.media.size > 1) VersionMenu(item, version, onVersion)
-		if (item.summary.isNotBlank()) Synopsis(item.summary)
-		if (state.onServer) TracksRow(item.media.getOrNull(version)?.parts?.firstOrNull(), onTracks)
+private fun DetailsBlock(item: PlexItem?, facts: TitleFacts?, state: DetailState, version: Int, onVersion: (Int) -> Unit, onTracks: () -> Unit) {
+	Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+		if (item != null && item.media.size > 1) VersionMenu(item, version, onVersion)
+		facts?.tagline?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = lucent.ink) }
+		if (!facts?.overview.isNullOrBlank()) Synopsis(facts.overview)
+		if (state.onServer) TracksRow(item?.media?.getOrNull(version)?.parts?.firstOrNull(), onTracks)
 	}
 }
 
 /** Where a title's own link is shared from. */
-private fun share(context: Context, item: PlexItem) {
-	val url = Watchlist.shareUrl(item.guid) ?: return
+private fun share(context: Context, name: String, guid: String?) {
+	val url = Watchlist.shareUrl(guid) ?: return
 	val send = Intent(Intent.ACTION_SEND).apply {
 		type = "text/plain"
-		putExtra(Intent.EXTRA_SUBJECT, item.title)
+		putExtra(Intent.EXTRA_SUBJECT, name)
 		putExtra(Intent.EXTRA_TEXT, url)
 	}
 	context.startActivity(Intent.createChooser(send, null))

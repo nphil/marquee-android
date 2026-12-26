@@ -6,7 +6,6 @@ import com.nphil.marquee.core.ClientIdentity
 import com.nphil.marquee.core.MarqueeCore
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrLink
-import com.nphil.marquee.core.seerrDetails
 import com.nphil.marquee.core.seerrDiscover
 import com.nphil.marquee.core.seerrParse
 import com.nphil.marquee.core.seerrRequest
@@ -18,7 +17,6 @@ import com.nphil.marquee.fakeplex.FakePlexServer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -68,13 +66,8 @@ class SeerrBridgeTest {
 		val found = core.seerrSearch(link, "Wing").value
 		assertEquals(listOf(9101, 9106), found.map { it.tmdbId })
 
-		val before = core.seerrDetails(link, SeerrKind.Movie, 9101, pulsarr = false, serverId = null).value
-		assertTrue(before.canRequest)
-
 		core.seerrRequest(link, SeerrKind.Movie, 9101, seasons = emptySet(), is4K = false)
 
-		val after = core.seerrDetails(link, SeerrKind.Movie, 9101, pulsarr = false, serverId = null).value
-		assertFalse(after.canRequest)
 		assertEquals(listOf(502, 501, 499, 498, 497, 496), core.seerrRequests(link).value.map { it.id })
 	}
 

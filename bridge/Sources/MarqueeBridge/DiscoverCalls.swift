@@ -92,9 +92,6 @@ enum DiscoverCalls {
         case "discover.moreMatching":
             let call = try read(MatchingCall.self)
             return try slot.reply(await wire(client.moreToDownload(search: call.text, kind: call.kind, page: call.page)))
-        case "discover.similar":
-            let call = try read(TitleCall.self)
-            return try slot.reply(await wire(client.similar(call.kind, tmdbID: call.tmdbID, page: call.page ?? 1)))
         case "discover.scan":
             let call = try read(ScanCall.self)
             let library = try services.library(read(ServerCall.self))
@@ -229,7 +226,6 @@ enum DiscoverCalls {
     private struct TitleCall: Decodable {
         let kind: SeerrMediaKind
         let tmdbID: Int
-        let page: Int?
         let pulsarr: Bool?
         let serverID: String?
     }

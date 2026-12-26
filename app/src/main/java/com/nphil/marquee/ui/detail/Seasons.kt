@@ -78,7 +78,7 @@ private val StillHeight = 72.dp
  * A show's season picker and episodes, or a season's episodes (DESIGN §8.4). The episodes run in one column, two
  * where the page is wide, each its own lazy row so a long season scrolls without composing it all.
  */
-fun LazyListScope.seasonsSection(state: DetailState, model: DetailModel, navigator: Navigator, wide: Boolean) {
+internal fun LazyListScope.seasonsSection(state: DetailState, model: DetailModel, navigator: Navigator, wide: Boolean) {
 	val page = state.item ?: return
 	val isShow = page.type == MediaType.Show
 	if (!isShow && page.type != MediaType.Season) return

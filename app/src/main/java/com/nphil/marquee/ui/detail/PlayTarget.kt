@@ -27,12 +27,12 @@ internal fun playTarget(page: PlexItem, state: DetailState): PlexItem? = when (p
 private fun toWatch(episodes: List<PlexItem>): PlexItem? =
 	episodes.firstOrNull { it.isResumable } ?: episodes.firstOrNull { !it.isWatched } ?: episodes.firstOrNull()
 
-/** The button's words: "Play" or "Resume · 42 min left" for a film or episode, "Play S1 · E3" or "Resume S2 · E5" for a show or season. */
-internal fun playLabel(target: PlexItem, page: PlexItem): String {
-	val verb = if (target.isResumable) "Resume" else "Play"
-	if (page.type == MediaType.Movie || page.type == MediaType.Episode) {
-		val left = target.minutesLeft?.takeIf { target.isResumable }
-		return if (left != null) "$verb · ${ItemText.left(left)}" else verb
-	}
-	return listOfNotNull(verb, target.episodeCode).joinToString(" ")
+/** The Play button's word. */
+internal fun playLabel(target: PlexItem): String = if (target.isResumable) "Resume" else "Play"
+
+/** What the button is about, under it: "42 min left" of a film or an episode, "S2 · E5 · 42 min left" of a show or a season. */
+internal fun playLine(target: PlexItem, page: PlexItem): String? {
+	val left = target.minutesLeft?.takeIf { target.isResumable }?.let(ItemText::left)
+	val episode = target.episodeCode.takeIf { page.type != MediaType.Movie && page.type != MediaType.Episode }
+	return listOfNotNull(episode, left).joinToString(" · ").ifEmpty { null }
 }

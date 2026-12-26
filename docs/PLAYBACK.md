@@ -75,6 +75,7 @@ owns each part on Android and where Android differs.
   app's sound. Full screen (`TrailerScreen`) is the same player in a dialog, so it goes on from the same spot both
   ways, with sound, on black to every edge; the page's trailer counts as an open player meanwhile.
 - A title to request has only online trailers, and one TMDB has no backdrop for has no place to play one.
+- The page's picture fades into the page at its foot, and at its start on a wide window; the trailer fades with it.
 - No watch state is written.
 
 ## Replays

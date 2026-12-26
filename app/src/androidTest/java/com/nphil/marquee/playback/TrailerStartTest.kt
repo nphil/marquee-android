@@ -1,5 +1,6 @@
 package com.nphil.marquee.playback
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -46,7 +47,7 @@ import org.junit.runner.RunWith
  *
  * The art is seen first and nothing is drawn over it until the picture shows: no flash of black or of a shutter. The
  * picture fades in rather than cutting in. When it has, the letterbox is cropped away and the hero is picture to every
- * edge.
+ * edge that does not fade into the page.
  */
 @RunWith(AndroidJUnit4::class)
 class TrailerStartTest {
@@ -97,7 +98,11 @@ class TrailerStartTest {
 		assertTrue("the picture went back ${film.biggestStepBack} of the way in one frame. $report", film.biggestStepBack <= BiggestStepBack)
 		assertTrue("the hero is only ${film.leftover} from the art after the fade: the picture did not take its place. $report", film.leftover >= Replaced)
 		probe.assertBars("the letterbox on the title page", Clips.Scope.bars, probe.picture().bars)
-		probe.shoot { probe.assertFilled("the title page's hero", it, Inset) }
+		probe.shoot { hero ->
+			// The hero fades into the page at its start, where the text stands, and at its foot.
+			val clear = Bitmap.createBitmap(hero, hero.width * 3 / 5, 0, hero.width - hero.width * 3 / 5, hero.height * 11 / 20)
+			probe.assertFilled("the title page's hero", clear, Inset)
+		}
 	}
 
 	private fun playTrailers(on: Boolean) = app.prefer { profile ->
@@ -138,7 +143,7 @@ class TrailerStartTest {
 		} while (shots.reach > StillGap && System.currentTimeMillis() < end)
 	}
 
-	/** The app's themed canvas with [AppNavigation] over a stand-in for the tabs, in a tablet's window: the title page's hero is a card there. */
+	/** The app's themed canvas with [AppNavigation] over a stand-in for the tabs, in a tablet's window, where the text stands beside the hero. */
 	private fun show() {
 		val container = app.container
 		val theme = container.themes.resolve(LucentTheme.DEFAULT_DARK, ThemeMode.Dark)
@@ -182,7 +187,7 @@ class TrailerStartTest {
 		/** Shots of the art alone the film opens with, the one taken before the trailer started included. */
 		const val ArtFrames = 4
 
-		/** Pixels in from the hero's edge that are not looked at: the card's own clip is not the video's. */
+		/** Pixels in from the hero's edge that are not looked at. */
 		const val Inset = 2
 
 		/** How far the hero may move from the art alone before the picture starts to show. */

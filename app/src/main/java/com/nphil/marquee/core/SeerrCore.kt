@@ -64,19 +64,6 @@ suspend fun MarqueeCore.seerrWatchProviders(link: SeerrLink, kind: SeerrKind, re
 suspend fun MarqueeCore.seerrSearch(link: SeerrLink, text: String): SeerrReply<List<SeerrTitle>> =
 	call("seerr.search", link.params { put("text", text) })
 
-/** A title page: Seerr's details, this account and the server's settings read together and the rules applied. */
-suspend fun MarqueeCore.seerrDetails(
-	link: SeerrLink, kind: SeerrKind, tmdbId: Int, pulsarr: Boolean, serverId: String?,
-): SeerrReply<SeerrDetails> = call(
-	"seerr.details",
-	link.params {
-		put("kind", kind.wire)
-		put("tmdbID", tmdbId)
-		put("pulsarr", pulsarr)
-		if (serverId != null) put("serverID", serverId)
-	},
-)
-
 /** The library's item for a title Seerr calls available ([SeerrDetails.inPlex]), or when to ask again. */
 suspend fun MarqueeCore.seerrFind(
 	server: PlexServer, remembered: String?, kind: SeerrKind, tmdbId: Int, link: SeerrPlexLink?,
@@ -113,7 +100,7 @@ internal val SeerrKind.wire: String get() = if (this == SeerrKind.Movie) "movie"
 
 /** TMDB's image server, which Seerr's own pages load from. */
 object TmdbImages {
-	private val widths = intArrayOf(92, 154, 185, 342, 500, 780)
+	private val widths = intArrayOf(92, 154, 185, 342, 500, 780, 1280)
 
 	/** The smallest size at least [pixels] wide, else the original. */
 	fun url(path: String?, pixels: Int): String? {

@@ -167,6 +167,8 @@ data class DiscoverTitle(
 	val scores: TitleScores = TitleScores(),
 	val themes: List<DiscoverTheme> = emptyList(),
 	val cast: List<Cast> = emptyList(),
+	/** A film's directors or a series' creators. */
+	val directors: List<String> = emptyList(),
 	/** `yyyy-MM-dd`. */
 	val releaseDate: String? = null,
 ) {
@@ -234,6 +236,10 @@ data class RequestReport(
 	val have: Int? = null,
 	val total: Int? = null,
 	val download: Progress? = null,
+	/** The stages from the request to the library, in order. */
+	val steps: List<Step> = emptyList(),
+	/** The download that needs attention, when another copy can take its place. */
+	val problem: Problem? = null,
 	/** Radarr or Sonarr is set up and did not answer. */
 	val unreachable: String? = null,
 ) {
@@ -242,14 +248,46 @@ data class RequestReport(
 	@Immutable
 	@Serializable
 	data class Progress(
-		/** Core's `DownloadProgress.Phase`: `queued`, `downloading`, `finishing`. */
+		/** Core's `DownloadProgress.Phase`: `queued`, `downloading`, `paused`, `finishing`, `importing`. */
 		val phase: String,
 		val percent: Int? = null,
 		val bytesTotal: Long? = null,
 		val bytesLeft: Long? = null,
 		val secondsLeft: Double? = null,
 		val bytesPerSecond: Long? = null,
+		/** Of the parts that arrived, how many are whole: a percentage only NZBGet gives. */
+		val health: Int? = null,
+		/** The release's quality as Radarr or Sonarr names it: `Bluray-1080p`. */
+		val quality: String? = null,
 	)
+
+	@Immutable
+	@Serializable
+	data class Step(val kind: Kind, val state: State) {
+		@Serializable
+		enum class Kind {
+			@SerialName("requested") Requested,
+			@SerialName("approved") Approved,
+			@SerialName("released") Released,
+			@SerialName("found") Found,
+			@SerialName("downloaded") Downloaded,
+			@SerialName("unpacked") Unpacked,
+			@SerialName("inLibrary") InLibrary,
+		}
+
+		@Serializable
+		enum class State {
+			@SerialName("done") Done,
+			@SerialName("now") Now,
+			@SerialName("ahead") Ahead,
+			@SerialName("failed") Failed,
+		}
+	}
+
+	/** [isImport]: the files are here and could not be added, rather than the download having stopped. */
+	@Immutable
+	@Serializable
+	data class Problem(val isImport: Boolean, val quality: String? = null, val bytesTotal: Long? = null)
 }
 
 /** What a check of an address or a connection found; [problem] is Core's name for what is wrong. */

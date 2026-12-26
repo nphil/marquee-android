@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -26,7 +29,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -50,11 +57,12 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nphil.marquee.R
 import com.nphil.marquee.core.AudioChoice
+import com.nphil.marquee.core.DiscoverTheme
 import com.nphil.marquee.core.ItemText
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.PlexPart
-import com.nphil.marquee.core.PlexRole
 import com.nphil.marquee.core.SubtitleChoice
+import com.nphil.marquee.core.TitleScores
 import com.nphil.marquee.core.versionLabel
 import com.nphil.marquee.ui.Navigator
 import com.nphil.marquee.ui.browse.ItemPoster
@@ -65,17 +73,17 @@ import com.nphil.marquee.ui.components.PlexArt
 import com.nphil.marquee.ui.components.SectionHeader
 import com.nphil.marquee.ui.components.ShelfRow
 import com.nphil.marquee.ui.components.cardHeight
-import com.nphil.marquee.ui.posterSharedElement
+import com.nphil.marquee.ui.requests.TmdbArt
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
 import kotlin.math.ceil
 
-private const val CastLimit = 30
 private val ShelfPoster = 130.dp
 private val ExtraWidth = 220.dp
-private val CastPhoto = 72.dp
+private val CastPhoto = 80.dp
+private val CastPhotoTablet = 104.dp
 
 /**
  * A title's clear logo in place of its name. It needs the image as the server has it, with the clear parts
@@ -283,41 +291,139 @@ internal fun subtitleDetail(track: SubtitleChoice): String =
 /** PGS, VOBSUB and DVB are pictures: they cannot be restyled or searched, so they say so. */
 internal fun subtitleChips(track: SubtitleChoice): List<String> = (listOfNotNull(track.imageFormat) + track.badges).distinct()
 
-/** The cast. A tap opens the person's page, except on a title the server does not have, whose cast it does not know. */
-fun LazyListScope.castSection(item: PlexItem, navigator: Navigator, opens: Boolean) {
-	val cast = item.roles.take(CastLimit).withIndex().toList()
+/** The cast. A tap opens the page of anyone more is known of. */
+internal fun LazyListScope.castSection(cast: List<Performer>, navigator: Navigator) {
 	if (cast.isEmpty()) return
 	item(key = "cast", contentType = "shelf") {
 		Column(Modifier.padding(top = Space.s6), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 			SectionHeader("Cast")
-			ShelfRow(cast, key = { it.index }) { (_, role) -> CastCard(role, if (opens) ({ navigator.openPerson(role, item) }) else null) }
+			ShelfRow(cast.withIndex().toList(), key = { it.index }) { (_, performer) ->
+				CastCard(performer, performer.person?.let { { navigator.openPerson(it) } })
+			}
 		}
 	}
 }
 
 @Composable
-private fun CastCard(role: PlexRole, onOpen: (() -> Unit)?) {
+private fun CastCard(performer: Performer, onOpen: (() -> Unit)?) {
+	val size = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) CastPhotoTablet else CastPhoto
 	Column(
 		modifier = Modifier
-			.size(width = CastPhoto + Space.s4, height = CastPhoto + Space.s8 + Space.s4)
+			.width(size + Space.s4)
 			.clip(RoundedCornerShape(Radius.control))
-			.then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${role.name}'s page", onClick = onOpen) else Modifier),
+			.then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open ${performer.name}'s page", onClick = onOpen) else Modifier)
+			.padding(vertical = Space.s1),
 		horizontalAlignment = Alignment.CenterHorizontally,
 		verticalArrangement = Arrangement.spacedBy(Space.s1),
 	) {
-		if (role.thumb != null) {
-			PlexArt(role.thumb, CastPhoto, CastPhoto, Modifier.clip(CircleShape))
-		} else {
-			Box(Modifier.size(CastPhoto).clip(CircleShape).background(lucent.trackOff), contentAlignment = Alignment.Center) {
-				Text(initials(role.name), style = MaterialTheme.typography.titleMedium, color = lucent.ink2)
+		val photo = performer.photo
+		when {
+			photo == null -> Box(Modifier.size(size).clip(CircleShape).background(lucent.trackOff), contentAlignment = Alignment.Center) {
+				Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = lucent.ink2, modifier = Modifier.size(size / 2))
 			}
+			photo.tmdb -> TmdbArt(photo.path, size, size, Modifier.clip(CircleShape))
+			else -> PlexArt(photo.path, size, size, Modifier.clip(CircleShape))
 		}
-		Text(role.name, style = MaterialTheme.typography.labelLarge, color = lucent.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-		role.character?.let {
-			Text(it, style = MaterialTheme.typography.bodySmall, color = lucent.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+		Text(performer.name, style = MaterialTheme.typography.labelLarge, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+		performer.role?.let {
+			Text(it, style = MaterialTheme.typography.bodySmall, color = lucent.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 		}
 	}
 }
+
+/** The title's scores, each with whose it is, or the server's plain one. Scores [expected] later have their line from the start. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Ratings(scores: TitleScores, star: Double?, expected: Boolean) {
+	val entries = buildList {
+		val stars = scores.imdb ?: scores.tmdb
+		if (stars != null) add(Triple(R.drawable.ic_star_filled, lucent.warning, "${ItemText.score(stars)} ${if (scores.imdb != null) "IMDb" else "TMDB"}"))
+		scores.critics?.let { add(Triple(R.drawable.ic_nutrition_filled, lucent.danger, "$it % Critics")) }
+		scores.audience?.let { add(Triple(R.drawable.ic_groups_filled, lucent.info, "$it % Audience")) }
+		if (isEmpty() && star != null) add(Triple(R.drawable.ic_star, lucent.ink2, ItemText.score(star)))
+	}
+	if (entries.isEmpty()) {
+		if (expected) Text(" ", style = MaterialTheme.typography.bodyMedium)
+		return
+	}
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+		entries.forEach { (icon, tint, text) ->
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+				Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+				Text(text, style = MaterialTheme.typography.bodyMedium, color = lucent.ink)
+			}
+		}
+	}
+}
+
+/** What the title is about. A tap finds everything else with that theme. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ThemeChips(themes: List<DiscoverTheme>, onOpen: (DiscoverTheme) -> Unit) {
+	if (themes.isEmpty()) return
+	var all by rememberSaveable { mutableStateOf(false) }
+	val shown = if (all || themes.size <= ThemesInFull) themes else themes.take(ThemesShown)
+	FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+		shown.forEach { theme ->
+			SuggestionChip(
+				onClick = { onOpen(theme) },
+				label = { Text(theme.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+				colors = SuggestionChipDefaults.suggestionChipColors(containerColor = lucent.glassRaised, labelColor = lucent.ink),
+				border = null,
+			)
+		}
+		if (shown.size < themes.size) {
+			TextButton(onClick = { all = true }) {
+				Text("+${themes.size - shown.size} more", style = MaterialTheme.typography.labelLarge, color = lucent.accentText)
+			}
+		}
+	}
+}
+
+private const val ThemesShown = 6
+
+/** One or two more than are shown at first are shown at once: a button in their place would save nothing. */
+private const val ThemesInFull = 8
+
+internal fun LazyListScope.themesSection(themes: List<DiscoverTheme>, onOpen: (DiscoverTheme) -> Unit) {
+	if (themes.isEmpty()) return
+	item(key = "themes", contentType = "themes") {
+		Column(Modifier.padding(top = Space.s6), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+			SectionHeader("Themes")
+			Box(Modifier.padding(horizontal = Space.inset)) { ThemeChips(themes, onOpen) }
+		}
+	}
+}
+
+/** Who made it, when it came out: label and value side by side, one above the other with the largest text. */
+internal fun LazyListScope.aboutSection(rows: List<Pair<String, String>>) {
+	if (rows.isEmpty()) return
+	item(key = "about", contentType = "about") {
+		val stacked = LocalDensity.current.fontScale > 1.3f
+		Column(Modifier.padding(top = Space.s6), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+			SectionHeader("About")
+			rows.forEach { (label, value) ->
+				val row = Modifier.padding(horizontal = Space.inset).semantics(mergeDescendants = true) { }
+				if (stacked) {
+					Column(row) { AboutLabel(label); AboutValue(value) }
+				} else {
+					Row(row) {
+						Box(Modifier.width(AboutLabelWidth)) { AboutLabel(label) }
+						AboutValue(value)
+					}
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun AboutLabel(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
+
+@Composable
+private fun AboutValue(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = lucent.ink, modifier = Modifier.widthIn(max = 560.dp))
+
+private val AboutLabelWidth = 112.dp
 
 internal fun initials(name: String): String = name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
 

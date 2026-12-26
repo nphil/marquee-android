@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.container
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.data.SecretStore
 import com.nphil.marquee.fakeplex.FakePlexServer
 import com.nphil.marquee.session.AppSession
@@ -157,6 +158,29 @@ class DetailScreenTest {
 		waitFor(hasContentDescription("More"))
 	}
 
+	/** Seerr calls the film available: the page finds it in the library and plays it, rather than sending anyone to Plex. */
+	@Test
+	fun aTitleOpenedFromDiscoverPlaysOnceItIsInTheLibrary() {
+		val seerr = context.container.seerr
+		runBlocking {
+			seerr.save("http://seerr.local:5055", "k".repeat(40))
+			seerr.setVerified(true)
+			seerr.setOn(true)
+		}
+		try {
+			show()
+			rule.onNodeWithText("Discover Spring").performClick()
+			waitFor(hasText("Spring") and isHeading())
+			waitFor(hasText("Play") or hasText("Resume"))
+			waitFor(hasContentDescription("Mark watched") or hasContentDescription("Mark unwatched"))
+		} finally {
+			runBlocking {
+				seerr.forget()
+				seerr.setOn(false)
+			}
+		}
+	}
+
 	/** The app's themed canvas with [AppNavigation] over a stand-in for the tabs: one button per title the tests open. */
 	private fun show(wide: Boolean = false) {
 		val container = context.container
@@ -176,6 +200,7 @@ class DetailScreenTest {
 	private fun Tabs(navigator: Navigator) {
 		Column {
 			for ((title, key) in Titles) Button(onClick = { navigator.openItem(key) }) { Text("Open $title") }
+			Button(onClick = { navigator.openDiscover(SeerrKind.Movie, 9102, "Spring", 2019) }) { Text("Discover Spring") }
 		}
 	}
 

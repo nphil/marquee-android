@@ -29,6 +29,7 @@ import com.nphil.marquee.data.NzbGetStore
 import com.nphil.marquee.seerr.Seerr
 import com.nphil.marquee.session.AppSession
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -103,12 +104,6 @@ internal class Discover(
 		put("page", page)
 	}
 
-	/** Titles like one title that Plex does not have. */
-	suspend fun similar(kind: SeerrKind, tmdbId: Int): SeerrPage = ask("similar", history = true) {
-		put("kind", kind.wire)
-		put("tmdbID", tmdbId)
-	}
-
 	/** Whether [scores] answers a whole list with one call. Without MDBList Seerr is asked for one title at a time. */
 	suspend fun scoresTogether(): Boolean = mdblist.active() != null
 
@@ -125,11 +120,19 @@ internal class Discover(
 	}
 
 	/** Where each title's request stands, by Seerr and whichever of Radarr, Sonarr and NZBGet are set up. */
-	suspend fun status(subjects: List<RequestSubject>): List<RequestReport> {
+	suspend fun status(subjects: List<RequestSubject>): List<RequestReport> = behind("status", subjects)
+
+	/** Drops a copy that cannot be finished, for Radarr or Sonarr to look for another. */
+	suspend fun anotherCopy(subject: RequestSubject) {
+		behind<JsonObject>("anotherCopy", listOf(subject))
+	}
+
+	/** One call about [subjects] through Seerr and the apps behind it. */
+	private suspend inline fun <reified T> behind(name: String, subjects: List<RequestSubject>): T {
 		val radarr = arr.link(ArrKind.Radarr)
 		val sonarr = arr.link(ArrKind.Sonarr)
 		val speeds = nzbget.active()
-		return ask("status") {
+		return ask(name) {
 			putJsonArray("subjects") {
 				subjects.forEach { subject ->
 					addJsonObject {

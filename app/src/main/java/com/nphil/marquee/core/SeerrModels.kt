@@ -87,9 +87,12 @@ data class SeerrRequest(
 	val title: SeerrTitle? = null,
 )
 
-/** One quality's standing on the title page: the badge and, while a request is open, who made it. */
+/**
+ * One quality's standing on the title page. While a request is open, [requestedAt] is when it was made, in seconds
+ * since 1970, and [requestedBy] who made it when that was another account.
+ */
 @Serializable
-data class SeerrStatus(val badge: SeerrBadge, val requestedBy: String? = null)
+data class SeerrStatus(val badge: SeerrBadge, val requestedBy: String? = null, val requestedAt: Double? = null)
 
 /** The Plex item Seerr links a title to; [confirmed] when the link names the signed-in server. */
 @Serializable

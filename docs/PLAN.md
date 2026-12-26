@@ -111,23 +111,14 @@ Each phase ends with a release installed on the tablet.
      in CI. The profile's Home layout is applied by the app, so the bridge sends rows without `shown`.
    - Detail: the `item.*` calls (`DetailCalls.swift`) serve a title, its seasons and episodes, extras,
      related shelves, watched marks and watchlist changes. `DetailModel` loads the item first and the rest
-     in parallel. Pages are Navigation 3 routes (`ui/AppNavigation.kt`); the poster-to-hero shared element
-     runs only from the poster that was tapped, and the page's hero is on screen from the first frame,
+     in parallel, Seerr's side of the title beside them (`TitleDiscovery`). Pages are Navigation 3 routes
+     (`ui/AppNavigation.kt`); the poster-to-hero shared element runs only from the poster that was tapped, and the page's hero is on screen from the first frame,
      drawing that poster's cached picture until its own has loaded, so an open is one flight whenever the
-     title's answer arrives. The tracks sheet is read-only and there is no Play or
-     Resume until the player. An episode row swipes from the start edge to mark it watched or unwatched, as
+     title's answer arrives. An episode row swipes from the start edge to mark it watched or unwatched, as
      on the iPhone; the check and the More menu do the same.
-   - Discover (the Seerr tab; "My Requests" is the page listing what was asked for): search shows only what
-     Plex does not have yet, and titles without a poster are left out. "Real Films Only", in the View sheets,
-     is on by default and kept in `marquee.seerr.realFilms` (backups carry it). It filters rows and lists, never
-     a typed search, so any film can be found by name. The rules and the Request
-     button's words ("Request in 4K" when only that copy is left) are Core's. The player's track list marks
-     Captions and Audio description, and subtitle style has "Keep the File's Styling", off by default: off
+   - Finding, Discover, requests and the title page: "Finding and Discover" in section 6. The player's track list
+     marks Captions and Audio description, and subtitle style has "Keep the File's Styling", off by default: off
      draws a styled file in the chosen look, keeping italics and bold.
-   - Requests: Seerr can call a title available before Plex lists it. A title page then asks `seerr.find`
-     (Core's `SeerrPlexFinder`, bridge's `SeerrCalls`) for the library's item, shows "Waiting for Plex to
-     list it…" instead of Available until there is one, and asks again only while the page is on screen, at
-     most every 20 s. "Open in Plex" opens what it found.
    - Deleting a title is two bridge calls, so the title can leave every list at once. `detail.delete` asks the
      Plex server alone and returns a ticket; `MediaDeletions` then records the deletion and runs
      `detail.cleanUp` in the background: the Watchlist, Radarr or Sonarr (removed with its files and added to
@@ -291,6 +282,49 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
   `.marqueebackup` from a file manager, the Keystore keyring, the write when the app is stopped, the restore
   and restart, and a restore both ways between an iPhone and this app.
 
+### Finding and Discover
+
+**Places** (`ui/shell/`). Home, Movies, TV Shows, Discover and Live TV (when the server has it) are the bar on a phone
+and the rail on a tablet, whose rail also holds the Watchlist and Saved with Settings at its end. The phone's profile
+menu holds the Watchlist, My requests, Saved, Edit Home and Settings; on a tablet Edit Home is the pencil on Home. `TabLayout` keeps each profile's order, and a
+place taken out of the rail opens from Home's title. Other libraries, collections and recommendations open from the
+title of Movies and TV Shows. A title's page keeps the bar or the rail.
+
+**Finding** (`discover/FinderModel.kt`, `ui/discover/`). Search, Refine and Moods are one group on Home, Movies, TV
+Shows and Discover: a panel beside the page on a tablet; on a phone a sheet, a menu and a field over the title. What
+is chosen shows as chips; Back clears them before it leaves the page. The library's matches come first, then "More to
+download"; a count that is not final says "N+". Where nothing matches, the page offers to drop the filter that leaves
+the most. The filters, moods and their order are Core's (`discover.*` bridge calls, `DiscoverCalls.swift`).
+
+**Discover** needs Seerr, and offers to connect it until it is set up. My requests come first, then the shelves. The
+scores under a poster come from MDBList, or from Seerr without it. "Real Films Only" is on by default and never
+applies to a typed search. "Not interested" and "Mark watched" on a title the server lacks are kept per profile
+(`DiscoverMarks`), and backups carry them.
+
+**Words.** Download gets a title into the library. Keeping a copy on the device is Save, and its place is Saved.
+
+**Following a request** (`RequestWatch`). Seerr says what was asked for. Radarr and Sonarr, where set up, say whether a
+copy is being looked for, waited for, downloaded or stuck, and NZBGet adds the live figures: speed, health, time left.
+A percentage shows only when one of them gave it. A request on screen is asked about every 10 s while something
+downloads and every 60 s otherwise; nothing is asked off screen, nor of a service that is off.
+
+**Title page** (`ui/detail/`). One page for a title in the library, one on its way and one still to download.
+
+- `TitleFacts` joins what Plex and Seerr say, and the server's word wins. `TitleWords` holds every state's words, which
+  are the iPhone's.
+- The one main button is Play, Download, or the state of the request, filled to the real percentage. The state opens
+  the steps, the figures, and "Look for another copy" when a copy could not be used: that drops the copy in Radarr or
+  Sonarr, which then search again.
+- A series to download offers its seasons; one in the library offers the seasons it lacks under "More to download".
+  "Download in 4K" is in More.
+- Seerr can call a title available before Plex lists it. The page then says "Waiting for Plex to list it", asks
+  `seerr.find` at most every 20 s while it is on screen, and turns into the library's page when it is found.
+- A theme opens Home with that theme chosen; a name in the cast opens the performer page.
+- From 840 dp the picture stands at the top right with the text beside it, below that it runs across the top.
+
+**NZBGet and MDBList** (Settings › Integrations, off by default) keep their login and key in the secret store, and each
+page checks its connection. Backups carry both.
+
 ### Performer page
 
 `ui/person/`, opened from a title's cast and from M-Ray on the paused player. Core's `PersonPage` finds the person,
@@ -303,9 +337,9 @@ their titles and their photos and words every line; `person.*` bridge calls carr
   numbers that springs and fingers both move, and the photos are drawn from them in one canvas, so nothing is laid out
   while something moves. Only the photos near the current one hold a large picture.
 - With M-Ray off no photo is asked for, and the portrait opens alone on the whole screen.
-- The cast of a Watchlist title that is not on the server does not open: its ids are plex.tv's, not the server's.
-  Discover's title page shows no cast.
-- Other titles open Discover's title page as a page of its own (`Discover` route).
+- The cast of a title that is not on the server opens through Seerr's ids; without Seerr it does not open, because
+  the ids are plex.tv's, not the server's.
+- Other titles open the title page (`Discover` route).
 
 ## 7. Facts measured
 

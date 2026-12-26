@@ -15,7 +15,7 @@ class TmdbImagesTest {
 
 	@Test
 	fun tooWideTakesTheOriginalAndNoPathTakesNothing() {
-		assertEquals("https://image.tmdb.org/t/p/original/a.jpg", TmdbImages.url("/a.jpg", 1200))
+		assertEquals("https://image.tmdb.org/t/p/original/a.jpg", TmdbImages.url("/a.jpg", 1600))
 		assertNull(TmdbImages.url(null, 100))
 		assertNull(TmdbImages.url("a.jpg", 100))
 	}

@@ -10,7 +10,7 @@ enum SeerrCalls {
     private static let names: Set<String> = [
         "seerr.parse", "seerr.catalogue", "seerr.version", "seerr.signIn", "seerr.me", "seerr.serverSettings",
         "seerr.discover", "seerr.genres", "seerr.genreCards", "seerr.languages", "seerr.watchRegions",
-        "seerr.watchProviders", "seerr.search", "seerr.details", "seerr.request", "seerr.requests", "seerr.find",
+        "seerr.watchProviders", "seerr.search", "seerr.request", "seerr.requests", "seerr.find",
     ]
     /// One for the app, so its limits on how often a server is asked hold across title pages.
     private static let finder = SeerrPlexFinder()
@@ -86,15 +86,6 @@ enum SeerrCalls {
         case "seerr.search":
             let call = try decode(SearchCall.self, payload)
             return try slot.reply(await client.search(call.text).map(SeerrTitleWire.init))
-        case "seerr.details":
-            let call = try decode(DetailsCall.self, payload)
-            async let details = client.details(call.kind, tmdbID: call.tmdbID)
-            async let user = client.me()
-            async let settings = client.serverSettings()
-            let page = try await SeerrTitlePageWire(
-                details, user: user, settings: settings, pulsarr: call.pulsarr ?? false, serverID: call.serverID
-            )
-            return try slot.reply(page)
         case "seerr.request":
             let call = try decode(RequestCall.self, payload)
             try await client.request(order(for: call, using: client))
@@ -147,13 +138,6 @@ enum SeerrCalls {
 
     private struct SearchCall: Decodable {
         let text: String
-    }
-
-    private struct DetailsCall: Decodable {
-        let kind: SeerrMediaKind
-        let tmdbID: Int
-        let pulsarr: Bool?
-        let serverID: String?
     }
 
     private struct FindCall: Decodable {

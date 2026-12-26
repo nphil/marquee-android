@@ -5,18 +5,11 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nphil.marquee.core.SeerrCatalogue
-import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrGenre
-import com.nphil.marquee.core.SeerrKind
-import com.nphil.marquee.core.SeerrPlexLookup
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrTitle
-import com.nphil.marquee.core.TrailerTitle
-import com.nphil.marquee.playback.TrailerPlan
-import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
 import com.nphil.marquee.seerr.SeerrText
-import com.nphil.marquee.ui.Discover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -223,92 +216,4 @@ class SearchModel(private val seerr: Seerr) : ViewModel() {
 	private companion object {
 		const val DEBOUNCE_MILLIS = 300L
 	}
-}
-
-/** A title's page. */
-internal class TitleModel(private val seerr: Seerr, trailers: Trailers, private val route: Discover) : ViewModel() {
-	private val kind = route.kind
-	private val tmdbId = route.tmdbId
-
-	@Immutable
-	sealed interface State {
-		data object Loading : State
-
-		data class Loaded(val details: SeerrDetails) : State
-
-		data class Failed(val message: String) : State
-	}
-
-	private val mutableState = MutableStateFlow<State>(State.Loading)
-	val state: StateFlow<State> = mutableState.asStateFlow()
-	private var job: Job? = null
-
-	private val mutablePlex = MutableStateFlow<SeerrPlexLookup?>(null)
-	/** The library's item for an available title, or that it is not listed yet; null until asked. */
-	val plex: StateFlow<SeerrPlexLookup?> = mutablePlex.asStateFlow()
-
-	/** Asks until the library lists the title. The page runs this only while it is on screen. */
-	suspend fun findInPlex(details: SeerrDetails) {
-		if (!details.inPlex) {
-			mutablePlex.value = null
-			return
-		}
-		while (true) {
-			val found = try {
-				seerr.find(kind, tmdbId, details.plexLink)
-			} catch (e: CancellationException) {
-				throw e
-			} catch (e: Exception) {
-				// The session has handled a rejected sign-in; the page keeps what it shows.
-				return
-			}
-			mutablePlex.value = found
-			delay(found?.retryAfterMs ?: return)
-		}
-	}
-
-	/** What plays over the page's art. The title as the list named it, which is what the trailer was asked for by. */
-	fun trailer(details: SeerrDetails): TrailerPlan =
-		TrailerPlan(route.trailer ?: TrailerTitle(kind, details.title.name, details.title.year, tmdbId = tmdbId), videos = details.trailers)
-
-	init {
-		// Beside the page's own details, so the trailer is known by the time it may start.
-		route.trailer?.let(trailers::prepare)
-		load()
-		// A request changes the status, and what can be requested next.
-		viewModelScope.launch { seerr.requestsSent.drop(1).collect { load() } }
-	}
-
-	/** Loads the page again, keeping what is shown until the new one arrives. */
-	fun load() {
-		job?.cancel()
-		job = viewModelScope.launch {
-			try {
-				mutableState.value = State.Loaded(seerr.details(kind, tmdbId))
-			} catch (e: CancellationException) {
-				throw e
-			} catch (e: Exception) {
-				if (mutableState.value !is State.Loaded) mutableState.value = State.Failed(SeerrText.failure(e))
-			}
-		}
-	}
-
-	/** Shows the skeleton and loads again: the page's own Retry. */
-	fun retry() {
-		mutableState.value = State.Loading
-		load()
-	}
-
-	/** Sends a request; returns why Seerr refused it, or null once Seerr has it. */
-	suspend fun send(is4K: Boolean, seasons: Set<Int>): Refusal? = try {
-		seerr.request(kind, tmdbId, seasons, is4K)
-		null
-	} catch (e: CancellationException) {
-		throw e
-	} catch (e: Exception) {
-		Refusal(SeerrText.failure(e), SeerrText.alreadyRequested(e))
-	}
-
-	/** [already]: everything asked for was requested or available, so asking again cannot help. */
-	data class Refusal(val message: String, val already: Boolean)
 }

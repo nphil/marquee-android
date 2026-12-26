@@ -130,6 +130,10 @@ internal suspend fun MarqueeCore.findInCatalogue(token: String, kind: SeerrKind,
 	},
 ).guid
 
+/** The number TMDB gives the catalogue title [guid]; null when Plex knows none. */
+internal suspend fun MarqueeCore.tmdbIdOf(token: String, guid: String): Int? =
+	call<TmdbIdentity>("watchlist.tmdb", watchlistParams(token, guid)).tmdbId
+
 private fun MarqueeCore.ofItem(server: PlexServer, remembered: String?, ratingKey: String) =
 	serverParams(server, remembered) { put("ratingKey", ratingKey) }
 

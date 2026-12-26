@@ -73,6 +73,14 @@ import Testing
         return try #require(reply["ok"] as? [String: Any])
     }
 
+    /// What a title's page is read with; it asks neither Plex nor plex.tv.
+    private func services(_ transport: Fixtures, _ clients: SeerrClients) -> DiscoverServices {
+        DiscoverServices(
+            library: { _ in throw URLError(.badURL) }, account: { _ in throw URLError(.badURL) },
+            transport: transport, clients: clients, lists: MDBListClients(), histories: WatchHistories()
+        )
+    }
+
     @Test func parseNamesWhatIsWrongWithAnAddress() async throws {
         let transport = Fixtures()
         func problem(_ address: String, _ key: String? = nil) async throws -> String? {
@@ -119,12 +127,17 @@ import Testing
     @Test func aRequestFlipsTheTitleToPendingAndShowsInMyRequests() async throws {
         let transport = Fixtures()
         let clients = SeerrClients()
-        let params: [String: Any] = ["kind": "movie", "tmdbID": 9101]
-        let before = try #require(try await call("seerr.details", params, on: transport, clients: clients)["value"] as? [String: Any])
+        func page() async throws -> [String: Any]? {
+            let payload = try JSONSerialization.data(withJSONObject: ["kind": "movie", "tmdbID": 9101, "seerr": link()])
+            let data = try await DiscoverCalls.handle("discover.title", payload, using: services(transport, clients))
+            let reply = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["ok"] as? [String: Any]
+            return (reply?["value"] as? [String: Any])?["page"] as? [String: Any]
+        }
+        let before = try #require(try await page())
         #expect(before["canRequest"] as? Bool == true)
         #expect(before["status"] == nil)
         _ = try await call("seerr.request", ["kind": "movie", "tmdbID": 9101, "is4K": false], on: transport, clients: clients)
-        let after = try #require(try await call("seerr.details", params, on: transport, clients: clients)["value"] as? [String: Any])
+        let after = try #require(try await page())
         #expect(((after["status"] as? [String: Any])?["badge"] as? [String: Any])?["name"] as? String == "pending")
         #expect(after["canRequest"] as? Bool == false)
         let mine = try #require(try await call("seerr.requests", on: transport, clients: clients)["value"] as? [[String: Any]])
@@ -148,9 +161,9 @@ import Testing
     }
 
     @Test func aRefusalReachesKotlinAsItsSeerrFailure() async throws {
-        let payload = try JSONSerialization.data(withJSONObject: link().merging(["kind": "movie", "tmdbID": 1]) { $1 })
+        let payload = try JSONSerialization.data(withJSONObject: ["kind": "movie", "tmdbID": 1, "seerr": link()])
         await #expect(throws: SeerrError.notFound) {
-            try await SeerrCalls.handle("seerr.details", payload, through: Fixtures(), clients: SeerrClients())
+            try await DiscoverCalls.handle("discover.title", payload, using: services(Fixtures(), SeerrClients()))
         }
         let failure = try #require(JSONSerialization.jsonObject(with: Reply.failure(SeerrError.badKey)) as? [String: Any])
         #expect((failure["error"] as? [String: Any])?["kind"] as? String == "seerr")

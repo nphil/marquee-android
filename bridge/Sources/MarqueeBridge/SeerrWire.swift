@@ -137,7 +137,7 @@ struct SeerrRequestWire: Encodable {
     }
 }
 
-/// What the title page says about one quality: the badge, and who asked while a request is open.
+/// What the title page says about one quality: the badge, and while a request is open when it was made, and by whom if by another account.
 struct SeerrStatusWire: Encodable {
     let badge: SeerrBadgeWire
     let requestedBy: String?
@@ -188,8 +188,8 @@ struct SeerrTitlePageWire: Encodable {
         genres = details.genres
         runtime = details.runtime
         seasons = details.seasons.map { SeerrSeasonWire(number: $0.number, name: $0.name, episodeCount: $0.episodeCount, badge: nil) }
-        status = Self.status(media, is4K: false)
-        status4K = Self.status(media, is4K: true)
+        status = Self.status(media, is4K: false, user: user)
+        status4K = Self.status(media, is4K: true, user: user)
         canRequest = details.canRequest(is4K: false, user: user, settings: settings)
         canRequest4K = details.canRequest(is4K: true, user: user, settings: settings)
         requestLabel = details.requestLabel(user: user, settings: settings)
@@ -202,11 +202,12 @@ struct SeerrTitlePageWire: Encodable {
         trailers = details.trailers.map(TrailerVideoWire.init)
     }
 
-    private static func status(_ media: SeerrMedia?, is4K: Bool) -> SeerrStatusWire? {
+    private static func status(_ media: SeerrMedia?, is4K: Bool, user: SeerrUser) -> SeerrStatusWire? {
         guard let media, let badge = media.badge(is4K: is4K) else { return nil }
         let request = media.openRequest(is4K: is4K)
         return SeerrStatusWire(
-            badge: SeerrBadgeWire(badge), requestedBy: request?.requesterName, requestedAt: request?.createdAt?.timeIntervalSince1970
+            badge: SeerrBadgeWire(badge), requestedBy: request?.requesterName.flatMap { $0 == user.name ? nil : $0 },
+            requestedAt: request?.createdAt?.timeIntervalSince1970
         )
     }
 

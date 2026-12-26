@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -69,7 +70,7 @@ private val Patience = 8.seconds
  * page is on top and the hero is on screen.
  */
 @Composable
-fun TrailerPreview(plan: TrailerPlan, visible: Boolean, modifier: Modifier = Modifier) {
+fun TrailerPreview(plan: TrailerPlan, visible: Boolean, modifier: Modifier = Modifier, muteTop: Dp = Space.s3) {
 	val context = LocalContext.current
 	val container = context.container
 	val coordinator = container.playback
@@ -211,7 +212,7 @@ fun TrailerPreview(plan: TrailerPlan, visible: Boolean, modifier: Modifier = Mod
 		) {
 			TrailerPicture(current.player, current.rendered, current.stopped, Modifier.matchParentSize(), away = fullScreen) { shown = it }
 		}
-		AnimatedVisibility(shown, Modifier.align(Alignment.TopEnd).padding(Space.s3), enter = fadeIn(), exit = fadeOut()) {
+		AnimatedVisibility(shown, Modifier.align(Alignment.TopEnd).padding(top = muteTop, end = Space.s3), enter = fadeIn(), exit = fadeOut()) {
 			FilledTonalIconButton(
 				onClick = {
 					trailers.muteChoice = soundOn

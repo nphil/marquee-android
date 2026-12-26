@@ -20,16 +20,19 @@ class PlayTargetTest {
 	@Test
 	fun aFilmPlaysItselfAndResumesWithTheTimeLeft() {
 		val fresh = film()
-		assertEquals("Play", playLabel(fresh, fresh))
+		assertEquals("Play", playLabel(fresh))
+		assertNull(playLine(fresh, fresh))
 		val begun = film(offset = hour + hour / 2)
-		assertEquals("Resume · 30 min left", playLabel(begun, begun))
+		assertEquals("Resume", playLabel(begun))
+		assertEquals("30 min left", playLine(begun, begun))
 	}
 
 	@Test
 	fun aFilmNearTheEndPlaysFromTheStartAgain() {
 		val almost = film(offset = (1.97 * hour).toInt())
 		assertFalse(almost.isResumable)
-		assertEquals("Play", playLabel(almost, almost))
+		assertEquals("Play", playLabel(almost))
+		assertNull(playLine(almost, almost))
 	}
 
 	@Test
@@ -37,7 +40,7 @@ class PlayTargetTest {
 		val show = PlexItem(ratingKey = "s", type = MediaType.Show, onDeck = episode("e5", 5, offset = hour / 2))
 		val target = playTarget(show, DetailState())
 		assertEquals("e5", target?.ratingKey)
-		assertEquals("Resume S2 · E5", playLabel(target!!, show))
+		assertEquals("S2 · E5 · 30 min left", playLine(target!!, show))
 		assertTrue(target.isResumable)
 	}
 
@@ -49,7 +52,7 @@ class PlayTargetTest {
 		assertEquals("e2", playTarget(season, DetailState(episodes = listOf(seen, next)))?.ratingKey)
 		val partway = episode("e3", 3, offset = hour / 4)
 		assertEquals("e3", playTarget(season, DetailState(episodes = listOf(seen, next, partway)))?.ratingKey)
-		assertEquals("Play S2 · E2", playLabel(next, season))
+		assertEquals("S2 · E2", playLine(next, season))
 	}
 
 	@Test

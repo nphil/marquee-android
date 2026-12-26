@@ -67,6 +67,7 @@ import com.nphil.marquee.ui.components.ArtSpec
 import com.nphil.marquee.ui.components.ToastHost
 import com.nphil.marquee.ui.detail.DeletionFollowUpDialog
 import com.nphil.marquee.ui.detail.DetailScreen
+import com.nphil.marquee.ui.detail.TitleSubject
 import com.nphil.marquee.ui.detail.ExtraScreen
 import com.nphil.marquee.ui.discover.FindingScreen
 import com.nphil.marquee.ui.live.LiveSession
@@ -81,7 +82,6 @@ import com.nphil.marquee.ui.player.PlayRequest
 import com.nphil.marquee.ui.player.PlayerDock
 import com.nphil.marquee.ui.player.PlayerDockLayer
 import com.nphil.marquee.ui.person.PersonScreen
-import com.nphil.marquee.ui.requests.TitleScreen
 import com.nphil.marquee.ui.theme.Radius
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -112,10 +112,10 @@ internal data class Person(val subject: PersonSubject) : Route
 
 /**
  * The page of a title that is not in the libraries. [name] and [year] are what its poster said, for the trailer search
- * to start before the page has loaded. [asks] opens the choices of a download at once.
+ * to start before the page has loaded.
  */
 @Serializable
-internal data class Discover(val kind: SeerrKind, val tmdbId: Int, val name: String = "", val year: Int? = null, val asks: Boolean = false) : Route {
+internal data class Discover(val kind: SeerrKind, val tmdbId: Int, val name: String = "", val year: Int? = null) : Route {
 	val trailer: TrailerTitle? get() = name.takeIf(String::isNotBlank)?.let { TrailerTitle(kind, it, year, tmdbId = tmdbId) }
 }
 
@@ -185,9 +185,9 @@ class Navigator internal constructor(
 
 	internal fun openPerson(subject: PersonSubject) = push(Person(subject))
 
-	/** A title that is not in the libraries. [asks] goes straight to the choices of its download. */
-	internal fun openDiscover(kind: SeerrKind, tmdbId: Int, name: String = "", year: Int? = null, asks: Boolean = false) =
-		push(Discover(kind, tmdbId, name, year, asks))
+	/** A title that is not in the libraries. */
+	internal fun openDiscover(kind: SeerrKind, tmdbId: Int, name: String = "", year: Int? = null) =
+		push(Discover(kind, tmdbId, name, year))
 
 	internal fun openFinding(title: String, place: FinderPlace, base: DiscoverChoice, trending: Boolean = false) =
 		push(Finding(title, place, base, trending))
@@ -384,9 +384,9 @@ fun AppNavigation(
 					predictivePopTransitionSpec = { NavMotion.close },
 					entryProvider = entryProvider {
 						entry<Root> { Visible { root(navigator) } }
-						entry<Detail> { route -> Visible { DetailScreen(container, route, navigator) } }
+						entry<Detail> { route -> Visible { DetailScreen(container, route.catalogue?.let(TitleSubject::Catalogue) ?: TitleSubject.Library(route.ratingKey), navigator) } }
 						entry<Person> { route -> Visible { PersonScreen(container, route, navigator) } }
-						entry<Discover> { route -> Visible { TitleScreen(container, route, navigator::back) } }
+						entry<Discover> { route -> Visible { DetailScreen(container, TitleSubject.Online(route), navigator) } }
 						entry<Finding> { route -> Visible { FindingScreen(container, route, navigator::back) } }
 						entry<Extra> { route -> Visible { ExtraScreen(route.item, navigator) } }
 						entry<Recordings> { route -> Visible { RecordingsDestination(container, route, navigator::back) } }

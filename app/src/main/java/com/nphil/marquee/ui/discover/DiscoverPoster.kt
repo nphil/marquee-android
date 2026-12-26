@@ -243,7 +243,7 @@ private fun discoverActions(container: AppContainer, navigator: Navigator, title
 			if (title.kind == SeerrKind.Movie) {
 				MenuAction(R.drawable.ic_download, "Download") { download(container, title) }
 			} else {
-				MenuAction(R.drawable.ic_download, "Download…") { navigator.openDiscover(title.kind, title.tmdbId, title.name, title.year, asks = true) }
+				MenuAction(R.drawable.ic_download, "Download…") { navigator.openDiscover(title.kind, title.tmdbId, title.name, title.year) }
 			},
 		)
 	}

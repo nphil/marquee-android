@@ -25,15 +25,40 @@ import com.nphil.marquee.core.setWatched
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
 import com.nphil.marquee.playback.TrailerPlan
-import com.nphil.marquee.ui.Detail
+import com.nphil.marquee.core.RequestState
+import com.nphil.marquee.core.RequestSubject
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.SeerrPlexLink
+import com.nphil.marquee.core.TrailerVideo
+import com.nphil.marquee.core.findInCatalogue
+import com.nphil.marquee.core.tmdbIdOf
+import com.nphil.marquee.ui.Discover
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.max
+
+/** Which title a page is about: the library's own, one of Plex's catalogue the server lacks, or one Seerr can get. */
+internal sealed interface TitleSubject {
+	data class Library(val ratingKey: String) : TitleSubject
+
+	data class Catalogue(val item: PlexItem) : TitleSubject
+
+	data class Online(val route: Discover) : TitleSubject
+}
 
 /** Everything a title's page shows, which arrives in pieces: the page draws what it has. */
 @Immutable
@@ -58,6 +83,12 @@ data class DetailState(
 	val info: ServerInfo = ServerInfo(),
 	/** Whether the title is on the Watchlist; null where it cannot be (no account, or no catalogue entry). */
 	val watchlisted: Boolean? = null,
+	/** Whether [watchlisted] is still being asked, so its button already has its place. */
+	val watchlistExpected: Boolean = false,
+	/** Plex's name for the title, by which the Watchlist and a shared link know it. */
+	val guid: String? = null,
+	/** Seerr says the server has it, and the server does not list it yet. */
+	val awaitsPlex: Boolean = false,
 ) {
 	val season: PlexItem? get() = seasons.firstOrNull { it.ratingKey == seasonKey }
 
@@ -127,24 +158,29 @@ internal fun trailerOf(extras: List<PlexItem>, primaryKey: String?): PlexItem? {
 }
 
 /** What plays over the hero of [state]'s page; null where none does: a season's or an episode's, or before the title is known. */
-internal fun trailerPlan(state: DetailState): TrailerPlan? {
+internal fun trailerPlan(state: DetailState, videos: List<TrailerVideo> = emptyList()): TrailerPlan? {
 	val item = state.item ?: return null
 	val title = TrailerTitle.of(item) ?: return null
 	return TrailerPlan(
-		title, trailerOf(state.extras, item.primaryExtraKey), itemKey = item.ratingKey.takeIf { state.onServer },
+		title, trailerOf(state.extras, item.primaryExtraKey), videos, itemKey = item.ratingKey.takeIf { state.onServer },
 		settled = state.extrasKnown || !state.onServer,
 	)
 }
 
-class DetailModel(private val container: AppContainer, private val route: Detail) : ViewModel() {
+internal class DetailModel(private val container: AppContainer, private val subject: TitleSubject) : ViewModel() {
 	private val session = container.session
 	private val core = container.core
 	private val changes = container.changes
 	private val toasts = container.toasts
 	private val mutable = MutableStateFlow(DetailState())
 	val state: StateFlow<DetailState> = mutable.asStateFlow()
+	val discovery = TitleDiscovery(container, viewModelScope)
+
+	/** The library's item, once there is one: a title opened from Discover finds its own when it arrives. */
+	private var ratingKey = (subject as? TitleSubject.Library)?.ratingKey
 
 	init {
+		discovery.open(::identify)
 		viewModelScope.launch { loadAll(quiet = false) }
 		viewModelScope.launch {
 			var seen = changes.state.value.revision
@@ -161,6 +197,65 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 				if (touched.any { it in mine }) loadAll(quiet = true)
 			}
 		}
+	}
+
+	/** The film or series as TMDB numbers it. */
+	private suspend fun identify(): RequestSubject? = when (subject) {
+		is TitleSubject.Online -> RequestSubject(subject.route.kind, subject.route.tmdbId)
+		is TitleSubject.Library -> state.mapNotNull { it.item }.first().let { item ->
+			item.seerrKind?.let { kind -> container.discover.tmdbId(subject.ratingKey)?.let { RequestSubject(kind, it) } }
+		}
+		is TitleSubject.Catalogue -> subject.item.seerrKind?.let { kind ->
+			val token = session.accountToken ?: return null
+			val guid = subject.item.guid ?: return null
+			core.tmdbIdOf(token, guid)?.let { RequestSubject(kind, it) }
+		}
+	}
+
+	/** Keeps the page true while it is on screen: how the request stands, and the library's own item once it is there. */
+	suspend fun follow() = coroutineScope {
+		launch {
+			discovery.state.map { now -> now.subject?.takeIf { now.isFollowed } }.distinctUntilChanged()
+				.collectLatest { if (it != null) container.requestWatch.watch(listOf(it)) }
+		}
+		launch {
+			combine(state, discovery.state) { page, seerr ->
+				seerr.subject?.takeIf { !page.onServer && seerr.isAvailable }?.let { it to seerr.title?.page?.plexLink }
+			}.distinctUntilChanged().collectLatest { if (it != null) findInPlex(it.first, it.second) }
+		}
+		discovery.state.map { it.report?.state to it.report?.have }.distinctUntilChanged().drop(1).collect { (now, _) ->
+			if (now != RequestState.Available && now != RequestState.PartlyAvailable) return@collect
+			// Seerr's own page then names the library's item, and a series there already has new episodes to list.
+			discovery.reload()
+			if (state.value.item != null && state.value.onServer) loadAll(quiet = true)
+		}
+	}
+
+	/** Asks until the library lists the title, then goes on as its page. */
+	private suspend fun findInPlex(title: RequestSubject, link: SeerrPlexLink?) {
+		if (link?.confirmed == true && openHere(link.ratingKey)) return
+		while (true) {
+			val found = try {
+				container.seerr.find(title.kind, title.tmdbId, link)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (_: Exception) {
+				// The session has handled a rejected sign-in; the page keeps what it shows.
+				null
+			}
+			if (found?.ratingKey != null && openHere(found.ratingKey)) return
+			mutable.update { it.copy(awaitsPlex = true) }
+			delay(found?.retryAfterMs ?: return)
+		}
+	}
+
+	private suspend fun openHere(key: String): Boolean {
+		ratingKey = key
+		// On the page's own scope: this call ends as soon as the item is there, and the rest of it is still loading.
+		viewModelScope.async { loadAll(quiet = false) }.await()
+		if (state.value.onServer) return true
+		ratingKey = null
+		return false
 	}
 
 	fun retry() {
@@ -182,32 +277,44 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 	}
 
 	private suspend fun loadAll(quiet: Boolean) {
-		val catalogue = route.catalogue
-		if (catalogue != null) {
-			mutable.update { it.copy(item = catalogue, loading = false, onServer = false) }
-			TrailerTitle.of(catalogue)?.let(container.trailers::prepare)
-			loadWatchlist(catalogue)
-			return
-		}
+		val key = ratingKey ?: return loadElsewhere()
 		val started = System.nanoTime()
 		val full = try {
-			session.onServer { server, remembered -> core.item(server, remembered, route.ratingKey) }
+			session.onServer { server, remembered -> core.item(server, remembered, key) }
 		} catch (e: CoreException) {
 			Diag.warning(DiagCategory.Ui, "detail.failed", "kind" to e.kind.name, "status" to e.status)
-			if (!quiet || mutable.value.item == null) mutable.update { it.copy(loading = false, failure = e.kind) }
+			if (subject is TitleSubject.Library && (!quiet || mutable.value.item == null)) mutable.update { it.copy(loading = false, failure = e.kind) }
 			return
 		}
-		mutable.update { it.copy(item = full, loading = false, failure = null, onServer = true) }
+		mutable.update { it.copy(item = full, loading = false, failure = null, onServer = true, awaitsPlex = false) }
 		// Beside the page's own requests, so an online trailer is known by the time it may start.
-		if (!quiet) TrailerTitle.of(full)?.let(container.trailers::prepare)
+		if (!quiet && subject is TitleSubject.Library) TrailerTitle.of(full)?.let(container.trailers::prepare)
 		Diag.info(DiagCategory.Ui, "detail.loaded", "type" to full.type.name, "ms" to (System.nanoTime() - started) / 1_000_000)
 		coroutineScope {
-			launch { loadWatchlist(full) }
+			launch { loadWatchlist(full.guid) }
 			launch { loadSeasons(full) }
 			if (!quiet) {
 				launch { loadExtras(full) }
 				launch { loadRelated(full) }
 				launch { loadInfo() }
+			}
+		}
+	}
+
+	/** A title the server does not have: what is known of it came with the page or comes from Seerr. */
+	private suspend fun loadElsewhere() {
+		mutable.update { it.copy(loading = false, onServer = false, watchlistExpected = session.accountToken != null) }
+		when (subject) {
+			is TitleSubject.Library -> Unit
+			is TitleSubject.Catalogue -> {
+				mutable.update { it.copy(item = subject.item) }
+				TrailerTitle.of(subject.item)?.let(container.trailers::prepare)
+				loadWatchlist(subject.item.guid)
+			}
+			is TitleSubject.Online -> {
+				subject.route.trailer?.let(container.trailers::prepare)
+				val token = session.accountToken ?: return
+				loadWatchlist(quietly("catalogue") { core.findInCatalogue(token, subject.route.kind, subject.route.tmdbId) })
 			}
 		}
 	}
@@ -253,12 +360,15 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 		mutable.update { it.copy(info = info) }
 	}
 
-	private suspend fun loadWatchlist(full: PlexItem) {
+	private suspend fun loadWatchlist(guid: String?) {
+		mutable.update { it.copy(guid = guid ?: it.guid) }
 		val token = session.accountToken
-		val guid = full.guid
-		if (token == null || guid == null || Watchlist.catalogueKey(guid) == null) return
-		val listed = quietly("watchlist") { core.onWatchlist(token, guid) } ?: return
-		mutable.update { it.copy(watchlisted = listed) }
+		val listed = if (token == null || guid == null || Watchlist.catalogueKey(guid) == null) {
+			null
+		} else {
+			quietly("watchlist") { core.onWatchlist(token, guid) }
+		}
+		mutable.update { it.copy(watchlisted = listed ?: it.watchlisted, watchlistExpected = false) }
 	}
 
 	/** A secondary piece of the page: when it cannot load the page goes without it, and the log says why. */
@@ -332,7 +442,7 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 
 	/** Puts the title on the Watchlist or takes it off, at once, with a message that offers Undo. */
 	fun toggleWatchlist() {
-		val guid = mutable.value.item?.guid ?: return
+		val guid = mutable.value.guid ?: return
 		val token = session.accountToken ?: return
 		val listed = mutable.value.watchlisted ?: return
 		setWatchlisted(guid, token, !listed, undoable = true)
@@ -387,3 +497,11 @@ class DetailModel(private val container: AppContainer, private val route: Detail
 		}
 	}
 }
+
+/** Seerr's word for a film or a series; null for a season, an episode and anything else it cannot be asked about. */
+private val PlexItem.seerrKind: SeerrKind?
+	get() = when (type) {
+		MediaType.Movie -> SeerrKind.Movie
+		MediaType.Show -> SeerrKind.Tv
+		else -> null
+	}

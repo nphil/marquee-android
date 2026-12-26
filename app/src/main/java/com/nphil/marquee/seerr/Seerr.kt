@@ -5,7 +5,6 @@ import com.nphil.marquee.core.CoreException
 import com.nphil.marquee.core.CoreJson
 import com.nphil.marquee.core.MarqueeCore
 import com.nphil.marquee.core.SeerrCatalogue
-import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrGenre
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrLink
@@ -18,7 +17,6 @@ import com.nphil.marquee.core.SeerrReply
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrTitle
 import com.nphil.marquee.core.seerrCatalogue
-import com.nphil.marquee.core.seerrDetails
 import com.nphil.marquee.core.seerrDiscover
 import com.nphil.marquee.core.seerrFind
 import com.nphil.marquee.core.seerrGenreCards
@@ -240,13 +238,6 @@ class Seerr(
 	private suspend fun realFilms(): Boolean {
 		loadedConfig.await()
 		return mutableConfig.value.realFilmsOnly
-	}
-
-	suspend fun details(kind: SeerrKind, tmdbId: Int): SeerrDetails {
-		loadedConfig.await()
-		val pulsarr = mutableConfig.value.pulsarr
-		val server = session.state.value.server?.clientIdentifier
-		return call("details") { core.seerrDetails(it, kind, tmdbId, pulsarr, server) }
 	}
 
 	/** The signed-in server's item for a title Seerr calls available, or when to ask again; null with no server. */
