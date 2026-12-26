@@ -35,7 +35,7 @@ import com.nphil.marquee.ui.theme.lucent
 @Composable
 internal fun PlacesTitle(title: String, places: List<Destination>, open: (Destination) -> Unit) {
 	if (places.isEmpty()) {
-		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
 		return
 	}
 	var expanded by remember { mutableStateOf(false) }

@@ -112,7 +112,8 @@ internal fun LogoArt(path: String, title: String) {
 	}
 }
 
-/** A quiet rounded row: a label, the current value and a chevron. */
+/** A quiet rounded row: a label, the current value and a chevron. A value too long to stand beside its label goes under it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
 	Row(
@@ -124,20 +125,14 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier
 			.background(lucent.sheet)
 			.border(1.dp, lucent.edge, RoundedCornerShape(Radius.row))
 			.clickable(role = Role.Button, onClick = onClick)
-			.padding(horizontal = Space.s4),
+			.padding(horizontal = Space.s4, vertical = Space.s2),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(Space.s3),
 	) {
-		Text(label, style = MaterialTheme.typography.labelLarge, color = lucent.ink2)
-		Text(
-			value,
-			style = MaterialTheme.typography.bodyLarge,
-			color = lucent.ink,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			textAlign = TextAlign.End,
-			modifier = Modifier.weight(1f),
-		)
+		FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+			Text(label, Modifier.padding(end = Space.s3), style = MaterialTheme.typography.labelLarge, color = lucent.ink2)
+			Text(value, style = MaterialTheme.typography.bodyLarge, color = lucent.ink)
+		}
 		Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = lucent.ink2, modifier = Modifier.size(20.dp))
 	}
 }

@@ -28,9 +28,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,16 +108,25 @@ class ToastCenter(private val scope: CoroutineScope) {
 	}
 }
 
-/** The bottom of the screen's message, above the system bars: a sheet-coloured bar with Undo in accent. */
+/**
+ * The message at the foot of the screen, with Undo in accent. It stands above the system bars, and above [taken]: the
+ * pixels of a host that high which bars at its foot take, so a message never covers them.
+ */
 @Composable
-fun ToastHost(center: ToastCenter, modifier: Modifier = Modifier) {
+fun ToastHost(center: ToastCenter, modifier: Modifier = Modifier, taken: Density.(Int) -> Int = { 0 }) {
+	val safe = WindowInsets.safeDrawing
 	val toast by center.current.collectAsStateWithLifecycle()
 	val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 	val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
-			.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+			.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
+			.layout { measurable, constraints ->
+				val foot = maxOf(safe.getBottom(this), taken(constraints.maxHeight)).coerceAtMost(constraints.maxHeight)
+				val bar = measurable.measure(constraints.copy(minHeight = 0, maxHeight = constraints.maxHeight - foot))
+				layout(bar.width, bar.height + foot) { bar.place(0, 0) }
+			}
 			.padding(Space.inset),
 		contentAlignment = Alignment.BottomCenter,
 	) {

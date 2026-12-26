@@ -288,8 +288,8 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
 and the rail on a tablet, whose rail also holds the Watchlist and Saved with Settings at its end. The phone's profile
 menu holds the Watchlist, My requests, Saved, Edit Home and Settings; on a tablet Edit Home is the pencil on Home.
 `TabLayout` keeps each profile's order. A place that is not in the rail, as My requests is not at first, opens from
-Home's title. Other libraries, collections and recommendations open from the title of Movies and TV Shows. A title's
-page keeps the bar or the rail.
+Home's title. Another library opens from the title of Movies and TV Shows, where All, Collections and Recommended are
+one choice. A title's page keeps the bar or the rail.
 
 The rail (`SidebarSize`) has each place's name under its icon. Its edge drags down to the icons alone, or out to the
 wide form with the names beside them; the mark at its top opens and closes it. Names in the bar and the rail grow to

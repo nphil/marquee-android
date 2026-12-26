@@ -256,7 +256,7 @@ private fun Mark(@DrawableRes icon: Int, tint: Color) =
 @Composable
 private fun Figures(figures: List<Figure>, width: Dp) {
 	val scale = LocalDensity.current.fontScale
-	val columns = if (scale > LARGE_TEXT) 1 else if (width / scale >= FourAcross) 4 else 2
+	val columns = if (scale > LARGE_TEXT) 1 else minOf(figures.size, if (width / scale >= FourAcross) 4 else 2)
 	Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
 		figures.chunked(columns).forEach { row ->
 			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s3)) {

@@ -45,7 +45,7 @@ object LibraryTags {
 @Composable
 internal fun LibraryTitle(title: String, libraries: List<LibrarySection>, chosen: String?, onChoose: (String) -> Unit) {
 	if (libraries.size < 2) {
-		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+		Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
 		return
 	}
 	var open by remember { mutableStateOf(false) }

@@ -90,6 +90,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
+import kotlin.math.roundToInt
 
 /** Where the back stack can be. Each is saved with the stack, so a title's page survives the app being recreated. */
 @Serializable
@@ -403,7 +404,9 @@ fun AppNavigation(
 			PlayerDockLayer(dock, hidden = !hosted, hosted = hosted, onTitle = navigator::openItem, onDiscover = navigator::openDiscover) { session, request ->
 				LiveSession(container, dock, session, request, hosted)
 			}
-			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter))
+			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter)) { height ->
+				anchor.pages?.let { (height - it.bottom - anchor.hidden()).roundToInt() + room.roundToPx() } ?: 0
+			}
 			DeletionFollowUpDialog(container.deletions)
 		}
 	}
