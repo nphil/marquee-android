@@ -1,14 +1,16 @@
 package com.nphil.marquee.ui.review
 
 import android.os.SystemClock
-import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.view.descendants
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.core.Destination
 import com.nphil.marquee.core.TabLayout
@@ -113,7 +116,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 			Thread.sleep(SettleMillis)
 			automation.takeScreenshot().saveScreenshot("$name-full-screen")
 		}
-		for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) automation.injectInputEvent(KeyEvent(action, KeyEvent.KEYCODE_BACK), false)
+		rule.runOnUiThread { tapClose(WindowInspector.getGlobalWindowViews().last()) }
 		awaitWindows("the page") { it.size == 1 }
 		await(hasContentDescription(Unmute))
 
@@ -189,12 +192,18 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 	}
 
+	private fun tapClose(window: View) {
+		val page = (window as ViewGroup).descendants.filterIsInstance<RootForTest>().first()
+		val close = page.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).first { hasContentDescription("Close").matches(it) }
+		close.config[SemanticsActions.OnClick].action?.invoke()
+	}
+
 	companion object {
 		/** Long enough for the emulator's first frames, the fixtures' answers and the page's dwell. */
 		private const val LoadMillis = 40_000L
 
 		/** The window's own opening animation runs on the system's clock. */
-		private const val SettleMillis = 1_000L
+		private const val SettleMillis = 4_000L
 		private const val PollMillis = 50L
 
 		private const val Mute = "Mute trailer"
