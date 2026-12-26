@@ -93,7 +93,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 	@Test
 	fun aTitleToRequestPlaysPlexsTrailer() {
 		show()
-		openRequests()
+		openDiscover()
 		click(hasContentDescription("Wing It!", substring = true) and hasClickAction())
 		await(hasContentDescription(Mute))
 		rule.saveWindow(name)
@@ -154,8 +154,8 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 	}
 
-	private fun openRequests() = click(
-		SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and (hasText("Requests") or hasContentDescription("Requests")),
+	private fun openDiscover() = click(
+		SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and (hasText("Discover") or hasContentDescription("Discover")),
 	)
 
 	private fun await(matcher: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(matcher, LoadMillis)

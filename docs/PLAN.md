@@ -173,7 +173,7 @@ Each phase ends with a release installed on the tablet.
      behaves on the paused player is in `docs/PLAYBACK.md`.
    - Trailers for titles without one on the server, and for titles to request: Core finds, orders and remembers them
      (`trailers.*`, `TrailerCalls.swift`), `playback/Trailers.kt` hands it the account, the server and Seerr, and
-     `TrailerPreview` plays them on both title pages. `docs/PLAYBACK.md` has the rules. YouTube trailers (Settings >
+     `TrailerPreview` plays them on both title pages. `docs/PLAYBACK.md` has the rules. YouTube Trailers (Settings >
      Integrations, off by default) add a Yattee server: `data/YatteeStore.kt` keeps its address and login, and while it
      is off nothing asks it.
    - Big Screen (Settings > Integrations, off by default) follows the iPhone's v0.1.70 plugin: a connected external

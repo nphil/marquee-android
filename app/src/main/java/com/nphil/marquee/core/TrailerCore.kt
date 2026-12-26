@@ -32,7 +32,7 @@ internal data class YatteeCheck(val problem: String? = null)
 @Serializable
 internal data class YatteeWords(val name: String, val row: String, val checking: String, val connected: String, val note: String)
 
-/** What a trailer is looked up by: a title on the server or the Watchlist has a [guid], one in Requests a [tmdbId]. */
+/** What a trailer is looked up by: a title on the server or the Watchlist has a [guid], one in Discover a [tmdbId]. */
 @Serializable
 data class TrailerTitle(
 	val kind: SeerrKind,
