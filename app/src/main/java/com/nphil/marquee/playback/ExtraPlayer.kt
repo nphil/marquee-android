@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -47,6 +48,7 @@ import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.diagnostics.findActivity
+import com.nphil.marquee.ui.player.PlayerInk
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.theme.lucent
@@ -117,7 +119,7 @@ internal fun TrailerScreen(player: ExoPlayer, title: String, onClose: () -> Unit
 			}
 		}
 		HideSystemBars()
-		Box(Modifier.fillMaxSize().background(lucent.canvas)) {
+		Box(Modifier.fillMaxSize().background(Color.Black)) {
 			Stage(player)
 			CloseBar(title, onClose, Modifier.align(Alignment.TopStart))
 		}
@@ -137,10 +139,10 @@ private fun CloseBar(title: String, onClose: () -> Unit, modifier: Modifier) {
 		Text(
 			title,
 			style = MaterialTheme.typography.titleMedium,
-			color = lucent.ink,
+			color = PlayerInk.ink,
 			maxLines = 1,
 			modifier = Modifier
-				.background(lucent.scrim, RoundedCornerShape(Radius.control))
+				.background(PlayerInk.chip, RoundedCornerShape(Radius.control))
 				.padding(horizontal = Space.s3, vertical = Space.s1),
 		)
 	}
@@ -203,7 +205,8 @@ private fun Stage(player: ExoPlayer) {
 			// The screen stays on while the video plays.
 			update = { it.keepScreenOn = playing },
 			onRelease = { it.player = null },
-			modifier = Modifier.fillMaxSize(),
+			// Black to every edge around the picture, on every theme, as in the main player.
+			modifier = Modifier.fillMaxSize().background(Color.Black),
 		)
 	}
 }

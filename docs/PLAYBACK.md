@@ -71,7 +71,7 @@ owns each part on Android and where Android differs.
 - An online address is another host's: it is opened without the server's headers or token.
 - The mute button is the choice for every trailer until the app closes, and wins over the silence kept for another
   app's sound. Full screen (`TrailerScreen`) is the same player in a dialog, so it goes on from the same spot both
-  ways, with sound; the page's trailer counts as an open player meanwhile.
+  ways, with sound, on black to every edge; the page's trailer counts as an open player meanwhile.
 - A title to request has only online trailers, and one TMDB has no backdrop for has no place to play one.
 - No watch state is written.
 
