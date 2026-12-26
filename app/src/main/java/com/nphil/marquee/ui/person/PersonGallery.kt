@@ -416,7 +416,8 @@ private fun held(home: Rect, state: PersonGalleryState, frame: GalleryFrame, awa
 private class PhotoPictures(val small: Picture, val sharp: Picture) {
 	fun draw(scope: DrawScope, rect: Rect, focus: Focus, fill: Color, alpha: Float) {
 		if (small.painter == null && sharp.painter == null) scope.drawRect(fill, rect.topLeft, rect.size, alpha = alpha)
-		small.draw(scope, rect, focus, alpha)
+		// Never both once the sharp one is in: two see-through layers would let through less than asked for.
+		if (!sharp.isWhole) small.draw(scope, rect, focus, alpha)
 		sharp.draw(scope, rect, focus, alpha)
 	}
 }
