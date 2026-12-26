@@ -71,7 +71,8 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 		app.container.trailers.muteChoice = null
 		runBlocking {
-			app.container.seerr.save("http://seerr.local:5055", "fake-key")
+			// Core accepts a key of 16 to 128 characters.
+			app.container.seerr.save("http://seerr.local:5055", "k".repeat(40))
 			app.container.seerr.setVerified(true)
 			app.container.seerr.setOn(true)
 		}
@@ -131,7 +132,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		show()
 		click(hasContentDescription("Settings") and hasClickAction())
 		val row = hasText("YouTube Trailers") and hasClickAction()
-		await(hasText("Seerr"))
+		await(hasText("Account"))
 		val lists = rule.onAllNodes(hasScrollToNodeAction())
 		repeat(lists.fetchSemanticsNodes().size) { runCatching { lists[it].performScrollToNode(row) } }
 		click(row)
