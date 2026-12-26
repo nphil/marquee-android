@@ -306,7 +306,8 @@ the most. The filters, moods and their order are Core's (`discover.*` bridge cal
 **Discover** needs Seerr, and offers to connect it until it is set up. My requests come first, then the shelves. The
 scores under a poster come from MDBList, or from Seerr without it. "Real Films Only" is on by default and never
 applies to a typed search. "Not interested" and "Mark watched" on a title the server lacks are kept per profile
-(`DiscoverMarks`), and backups carry them.
+(`DiscoverMarks`), and backups carry them. When Seerr lists requests but none of their titles load, My requests says
+Seerr can't be reached and offers Try again.
 
 **Words.** Download gets a title into the library. Keeping a copy on the device is Save, and its place is Saved.
 

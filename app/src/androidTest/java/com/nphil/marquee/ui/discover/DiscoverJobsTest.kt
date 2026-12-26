@@ -133,6 +133,21 @@ class DiscoverJobsTest(private val device: Device) {
 	}
 
 	@Test
+	fun requestsWhoseTitlesDoNotLoadAreNotCalledNone() = with(drive) {
+		app.fake.stand = { request ->
+			val titles = request.path.startsWith("/api/v1/movie/") || request.path.startsWith("/api/v1/tv/")
+			if (request.host == "seerr.local" && titles) FakeReply(503, ByteArray(0), "text/plain") else null
+		}
+		show()
+		place("Discover")
+		place("My requests")
+		await(hasText("Seerr can't be reached"))
+		app.fake.stand = null
+		click(hasText("Try again") and hasClickAction())
+		await(hasTestTag("request.movie/9103"))
+	}
+
+	@Test
 	fun notInterestedCanBeTakenBack() = with(drive) {
 		show()
 		place("Discover")

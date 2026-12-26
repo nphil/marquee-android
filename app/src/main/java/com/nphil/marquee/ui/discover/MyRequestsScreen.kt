@@ -66,7 +66,7 @@ fun MyRequestsScreen(container: AppContainer, onBack: (() -> Unit)? = null) {
 		BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
 			val metrics = PosterGridMetrics.of(maxWidth - Space.inset * 2, LocalDensity.current.fontScale)
 			when {
-				!state.loaded && state.failure != null -> Centered {
+				titles.isEmpty() && state.failure != null -> Centered {
 					EmptyState(R.drawable.ic_cloud_off, "Seerr can't be reached", state.failure.orEmpty(), action = { RetryButton("Try again", model::load) })
 				}
 				!state.loaded -> GridSkeleton(metrics, Modifier.padding(start = Space.inset, top = Space.s3))
