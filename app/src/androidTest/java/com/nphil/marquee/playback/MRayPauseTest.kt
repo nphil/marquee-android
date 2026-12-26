@@ -31,6 +31,7 @@ import com.nphil.marquee.testing.FakePerformers
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.ui.AppNavigation
+import com.nphil.marquee.ui.components.ProvidePlexImages
 import com.nphil.marquee.ui.settings.MRayPage
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
@@ -199,7 +200,7 @@ class MRayPauseTest {
 			CompositionLocalProvider(LocalPlaybackHttp provides app.fake.client) {
 				DeviceWindow(device) {
 					MarqueeTheme(theme, container.typography) {
-						Box(Modifier.fillMaxSize().background(lucent.canvas)) { content() }
+						ProvidePlexImages(container) { Box(Modifier.fillMaxSize().background(lucent.canvas)) { content() } }
 					}
 				}
 			}

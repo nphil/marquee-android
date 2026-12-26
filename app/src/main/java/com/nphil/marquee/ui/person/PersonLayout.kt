@@ -112,6 +112,10 @@ internal class PhotoStage(
 	private val sizes = ratios.map { fitted(it, area.width - 2 * (peek(it) + gap), area.height) }
 	private val starts = FloatArray(ratios.size).also { for (i in 1 until it.size) it[i] = it[i - 1] + sizes[i - 1].first + gap }
 
+	/** The whole row fits, so it does not move from photo to photo. */
+	var still = false
+		private set
+
 	/** How far the row has moved left when each photo is the current one. */
 	private val offsets = FloatArray(ratios.size) { starts[it] + sizes[it].first / 2 - area.width / 2 }.also { at ->
 		if (!sideways || at.size < 2) return@also
@@ -119,6 +123,7 @@ internal class PhotoStage(
 		val last = starts.last() + sizes.last().first - area.width + right
 		if (last <= first) {
 			// The whole row fits: it stands still in the middle and only the light on the photos moves.
+			still = true
 			at.fill((starts.last() + sizes.last().first - area.width) / 2)
 			return@also
 		}

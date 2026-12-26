@@ -16,6 +16,8 @@ class FakePerformers(private val fake: FakePlexServer) {
 	fun answer(request: FakeRequest): FakeReply? = when {
 		request.host.endsWith("wikimedia.org") ->
 			fake.router.answer(FakeRequest("GET", "image.tmdb.org", "/t/p/w780/art/" + request.path.substringAfterLast("px-")))
+		// Core asks for a portrait's thumbnail by its file alone.
+		request.path in PORTRAIT_THUMBS -> fake.router.answer(FakeRequest("GET", request.host, request.path.replace("/w185/", "/w185/art/")))
 		// The pictures M-Ray has of the same people.
 		request.path == "/t/p/h632/a.jpg" -> fake.router.answer(FakeRequest("GET", "image.tmdb.org", "/t/p/h632/art/sintel-poster.jpg"))
 		request.host == "mray.local" && request.path == "/v1/photos" -> photos(request.queryValue("person"))
@@ -52,7 +54,7 @@ class FakePerformers(private val fake: FakePlexServer) {
 			else -> 0
 		}
 		val list = (0 until count).map { i ->
-			val (art, w, h) = PHOTOS[i % PHOTOS.size]
+			val (art, w, h) = PHOTOS[(i + if (person == "2") 6 else 0) % PHOTOS.size]
 			val commons = i % 3 != 2
 			val url = { size: Int -> if (commons) "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/$art.jpg/${size}px-$art.jpg" else "https://image.tmdb.org/t/p/w$size/art/$art.jpg" }
 			JsonObject(
@@ -82,6 +84,7 @@ class FakePerformers(private val fake: FakePlexServer) {
 		/** Ada North's id on the fake server, and the ids Seerr and the photo service know the three by. */
 		const val ADA_ON_SERVER = "900"
 
+		private val PORTRAIT_THUMBS = listOf("sintel", "charge", "spring").map { "/t/p/w185/$it-poster.jpg" }
 		private val LIBRARY = listOf(
 			"sprite-fright", "tears-of-steel", "big-buck-bunny", "elephants-dream", "cosmos-laundromat", "coffee-run", "glass-half", "hero", "caminandes", "charge",
 		)

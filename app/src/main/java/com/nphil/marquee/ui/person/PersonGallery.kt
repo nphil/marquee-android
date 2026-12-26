@@ -325,27 +325,31 @@ internal fun PersonGallery(state: PersonGalleryState, name: String, portrait: Pi
 			if (full > 0f) drawRect(Color.Black, alpha = shade * full)
 			val now = state.current
 			val at = state.at.value
+			val home = lerp(frame.stage.place(now, at), frame.stage.full(now, at), full)
+			val rect = held(home, state, frame, away)
+			val flying = if (state.holdsPortrait) lerp(portraitRect(), rect, grow) else rect
+			// A row that stands still shows by its light which photo it is on.
+			val light = { index: Int -> if (frame.stage.still) 1 - (1 - UNLIT) * abs(index - at).coerceAtMost(1f) * (1 - full) else 1f }
 			for ((index, pair) in pictures) if (index != now) {
-				val rect = lerp(frame.stage.place(index, at), frame.stage.full(index, at), full)
+				// The others come and go at the side of the one that flies, never under it.
+				val beside = if (index > now) flying.right - rect.right else flying.left - rect.left
+				val rect = lerp(frame.stage.place(index, at), frame.stage.full(index, at), full).translate(if (grow < 1f) beside else 0f, 0f)
 				if (rect.right <= 0f || rect.left >= size.width) continue
-				val alpha = if (full >= 1f) grow else around()
+				val alpha = if (full >= 1f) grow else around() * light(index)
 				if (alpha <= 0f) continue
 				val radius = Radius.card.toPx() * (1 - full)
 				portrait(rect, radius, null, 0f, path) { pair.draw(this, rect, Focus.Top, fill, alpha) }
 			}
 			val pair = pictures.firstOrNull { it.first == now }?.second ?: return@Canvas
-			val home = lerp(frame.stage.place(now, at), frame.stage.full(now, at), full)
-			val rect = held(home, state, frame, away)
 			if (state.holdsPortrait) {
 				// The portrait on its way: from its place in the page, where it is drawn just like this, to this photo's.
-				val flying = lerp(portraitRect(), rect, grow)
 				val radius = Radius.card.toPx() * (1 - full) * grow
 				portrait(flying, radius, if (m.stacked) PortraitFade.Under else PortraitFade.Beside, 1 - grow, path) {
-					pair.draw(this, flying, Focus.Portrait, fill, 1f)
+					pair.draw(this, flying, Focus.Portrait, fill, 1 - (1 - light(now)) * grow)
 				}
 			} else {
 				// Another photo has no place in the page: it goes where it is while the portrait comes back there.
-				portrait(rect, Radius.card.toPx() * (1 - full), null, 0f, path) { pair.draw(this, rect, Focus.Top, fill, grow) }
+				portrait(rect, Radius.card.toPx() * (1 - full), null, 0f, path) { pair.draw(this, rect, Focus.Top, fill, grow * light(now)) }
 			}
 		}
 
@@ -385,6 +389,9 @@ internal fun PersonGallery(state: PersonGalleryState, name: String, portrait: Pi
 }
 
 private const val PORTRAIT_RATIO = 2f / 3f
+
+/** The light on the photos beside the current one, where the whole row fits and nothing moves to show which it is. */
+private const val UNLIT = 0.45f
 
 private fun smooth(x: Float): Float = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
