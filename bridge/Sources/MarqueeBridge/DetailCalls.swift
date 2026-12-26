@@ -8,7 +8,7 @@ enum DetailCalls {
     private static let names: Set<String> = [
         "detail.item", "detail.children", "detail.extras", "detail.related", "detail.person", "detail.matching",
         "detail.setWatched", "detail.serverInfo", "detail.deleteVersion", "detail.mediaURL",
-        "watchlist.contains", "watchlist.add", "watchlist.remove",
+        "watchlist.contains", "watchlist.add", "watchlist.remove", "watchlist.find",
     ]
 
     static func handles(_ method: String) -> Bool {
@@ -67,6 +67,9 @@ enum DetailCalls {
         case "watchlist.contains":
             let call = try decode(WatchlistCall.self, payload)
             return try Reply.ok(Flag(value: try await methods.watchlist(token: call.token).contains(guid: call.guid)))
+        case "watchlist.find":
+            let call = try decode(TMDBCall.self, payload)
+            return try Reply.ok(CatalogueGuid(guid: try await methods.watchlist(token: call.token).guid(call.kind, tmdbID: call.tmdbID)))
         case "watchlist.add":
             let call = try decode(WatchlistCall.self, payload)
             try await methods.watchlist(token: call.token).add(guid: call.guid)
@@ -116,6 +119,18 @@ private struct WatchlistCall: Decodable {
     /// The account token: the watchlist belongs to the person, not to a server.
     let token: String
     let guid: String
+}
+
+/// A title known only by its TMDB id, as Seerr's are.
+private struct TMDBCall: Decodable {
+    let token: String
+    let kind: SeerrMediaKind
+    let tmdbID: Int
+}
+
+/// The guid the watchlist takes; nil when Plex has no such title.
+private struct CatalogueGuid: Encodable {
+    let guid: String?
 }
 
 private struct Flag: Encodable {

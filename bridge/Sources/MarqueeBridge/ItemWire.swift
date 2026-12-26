@@ -20,7 +20,7 @@ struct ItemWire: Encodable {
         case grandparentRatingKey, grandparentGuid, grandparentTitle
         case thumb, art, parentThumb, grandparentThumb, grandparentArt, theme, parentTheme
         case duration, viewOffset, viewCount, leafCount, viewedLeafCount, childCount
-        case addedAt, lastViewedAt, originallyAvailableAt, contentRating, studio, rating, audienceRating
+        case addedAt, lastViewedAt, originallyAvailableAt, contentRating, studio, rating, audienceRating, scores
         case librarySectionID, librarySectionTitle, playQueueItemID
         case media, roles, genres, directors, writers, images, onDeck, rewatchedAt
         case isWatched, unwatchedLeafCount, showRatingKey
@@ -69,6 +69,8 @@ struct ItemWire: Encodable {
         try c.encodeIfPresent(item.studio, forKey: .studio)
         try c.encodeIfPresent(item.rating, forKey: .rating)
         try c.encodeIfPresent(item.audienceRating, forKey: .audienceRating)
+        let scores = item.scores
+        if scores != TitleScores() { try c.encode(TitleScoresWire(tmdbID: 0, scores), forKey: .scores) }
         try c.encodeIfPresent(item.librarySectionID, forKey: .librarySectionID)
         try c.encodeIfPresent(item.librarySectionTitle, forKey: .librarySectionTitle)
         try c.encodeIfPresent(item.playQueueItemID, forKey: .playQueueItemID)
