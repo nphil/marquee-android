@@ -240,7 +240,7 @@ Each phase ends with a release installed on the tablet.
 
 ## 5. Verification
 
-- Kotlin unit tests and MarqueeCore's tests run in CI; Core's tests also run on an Android emulator.
+- Kotlin unit tests and MarqueeCore's tests run in CI, Core's in an optimised build as the app holds it; Core's tests also run on an Android emulator.
 - Screenshot tests at phone and tablet sizes, in light and dark, against FakePlex fixtures from `core`.
 - Frame-timing benchmark as above.
 - **Downloads fixtures.** `PlexOriginPolicyTest` covers the same-origin rule for Plex credentials.

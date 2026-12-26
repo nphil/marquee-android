@@ -151,6 +151,12 @@ jobs:
               -Xcc -I"$JAVA_HOME/include" -Xcc -I"$JAVA_HOME/include/linux"
           done
 
+      # The app holds Core optimised, and an optimised build can go wrong where a debug one passes.
+      - name: Core tests, optimised
+        run: >-
+          swift test --package-path core/Packages/MarqueeCore --build-system native
+          --scratch-path "$RUNNER_TEMP/core-tests" -c release -Xswiftc -enable-testing
+
       - name: Core revision
         id: core
         run: echo "sha=$(git -C core rev-parse HEAD)" >> "$GITHUB_OUTPUT"
