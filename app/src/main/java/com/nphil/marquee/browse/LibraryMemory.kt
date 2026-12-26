@@ -62,7 +62,7 @@ fun browsableLibraries(sections: List<LibrarySection>, hidden: Set<String>): Lis
 /** Those of [libraries] that Movies or TV Shows lists. */
 fun librariesOf(kind: SeerrKind, libraries: List<LibrarySection>): List<LibrarySection> {
 	val type = if (kind == SeerrKind.Movie) MediaType.Movie else MediaType.Show
-	return libraries.filter { it.itemType == type }
+	return libraries.filter { it.isBrowsable && it.itemType == type }
 }
 
 private const val VIEW_VERSION = 1
