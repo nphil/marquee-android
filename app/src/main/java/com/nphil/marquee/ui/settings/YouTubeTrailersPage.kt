@@ -50,7 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Settings › Integrations › YouTube trailers: the switch, the Yattee server's address and login, and whether it answers.
+ * Settings › Integrations › YouTube Trailers: the switch, the Yattee server's address and login, and whether it answers.
  * The words come from Core. While the switch is off nothing on this page asks the server anything.
  */
 @Composable

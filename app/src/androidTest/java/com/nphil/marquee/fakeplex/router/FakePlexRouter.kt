@@ -306,7 +306,10 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 			if (value == null) continue
 			when {
 				name == "type" -> TYPE_CODES[value]?.let { type -> items = items.filter { text(it["type"]) == type } }
-				name == "guid" -> items = items.filter { text(it["guid"]) == value }
+				name == "guid" -> items = items.filter { item ->
+					text(item["guid"]) == value ||
+						(item["Guid"] as? JsonArray).orEmpty().any { text((it as? JsonObject)?.get("id")) == value }
+				}
 				name == "unwatched" && value == "1" -> items = items.filter { ((it["viewCount"] as? JsonPrimitive)?.intOrNull ?: 0) == 0 }
 				name == "unwatchedLeaves" && value == "1" ->
 					items = items.filter { ((it["viewedLeafCount"] as? JsonPrimitive)?.intOrNull ?: 0) < ((it["leafCount"] as? JsonPrimitive)?.intOrNull ?: 0) }

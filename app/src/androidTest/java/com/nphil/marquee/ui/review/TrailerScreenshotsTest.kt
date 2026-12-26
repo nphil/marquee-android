@@ -72,6 +72,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		app.container.trailers.muteChoice = null
 		runBlocking {
 			app.container.seerr.save("http://seerr.local:5055", "fake-key")
+			app.container.seerr.setVerified(true)
 			app.container.seerr.setOn(true)
 		}
 	}
@@ -112,7 +113,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 
 		click(hasContentDescription("Back") and hasClickAction())
 		click(hasContentDescription("Spring", substring = true) and hasClickAction())
-		await(hasText("Open in Plex"))
+		await(hasText("A shepherd and her dog", substring = true))
 		rule.waitUntil("Plex asked about Spring", LoadMillis) { app.fake.requests.any { "matches" in it && "9102" in it } }
 		app.art.awaitSettled(rule)
 		rule.mainClock.advanceTimeBy(TrailerAutoplay.dwell.inWholeMilliseconds * 2)
@@ -129,8 +130,8 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 		show()
 		click(hasContentDescription("Settings") and hasClickAction())
-		val row = hasText("YouTube trailers") and hasClickAction()
-		await(hasText("Plex", substring = true))
+		val row = hasText("YouTube Trailers") and hasClickAction()
+		await(hasText("Seerr"))
 		val lists = rule.onAllNodes(hasScrollToNodeAction())
 		repeat(lists.fetchSemanticsNodes().size) { runCatching { lists[it].performScrollToNode(row) } }
 		click(row)

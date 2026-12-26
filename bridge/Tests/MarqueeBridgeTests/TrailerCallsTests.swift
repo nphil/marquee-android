@@ -35,7 +35,7 @@ import Testing
             case ("tube.example", "/api/v1/videos/listed00"):
                 return try json(["adaptiveFormats": [
                     ["type": "video/mp4; codecs=\"avc1.64\"", "width": 1920, "height": 1080, "bitrate": "9", "url": "https://tube.example/relay?v"],
-                    ["type": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": "128", "url": "https://tube.example/relay?a"],
+                    ["type": "audio/m4a; codecs=\"mp4a.40.2\"", "bitrate": "128", "url": "https://tube.example/relay?a"],
                 ]])
             case ("tube.example", "/api/v1/search/suggestions"):
                 return try json([:] as [String: Any], status: 401)

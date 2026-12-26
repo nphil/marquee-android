@@ -54,7 +54,7 @@ class FakePlexRouterTest {
 	@Test
 	fun anExternalIdIsAFileName() {
 		val found = get("/library/metadata/matches", "guid" to "tmdb://9101", host = "discover.provider.plex.tv")
-		assertEquals(200, found.status)
+		assertEquals("62a1b2c3d4e5f60718000901", (parsed(found).jsonObject.metadata().single()["ratingKey"] as JsonPrimitive).content)
 	}
 
 	@Test

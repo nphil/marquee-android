@@ -78,7 +78,7 @@ enum class SettingsPage(val title: String) {
 	SpeechDock("SpeechDock"),
 	HomeLabber("HomeLabber Quality Map"),
 	MRay("M-Ray"),
-	YouTubeTrailers("YouTube trailers"),
+	YouTubeTrailers("YouTube Trailers"),
 	TvRemote("LumaTV Remote"),
 	BigScreen("XR Glasses & TV"),
 	Chromecast("Chromecast"),

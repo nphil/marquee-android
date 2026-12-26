@@ -33,7 +33,7 @@ internal object BackupScope {
 		(secretStore("subtitle_services") to "bazarr") to "Bazarr",
 		(secretStore("homelabber") to "homelabber") to "HomeLabber",
 		(secretStore("mray") to "mray") to "M-Ray",
-		(secretStore("yattee") to "yattee") to "YouTube trailers",
+		(secretStore("yattee") to "yattee") to "YouTube Trailers",
 		(secretStore("arr_services") to "radarr") to "Radarr",
 		(secretStore("arr_services") to "sonarr") to "Sonarr",
 		(secretStore("diagnostics") to "ntfy.server") to DIAGNOSTICS_ITEM,
@@ -74,7 +74,7 @@ internal object BackupScope {
 		key == "subtitles.speechDock" -> Place(BackupGroup.INTEGRATIONS, "SpeechDock")
 		key.startsWith("marquee.seerr.") -> Place(BackupGroup.INTEGRATIONS, "Seerr")
 		key.startsWith("marquee.mray.") -> Place(BackupGroup.INTEGRATIONS, "M-Ray")
-		key.startsWith("marquee.yattee.") -> Place(BackupGroup.INTEGRATIONS, "YouTube trailers")
+		key.startsWith("marquee.yattee.") -> Place(BackupGroup.INTEGRATIONS, "YouTube Trailers")
 		key == "cast.enabled" -> Place(BackupGroup.INTEGRATIONS, "Chromecast")
 		key == "airplay.enabled" -> Place(BackupGroup.INTEGRATIONS, "AirPlay")
 		key.startsWith("marquee.bigscreen.") -> Place(BackupGroup.BIG_SCREEN)

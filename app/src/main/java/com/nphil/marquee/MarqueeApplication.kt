@@ -78,7 +78,7 @@ class AppContainer(
 	/** M-Ray, who is on screen while a title is paused: off until Settings › Integrations › M-Ray turns it on. */
 	internal val mray = MRayStore(core, settings, SecretStore(context, "mray"), scope)
 
-	/** YouTube trailers from the Yattee server: off until Settings › Integrations › YouTube trailers turns them on. */
+	/** YouTube trailers from the Yattee server: off until Settings › Integrations › YouTube Trailers turns them on. */
 	internal val yattee = YatteeStore(core, settings, SecretStore(context, "yattee"), scope)
 
 	/** Which trailer a title page plays, and the mute choice every page shares. */
