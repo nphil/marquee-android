@@ -10,6 +10,7 @@ import com.nphil.marquee.core.PlexHub
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.SectionQuery
 import com.nphil.marquee.core.SectionQuery.Sort
+import com.nphil.marquee.core.SeerrKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -107,7 +108,8 @@ class LibraryModelTest {
 		override suspend fun sections() = listOf(
 			LibrarySection("1", "Movies", "movie"),
 			LibrarySection("9", "Music", "artist"),
-			LibrarySection("2", "Shows", "show"),
+			LibrarySection("2", "Films", "movie"),
+			LibrarySection("3", "Shows", "show"),
 		)
 
 		override suspend fun titles(section: String, query: SectionQuery, start: Int, size: Int): Page<PlexItem> {
@@ -157,7 +159,7 @@ class LibraryModelTest {
 	fun aLibraryLoadsItsTitlesAndStartsOverWhenAnotherIsChosen() {
 		val source = FakeLibrary()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val model = LibraryModel(source, MutableStateFlow(Changes()), FakeMemory(), scope)
+		val model = LibraryModel(source, MutableStateFlow(Changes()), FakeMemory(), SeerrKind.Movie, scope)
 
 		assertEquals(listOf("1", "2"), model.libraries.value?.map { it.key })
 		val movies = model.browser.value!!
@@ -175,9 +177,9 @@ class LibraryModelTest {
 		assertEquals(listOf("1"), source.collectionPages)
 
 		model.choose("2")
-		val shows = model.browser.value!!
-		assertEquals("2", shows.section.key)
-		assertEquals(LibraryOptions(), shows.options.value)
+		val films = model.browser.value!!
+		assertEquals("2", films.section.key)
+		assertEquals(LibraryOptions(), films.options.value)
 		assertEquals(Sort.Title, source.titleQueries.last().sort)
 		scope.cancel()
 	}
@@ -187,7 +189,7 @@ class LibraryModelTest {
 		val source = FakeLibrary()
 		val changes = MutableStateFlow(Changes())
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val movies = LibraryModel(source, changes, FakeMemory(), scope).browser.value!!
+		val movies = LibraryModel(source, changes, FakeMemory(), SeerrKind.Movie, scope).browser.value!!
 
 		changes.value = Changes(revision = 1, touched = mapOf("a" to 1, "elsewhere" to 1))
 		assertEquals(listOf(listOf("a")), source.refetched)
@@ -202,7 +204,7 @@ class LibraryModelTest {
 	fun aNewSessionOpensTheLibraryChosenLastWithoutLoadingAnotherFirst() {
 		val source = FakeLibrary()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val model = LibraryModel(source, MutableStateFlow(Changes()), FakeMemory(chosen = "2"), scope)
+		val model = LibraryModel(source, MutableStateFlow(Changes()), FakeMemory(chosen = "2"), SeerrKind.Movie, scope)
 		assertEquals("2", model.selected.value?.key)
 		assertEquals("2", model.browser.value?.section?.key)
 		assertEquals(setOf("2"), source.titleSections.toSet())
@@ -212,9 +214,18 @@ class LibraryModelTest {
 	@Test
 	fun aChoiceTheServerNoLongerOffersFallsBackToTheFirstLibrary() {
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), FakeMemory(chosen = "gone"), scope)
+		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), FakeMemory(chosen = "gone"), SeerrKind.Movie, scope)
 		assertEquals("1", model.selected.value?.key)
 		assertEquals("1", model.browser.value?.section?.key)
+		scope.cancel()
+	}
+
+	@Test
+	fun moviesAndTvShowsEachListTheirOwnLibraries() {
+		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+		val shows = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), FakeMemory(chosen = "2"), SeerrKind.Tv, scope)
+		assertEquals(listOf("3"), shows.libraries.value?.map { it.key })
+		assertEquals("3", shows.browser.value?.section?.key)
 		scope.cancel()
 	}
 
@@ -222,7 +233,7 @@ class LibraryModelTest {
 	fun onlyAChoiceIsRemembered() {
 		val memory = FakeMemory()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, scope)
+		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, SeerrKind.Movie, scope)
 		assertNull(memory.chosen)
 		model.choose("2")
 		assertEquals("2", memory.chosen)
@@ -235,7 +246,7 @@ class LibraryModelTest {
 		val memory = FakeMemory()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
 		val changes = MutableStateFlow(Changes())
-		val model = LibraryModel(source, changes, memory, scope)
+		val model = LibraryModel(source, changes, memory, SeerrKind.Movie, scope)
 		val drama = PlexDirectory(key = "12", title = "Drama")
 		val kept = LibraryOptions(sort = Sort.Rating, reversed = true, unwatchedOnly = true, genre = drama)
 
@@ -256,7 +267,7 @@ class LibraryModelTest {
 
 		// A later session starts there, and its first load already asks for it.
 		val asked = source.titleQueries.size
-		val later = LibraryModel(source, changes, memory, scope).browser.value!!
+		val later = LibraryModel(source, changes, memory, SeerrKind.Movie, scope).browser.value!!
 		assertEquals(kept, later.options.value)
 		assertTrue(source.titleQueries.drop(asked).all { it.sort == Sort.Rating && it.reversed && it.genre == drama })
 
@@ -272,7 +283,7 @@ class LibraryModelTest {
 	fun movingBetweenTheViewsKeepsNothing() {
 		val memory = FakeMemory()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val movies = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, scope).browser.value!!
+		val movies = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, SeerrKind.Movie, scope).browser.value!!
 		movies.select(LibrarySegment.Recommended)
 		assertTrue(memory.views.isEmpty())
 		scope.cancel()
@@ -282,7 +293,7 @@ class LibraryModelTest {
 	fun theFavoritesFollowTheSettingAndAChosenLibraryReturnsWhenSwitchedOnAgain() {
 		val memory = FakeMemory()
 		val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, scope)
+		val model = LibraryModel(FakeLibrary(), MutableStateFlow(Changes()), memory, SeerrKind.Movie, scope)
 		model.choose("2")
 
 		memory.hidden.value = setOf("2")

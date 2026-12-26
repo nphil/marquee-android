@@ -2,10 +2,10 @@ package com.nphil.marquee.seerr
 
 import com.nphil.marquee.core.CoreException
 
-/** The words for what can go wrong with Seerr, shared by the settings page and Requests. */
+/** The words for what can go wrong with Seerr, shared by the settings page and Discover. */
 object SeerrText {
 	private const val UNREACHABLE =
-		"Can't reach Seerr. No answer from that address. Check it, and that this tablet is on the same network."
+		"Can't reach Seerr. No answer from that address. Check it, and that this device is on the same network."
 
 	/** What is wrong with an address or key that [com.nphil.marquee.core.seerrParse] named. */
 	fun problem(problem: String?): String? = when (problem) {
@@ -98,7 +98,7 @@ object SeerrText {
 		data class Failed(val text: String) : Check
 	}
 
-	const val ABOUT = "Request movies and series, and hand them to Radarr and Sonarr, through Seerr."
+	const val ABOUT = "Find and download movies and series that are not in the library, through Seerr."
 	const val INTRO =
 		"Seerr takes requests for movies and series and hands them to Radarr and Sonarr. With its address, Discover can find titles and ask for them."
 	const val PLEX_NOTE =
@@ -108,5 +108,5 @@ object SeerrText {
 	const val PULSARR_NOTE =
 		"Turn on when Pulsarr requests whatever goes on a Plex Watchlist. Title pages then say when adding a title to the Watchlist requests it too."
 	const val FORGET_TITLE = "Forget Seerr?"
-	const val FORGET_MESSAGE = "The address, sign-in and API key are removed from this tablet, and Discover goes away."
+	const val FORGET_MESSAGE = "The address, sign-in and API key are removed from this device. Discover can't find new titles until Seerr is connected again."
 }

@@ -5,16 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,8 +32,11 @@ import com.nphil.marquee.browse.BrowseEnvironment
 import com.nphil.marquee.browse.BrowsePlace
 import com.nphil.marquee.browse.HomeModel
 import com.nphil.marquee.browse.HomeUi
+import com.nphil.marquee.container
+import com.nphil.marquee.core.Destination
 import com.nphil.marquee.core.HomeRow
 import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.discover.FinderPlace
 import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.browse.ActionButton
 import com.nphil.marquee.ui.browse.ContinueSkeleton
@@ -49,16 +49,17 @@ import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.shell.Places
 import com.nphil.marquee.ui.shell.PlacesTitle
-import com.nphil.marquee.ui.shell.homeMenu
 import com.nphil.marquee.ui.theme.Space
 import com.nphil.marquee.ui.components.BrowseList
-import com.nphil.marquee.ui.components.BrowseScaffold
-import com.nphil.marquee.ui.theme.lucent
+import com.nphil.marquee.ui.discover.FindingPage
+import com.nphil.marquee.ui.discover.rememberFinder
+import com.nphil.marquee.ui.search.SearchScreen
 
 /**
  * Home (DESIGN §8.1): the server's hubs in the rows the profile chose, Continue Watching first with its rewatch cards, and
  * the Watchlist as a shelf while it is not a tab. The last Home shows at once and is refreshed behind it; a pull to refresh
- * asks again. A hub's "See all" opens its whole list over Home.
+ * asks again. A hub's "See all" opens its whole list over Home. [titlePlaces] are places its title opens a menu of;
+ * [barActions] stand left of Search, Refine and Moods, given the way to edit the rows.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +71,8 @@ fun HomeScreen(
 	onSignIn: () -> Unit,
 	modifier: Modifier = Modifier,
 	places: Places = Places.None,
-	trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+	titlePlaces: List<Destination> = emptyList(),
+	barActions: @Composable (editHome: () -> Unit) -> Unit = { EditHomeButton(it) },
 ) {
 	val model: HomeModel = viewModel(key = "home:${place.key}") { HomeModel(env, place) }
 	LaunchedEffect(model, watchlistShelf) { model.showWatchlistShelf(watchlistShelf) }
@@ -111,25 +113,17 @@ fun HomeScreen(
 		return
 	}
 
-	BrowseScaffold(
+	FindingPage(
+		finder = rememberFinder(LocalContext.current.container, FinderPlace.Home, place.key),
+		title = { PlacesTitle("Home", titlePlaces, places.open) },
 		modifier = modifier,
-		topBar = {
-			TopAppBar(
-				title = { PlacesTitle("Home", homeMenu(places), places.open) },
-				actions = {
-					IconButton(onClick = { editing = true }) {
-						Icon(painterResource(R.drawable.ic_tune), contentDescription = "Edit Home")
-					}
-					trailing()
-				},
-				colors = TopAppBarDefaults.topAppBarColors(containerColor = lucent.canvas, scrolledContainerColor = lucent.canvas),
-			)
-		},
-	) { padding ->
+		actions = { barActions { editing = true } },
+		search = { close -> SearchScreen(env, place, onBack = close) },
+	) {
 		PullToRefreshBox(
 			isRefreshing = ui.pulling,
 			onRefresh = model::refresh,
-			modifier = Modifier.padding(padding).fillMaxSize(),
+			modifier = Modifier.fillMaxSize(),
 		) {
 			BoxWithConstraints(Modifier.fillMaxSize()) {
 				val posterWidth = posterMinWidth(maxWidth)
@@ -147,6 +141,11 @@ fun HomeScreen(
 		}
 	}
 	if (editing) HomeRowsSheet(env, place, onSignIn = onSignIn, onDismiss = { editing = false })
+}
+
+@Composable
+internal fun EditHomeButton(onClick: () -> Unit) {
+	IconButton(onClick) { Icon(painterResource(R.drawable.ic_edit), contentDescription = "Edit Home") }
 }
 
 @Composable
@@ -186,8 +185,8 @@ private fun Shelves(ui: HomeUi, posterWidth: Dp, cardWidth: Dp, actions: HomeAct
 	val shelves = remember(ui.rows, ui.watchlist, ui.watchlistMore) { shelves(ui) }
 	when {
 		ui.allHidden -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-			EmptyState(R.drawable.ic_tune, "Every row is hidden", "Choose the rows Home shows.") {
-				ActionButton(R.drawable.ic_tune, "Edit Home", onEdit)
+			EmptyState(R.drawable.ic_edit, "Every row is hidden", "Choose the rows Home shows.") {
+				ActionButton(R.drawable.ic_edit, "Edit Home", onEdit)
 			}
 		}
 		shelves.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

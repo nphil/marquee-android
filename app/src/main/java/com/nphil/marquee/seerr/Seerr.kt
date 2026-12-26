@@ -6,12 +6,10 @@ import com.nphil.marquee.core.CoreJson
 import com.nphil.marquee.core.MarqueeCore
 import com.nphil.marquee.core.SeerrCatalogue
 import com.nphil.marquee.core.SeerrDetails
-import com.nphil.marquee.core.SeerrFeed
 import com.nphil.marquee.core.SeerrGenre
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrLink
 import com.nphil.marquee.core.SeerrNamed
-import com.nphil.marquee.core.SeerrPage
 import com.nphil.marquee.core.SeerrParsed
 import com.nphil.marquee.core.SeerrPlexLink
 import com.nphil.marquee.core.SeerrPlexLookup
@@ -19,7 +17,6 @@ import com.nphil.marquee.core.SeerrProvider
 import com.nphil.marquee.core.SeerrReply
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrTitle
-import com.nphil.marquee.core.seerrBrowse
 import com.nphil.marquee.core.seerrCatalogue
 import com.nphil.marquee.core.seerrDetails
 import com.nphil.marquee.core.seerrDiscover
@@ -217,17 +214,12 @@ class Seerr(
 
 	// MARK: Requests
 
-	/** The Discover rows in order, and the names the browse menu uses. Core fixes them; Seerr is not asked. */
+	/** The Discover rows in order. Core fixes them; Seerr is not asked. */
 	suspend fun catalogue(): SeerrCatalogue = catalogue.await()
 
 	suspend fun discover(shelf: String): List<SeerrTitle> {
 		val realFilms = realFilms()
 		return call("discover") { core.seerrDiscover(it, shelf, realFilms) }
-	}
-
-	suspend fun browse(feed: SeerrFeed, page: Int): SeerrPage {
-		val realFilms = realFilms()
-		return call("browse") { core.seerrBrowse(it, feed, page, realFilms) }
 	}
 
 	suspend fun genreCards(kind: SeerrKind): List<SeerrGenre> = call("genreCards") { core.seerrGenreCards(it, kind) }
@@ -303,7 +295,8 @@ class Seerr(
 		return Linked(SeerrLink(config.address, config.apiKey, if (plex) session.accountToken else null, cookie), owner)
 	}
 
-	private suspend fun <T> call(name: String, block: suspend (SeerrLink) -> SeerrReply<T>): T {
+	/** Runs one call with the saved connection and keeps the sign-in it hands back. */
+	internal suspend fun <T> call(name: String, block: suspend (SeerrLink) -> SeerrReply<T>): T {
 		val linked = linked()
 		val started = SystemClock.elapsedRealtime()
 		try {

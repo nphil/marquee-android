@@ -11,8 +11,8 @@ class ShellTabsTest {
 
 	@Test
 	fun aSelectedTabThatLeftTheBarFallsBackToHome() {
-		val tabs = listOf(Destination.Home, Destination.Library, Destination.Search)
-		assertEquals("Library", selectedPage("Library", tabs))
+		val tabs = listOf(Destination.Home, Destination.Movies, Destination.Discover)
+		assertEquals("Movies", selectedPage("Movies", tabs))
 		assertEquals("Home", selectedPage("Watchlist", tabs))
 		assertEquals("Home", selectedPage("Gone", tabs))
 		assertEquals(SETTINGS_KEY, selectedPage(SETTINGS_KEY, tabs))
@@ -28,42 +28,33 @@ class ShellTabsTest {
 	@Test
 	fun placesAreTheAvailableDestinationsOutsideTheTabsInLayoutOrder() {
 		val layout = TabLayout(
-			order = listOf(Destination.Home, Destination.Watchlist, Destination.Requests, Destination.Library, Destination.LiveTv),
-			shown = setOf(Destination.Home, Destination.Library),
+			order = listOf(Destination.Home, Destination.Watchlist, Destination.MyRequests, Destination.Movies, Destination.LiveTv),
+			shown = setOf(Destination.Home, Destination.Movies, Destination.Shows, Destination.Discover),
 		)
 		val tabs = layout.tabs(withSeerr)
-		assertEquals(listOf(Destination.Home, Destination.Library), tabs)
 		assertEquals(
-			listOf(Destination.Watchlist, Destination.Requests, Destination.LiveTv, Destination.Downloads, Destination.Search),
+			listOf(Destination.Watchlist, Destination.MyRequests, Destination.LiveTv, Destination.Saved),
 			placesOutsideTabs(layout, tabs, withSeerr),
 		)
 		assertEquals(
-			listOf(Destination.Watchlist, Destination.LiveTv, Destination.Downloads, Destination.Search),
+			listOf(Destination.Watchlist, Destination.LiveTv, Destination.Saved),
 			placesOutsideTabs(layout, layout.tabs(withoutSeerr), withoutSeerr),
 		)
 	}
 
 	@Test
 	fun anOpenedPlaceIsDroppedOnceItIsNoLongerOne() {
-		val others = listOf(Destination.Watchlist, Destination.Requests)
-		assertEquals(Destination.Requests, openedPlace("Requests", others))
-		assertEquals(null, openedPlace("Search", others))
+		val others = listOf(Destination.Watchlist, Destination.MyRequests)
+		assertEquals(Destination.MyRequests, openedPlace("MyRequests", others))
+		assertEquals(null, openedPlace("Saved", others))
 		assertEquals(null, openedPlace(null, others))
 	}
 
 	@Test
 	fun openingATabSwitchesToItAndAnUnavailableOneDoesNothing() {
-		val tabs = listOf(Destination.Home, Destination.Search)
-		assertEquals(PlaceRoute.Switch(Destination.Search), routePlace(Destination.Search, tabs, withoutSeerr))
+		val tabs = listOf(Destination.Home, Destination.Discover)
+		assertEquals(PlaceRoute.Switch(Destination.Discover), routePlace(Destination.Discover, tabs, withoutSeerr))
 		assertEquals(PlaceRoute.Open(Destination.Watchlist), routePlace(Destination.Watchlist, tabs, withoutSeerr))
-		assertEquals(PlaceRoute.Ignore, routePlace(Destination.Requests, tabs, withoutSeerr))
-	}
-
-	@Test
-	fun homeOffersItsPlacesOnlyWhileLibraryIsNotATab() {
-		val noLibraryTab = Places(listOf(Destination.Library, Destination.Watchlist)) {}
-		assertEquals(listOf(Destination.Library, Destination.Watchlist), homeMenu(noLibraryTab))
-		assertEquals(emptyList<Destination>(), homeMenu(Places(listOf(Destination.Watchlist)) {}))
-		assertEquals(emptyList<Destination>(), homeMenu(Places.None))
+		assertEquals(PlaceRoute.Ignore, routePlace(Destination.MyRequests, tabs, withoutSeerr))
 	}
 }

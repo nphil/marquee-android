@@ -26,6 +26,8 @@ import com.nphil.marquee.data.AppSettings
 import com.nphil.marquee.data.ArrServices
 import com.nphil.marquee.data.HomeLabberStore
 import com.nphil.marquee.data.MRayStore
+import com.nphil.marquee.data.MdbListStore
+import com.nphil.marquee.data.NzbGetStore
 import com.nphil.marquee.data.SecretStore
 import com.nphil.marquee.data.SubtitleServices
 import com.nphil.marquee.data.YatteeStore
@@ -37,6 +39,10 @@ import com.nphil.marquee.live.LiveTv
 import com.nphil.marquee.playback.PlaybackCoordinator
 import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
+import com.nphil.marquee.discover.Discover
+import com.nphil.marquee.discover.DiscoverFeedback
+import com.nphil.marquee.discover.RequestWatch
+import com.nphil.marquee.discover.ScoreShelf
 import com.nphil.marquee.session.AppSession
 import com.nphil.marquee.session.watchNetworkChanges
 import com.nphil.marquee.tvremote.TvRemote
@@ -49,9 +55,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
@@ -81,9 +90,31 @@ class AppContainer(
 	/** YouTube trailers from the Yattee server: off until Settings › Integrations › YouTube Trailers turns them on. */
 	internal val yattee = YatteeStore(core, settings, SecretStore(context, "yattee"), scope)
 
+	/** Download speeds from NZBGet: off until Settings › Integrations › NZBGet turns them on. */
+	internal val nzbget = NzbGetStore(settings, SecretStore(context, "nzbget"), scope)
+
+	/** Scores from MDBList: off until Settings › Integrations › MDBList turns them on. */
+	internal val mdblist = MdbListStore(
+		core, settings, SecretStore(context, "mdblist"), context.cacheDir.resolve("mdblist.json"), scope,
+	)
+
 	/** Which trailer a title page plays, and the mute choice every page shares. */
 	internal val trailers = Trailers(this, context.applicationContext)
 	internal val arrServices = ArrServices(SecretStore(context, "arr_services"), scope)
+
+	/** Finding titles in the library and through Seerr, with whichever services are switched on. */
+	internal val discover = Discover(core, session, seerr, mdblist, nzbget, arrServices)
+
+	/** The scores under Discover's posters. */
+	internal val scores = ScoreShelf(
+		scope, batch = { if (discover.scoresTogether()) SCORES_TOGETHER else SCORES_ALONE }, read = discover::scores,
+	)
+
+	/** What the profile marked in Discover: not of interest, or watched elsewhere. */
+	val feedback = DiscoverFeedback(settings, session.state.map { it.user?.uuid }.stateIn(scope, SharingStarted.Eagerly, null), scope)
+
+	/** Where requests stand, for every page that shows one. */
+	internal val requestWatch = RequestWatch(discover::status)
 	internal val tvRemote by lazy { TvRemote(context.applicationContext, scope) }
 
 	/** Settings › Backup & Sync: one encrypted file of the settings, saved by hand or kept up to date in a folder. */
@@ -92,7 +123,7 @@ class AppContainer(
 		AndroidBackupStore(settings.store, Diag.settings.store, context.getSharedPreferences("tv_remote", Context.MODE_PRIVATE), context.applicationContext),
 		changes = {
 			merge(
-				settings.store.data, Diag.settings.store.data, homeLabber.link, mray.link, yattee.link, subtitleServices.bazarr, seerr.config,
+				settings.store.data, Diag.settings.store.data, homeLabber.link, mray.link, yattee.link, nzbget.link, mdblist.key, subtitleServices.bazarr, seerr.config,
 				arrServices.saved(ArrKind.Radarr), arrServices.saved(ArrKind.Sonarr),
 			)
 		},
@@ -135,7 +166,16 @@ class AppContainer(
 		backup.start()
 		watchNetworkChanges(context.applicationContext, scope, session)
 		scope.launch { session.state.map { it.user?.title }.distinctUntilChanged().collect { Diag.profile(it) } }
+		scope.launch { session.state.map { it.user?.uuid }.distinctUntilChanged().collect { requestWatch.forget() } }
+		scope.launch { mdblist.enabled.drop(1).collect { scores.forget() } }
 		scope.launch { Snapshots.forgetWhenLeft(session, core, browse.snapshots) }
+	}
+
+	private companion object {
+		const val SCORES_TOGETHER = 50
+
+		/** Without MDBList each title is a request of its own to Seerr. */
+		const val SCORES_ALONE = 8
 	}
 
 	/** What this tablet tells Plex about itself, made once. */

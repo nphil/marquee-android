@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -104,11 +103,12 @@ import com.nphil.marquee.ui.Person
 import com.nphil.marquee.ui.browse.ItemPoster
 import com.nphil.marquee.ui.browse.rememberTitleMenu
 import com.nphil.marquee.ui.components.RetryButton
+import com.nphil.marquee.ui.components.forPage
 import com.nphil.marquee.ui.components.pageScroll
 import com.nphil.marquee.ui.components.posterHeight
 import com.nphil.marquee.ui.detail.initials
+import com.nphil.marquee.ui.discover.DiscoverPoster
 import com.nphil.marquee.ui.player.LocalDockRoom
-import com.nphil.marquee.ui.requests.SeerrPoster
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
@@ -150,7 +150,7 @@ internal fun PersonPage(
 	val page = state.page
 	val density = LocalDensity.current
 	val direction = LocalLayoutDirection.current
-	val bars = WindowInsets.safeDrawing.asPaddingValues()
+	val bars = WindowInsets.safeDrawing.forPage()
 	val safe = PersonInsets(
 		bars.calculateTopPadding().value, bars.calculateLeftPadding(direction).value, bars.calculateRightPadding(direction).value,
 		// The player's bar, while it shows, sits above the navigation bar and takes the room under the page.
@@ -634,7 +634,7 @@ private fun Shelves(
 		)
 	}
 	if (page.others.isNotEmpty()) Shelf(page.otherHeading, m) {
-		items(page.others, key = { it.id }) { title -> SeerrPoster(title, tile) { onDiscover(title) } }
+		items(page.others, key = { it.id }) { title -> DiscoverPoster(title, tile, onOpen = { onDiscover(title) }) }
 	}
 }
 

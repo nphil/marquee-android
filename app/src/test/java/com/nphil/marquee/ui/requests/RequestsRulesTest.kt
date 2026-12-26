@@ -1,14 +1,10 @@
 package com.nphil.marquee.ui.requests
 
 import com.nphil.marquee.core.SeerrBadge
-import com.nphil.marquee.core.SeerrBrowseQuery
-import com.nphil.marquee.core.SeerrCatalogue
 import com.nphil.marquee.core.SeerrDetails
 import com.nphil.marquee.core.SeerrKind
-import com.nphil.marquee.core.SeerrNamed
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrSeason
-import com.nphil.marquee.core.SeerrStreaming
 import com.nphil.marquee.core.SeerrTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,38 +42,6 @@ class RequestsRulesTest {
 		assertFalse(RequestsRules.canSend(tv, is4K = true, chosen = setOf(1)))
 		assertTrue(RequestsRules.canSend(tv.copy(partialRequests = false), is4K = false, chosen = emptySet()))
 		assertTrue(RequestsRules.canSend(SeerrDetails(movie, canRequest = true), is4K = false, chosen = emptySet()))
-	}
-
-	@Test
-	fun theStreamingRegionFallsBackFromTheFilterToTheDeviceToUs() {
-		val regions = listOf(SeerrNamed("GB", "United Kingdom"), SeerrNamed("US", "United States"))
-		val query = SeerrBrowseQuery(SeerrKind.Movie)
-		assertEquals("FR", RequestsRules.effectiveRegion(query.copy(streaming = SeerrStreaming(8, "FR")), "GB", "GB", regions))
-		assertEquals("DE", RequestsRules.effectiveRegion(query, "DE", "GB", regions))
-		assertEquals("GB", RequestsRules.effectiveRegion(query, null, "GB", regions))
-		assertEquals("US", RequestsRules.effectiveRegion(query, null, "JP", regions))
-	}
-
-	@Test
-	fun chipsFollowTheViewMenuAndEachOneTurnsItsFilterOff() {
-		val catalogue = SeerrCatalogue(
-			rows = emptyList(),
-			sorts = emptyList(),
-			eras = listOf(SeerrCatalogue.Era("2020s", "2020s")),
-			runtimes = listOf(SeerrCatalogue.Runtime("short", "Under 90 min", "Under 30 min")),
-		)
-		val query = SeerrBrowseQuery(
-			SeerrKind.Tv, upcoming = true, era = "2020s", language = "fr", minRating = 7, runtime = "short",
-			streaming = SeerrStreaming(8, "GB"),
-		)
-		val chips = RequestsRules.chips(query, catalogue, listOf(SeerrNamed("fr", "French")), providerName = "Netflix")
-		assertEquals(
-			listOf("Upcoming", "2020s", "French", "Rating 7+", "Under 30 min", "Netflix · GB"),
-			chips.map { it.text },
-		)
-		val cleared = chips.fold(query) { q, chip -> RequestsRules.without(q, chip.filter) }
-		assertFalse(cleared.hasMenuFilters)
-		assertEquals(SeerrKind.Tv, cleared.kind)
 	}
 
 	@Test

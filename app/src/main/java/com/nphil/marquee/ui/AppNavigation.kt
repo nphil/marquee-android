@@ -14,14 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -50,19 +52,23 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.nphil.marquee.AppContainer
+import com.nphil.marquee.core.DiscoverChoice
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.PersonSubject
 import com.nphil.marquee.core.PlexRole
 import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.TrailerTitle
 import com.nphil.marquee.core.copiesOf
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
+import com.nphil.marquee.discover.FinderPlace
 import com.nphil.marquee.downloads.DownloadEntry
 import com.nphil.marquee.ui.components.ArtSpec
 import com.nphil.marquee.ui.components.ToastHost
 import com.nphil.marquee.ui.detail.DeletionFollowUpDialog
 import com.nphil.marquee.ui.detail.DetailScreen
 import com.nphil.marquee.ui.detail.ExtraScreen
+import com.nphil.marquee.ui.discover.FindingScreen
 import com.nphil.marquee.ui.live.LiveSession
 import com.nphil.marquee.ui.live.RecordingsDestination
 import com.nphil.marquee.ui.player.DockAnchor
@@ -75,7 +81,6 @@ import com.nphil.marquee.ui.player.PlayRequest
 import com.nphil.marquee.ui.player.PlayerDock
 import com.nphil.marquee.ui.player.PlayerDockLayer
 import com.nphil.marquee.ui.person.PersonScreen
-import com.nphil.marquee.ui.requests.RequestsTitle
 import com.nphil.marquee.ui.requests.TitleScreen
 import com.nphil.marquee.ui.theme.Radius
 import kotlinx.coroutines.CoroutineScope
@@ -90,7 +95,7 @@ import kotlinx.serialization.modules.subclass
 @Serializable
 sealed interface Route : NavKey
 
-/** The tabs: Library, Settings and the rest. */
+/** The tabs: Home, Settings and the rest. */
 @Serializable
 data object Root : Route
 
@@ -105,9 +110,18 @@ data class Detail(val ratingKey: String, val catalogue: PlexItem? = null) : Rout
 @Serializable
 internal data class Person(val subject: PersonSubject) : Route
 
-/** Discover's page of a title, opened from a performer's other titles. */
+/**
+ * The page of a title that is not in the libraries. [name] and [year] are what its poster said, for the trailer search
+ * to start before the page has loaded. [asks] opens the choices of a download at once.
+ */
 @Serializable
-internal data class Discover(val kind: SeerrKind, val tmdbId: Int) : Route
+internal data class Discover(val kind: SeerrKind, val tmdbId: Int, val name: String = "", val year: Int? = null, val asks: Boolean = false) : Route {
+	val trailer: TrailerTitle? get() = name.takeIf(String::isNotBlank)?.let { TrailerTitle(kind, it, year, tmdbId = tmdbId) }
+}
+
+/** The whole list behind a shelf, a genre or a theme, narrowed from [base] on. */
+@Serializable
+internal data class Finding(val title: String, val place: FinderPlace, val base: DiscoverChoice, val trending: Boolean = false) : Route
 
 /** A trailer or other bonus video, full screen. */
 @Serializable
@@ -171,8 +185,12 @@ class Navigator internal constructor(
 
 	internal fun openPerson(subject: PersonSubject) = push(Person(subject))
 
-	/** A title that is not in the libraries, on Discover's page of it. */
-	internal fun openDiscover(kind: SeerrKind, tmdbId: Int) = push(Discover(kind, tmdbId))
+	/** A title that is not in the libraries. [asks] goes straight to the choices of its download. */
+	internal fun openDiscover(kind: SeerrKind, tmdbId: Int, name: String = "", year: Int? = null, asks: Boolean = false) =
+		push(Discover(kind, tmdbId, name, year, asks))
+
+	internal fun openFinding(title: String, place: FinderPlace, base: DiscoverChoice, trending: Boolean = false) =
+		push(Finding(title, place, base, trending))
 
 	fun openExtra(item: PlexItem) = push(Extra(item))
 
@@ -199,9 +217,14 @@ class Navigator internal constructor(
 		if (stack.size > 1) stack.removeAt(stack.lastIndex)
 	}
 
-	/** Back to the tabs, whatever page is open above them; a player that fills the screen goes to its bar and plays on. */
-	internal fun toRoot() {
+	/** Back to the tabs, whatever page is open above them. */
+	internal fun closePages() {
 		while (stack.size > 1) stack.removeAt(stack.lastIndex)
+	}
+
+	/** Back to the tabs; a player that fills the screen goes to its bar and plays on. */
+	internal fun toRoot() {
+		closePages()
 		dock.minimise()
 	}
 
@@ -303,6 +326,7 @@ private val BackStack = SavedStateConfiguration {
 			subclass(Detail::class)
 			subclass(Person::class)
 			subclass(Discover::class)
+			subclass(Finding::class)
 			subclass(Extra::class)
 			subclass(Recordings::class)
 		}
@@ -310,12 +334,17 @@ private val BackStack = SavedStateConfiguration {
 }
 
 /**
- * The pages above the tabs: a title, a person, a video. [shell] is the tabs, given the [Navigator] that opens
- * pages. Back, and the back swipe, close a page and show what is under it as it goes.
+ * The pages above the tabs: a title, a person, a video. [shell] is what the tabs show, given the [Navigator] that opens
+ * pages; [frame] is what stands around them all, the bar or the sidebar. Back, and the back swipe, close a page and show
+ * what is under it as it goes.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun AppNavigation(container: AppContainer, shell: @Composable (Navigator) -> Unit) {
+fun AppNavigation(
+	container: AppContainer,
+	frame: @Composable (Navigator, top: NavKey?, pages: @Composable () -> Unit) -> Unit = { _, _, pages -> pages() },
+	shell: @Composable (Navigator) -> Unit,
+) {
 	val stack = rememberNavBackStack(BackStack, Root)
 	val scope = rememberCoroutineScope()
 	val dock: PlayerDock = viewModel { PlayerDock(createSavedStateHandle()) }
@@ -329,42 +358,50 @@ fun AppNavigation(container: AppContainer, shell: @Composable (Navigator) -> Uni
 	// A message that offers Undo does its work when the app stops, as the iPhone's does.
 	LifecycleEventEffect(Lifecycle.Event.ON_STOP) { container.toasts.finish() }
 	val top = stack.lastOrNull()
-	val onTabs = top is Root
+	val hosted = top !is Extra
 	// While a player is open the pages leave the bar's height, as the person made it, free at their foot; a trailer covers the bar, so it leaves none.
 	val barSize = remember(container, scope) { MiniBarSize { dp -> scope.launch { container.settings.setMiniBarHeight(dp) } } }
 	LaunchedEffect(barSize) { barSize.restore(container.settings.miniBarHeight.first()) }
 	val barRoom by remember(barSize) { derivedStateOf { barSize.room } }
-	val room = if (dock.state != DockState.Closed && top !is Extra) barRoom else 0.dp
+	val room = if (dock.state != DockState.Closed && hosted) barRoom else 0.dp
 	val anchor = remember { DockAnchor() }
+	val root by rememberUpdatedState(shell)
+	// The frame puts the pages elsewhere when the window turns or a trailer opens; they move there as they are.
+	val pages = remember(navigator) {
+		movableContentOf {
+		SharedTransitionLayout {
+			CompositionLocalProvider(LocalNavigator provides navigator, LocalSharedTransitionScope provides this) {
+				NavDisplay(
+					backStack = stack,
+					onBack = navigator::back,
+					entryDecorators = listOf(
+						rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+						rememberViewModelStoreNavEntryDecorator<NavKey>(),
+					),
+					sharedTransitionScope = this,
+					transitionSpec = { NavMotion.open },
+					popTransitionSpec = { NavMotion.close },
+					predictivePopTransitionSpec = { NavMotion.close },
+					entryProvider = entryProvider {
+						entry<Root> { Visible { root(navigator) } }
+						entry<Detail> { route -> Visible { DetailScreen(container, route, navigator) } }
+						entry<Person> { route -> Visible { PersonScreen(container, route, navigator) } }
+						entry<Discover> { route -> Visible { TitleScreen(container, route, navigator::back) } }
+						entry<Finding> { route -> Visible { FindingScreen(container, route, navigator::back) } }
+						entry<Extra> { route -> Visible { ExtraScreen(route.item, navigator) } }
+						entry<Recordings> { route -> Visible { RecordingsDestination(container, route, navigator::back) } }
+					},
+				)
+			}
+		}
+		}
+	}
 	val density = LocalDensity.current.density
 	CompositionLocalProvider(LocalDockAnchor provides anchor, LocalDockRoom provides room, LocalMiniBarSize provides barSize) {
 		Box(Modifier.fillMaxSize().onSizeChanged { barSize.fit(it.width / density, it.height / density) }) {
-			SharedTransitionLayout {
-				CompositionLocalProvider(LocalNavigator provides navigator, LocalSharedTransitionScope provides this) {
-					NavDisplay(
-						backStack = stack,
-						onBack = navigator::back,
-						entryDecorators = listOf(
-							rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-							rememberViewModelStoreNavEntryDecorator<NavKey>(),
-						),
-						sharedTransitionScope = this,
-						transitionSpec = { NavMotion.open },
-						popTransitionSpec = { NavMotion.close },
-						predictivePopTransitionSpec = { NavMotion.close },
-						entryProvider = entryProvider {
-							entry<Root> { Visible { shell(navigator) } }
-							entry<Detail> { route -> Visible { DetailScreen(container, route, navigator) } }
-							entry<Person> { route -> Visible { PersonScreen(container, route, navigator) } }
-							entry<Discover> { route -> Visible { TitleScreen(container, RequestsTitle(route.kind, route.tmdbId), navigator::back) } }
-							entry<Extra> { route -> Visible { ExtraScreen(route.item, navigator) } }
-							entry<Recordings> { route -> Visible { RecordingsDestination(container, route, navigator::back) } }
-						},
-					)
-				}
-			}
-			PlayerDockLayer(dock, hidden = top is Extra, hosted = onTabs, onTitle = navigator::openItem, onDiscover = navigator::openDiscover) { session, request ->
-				LiveSession(container, dock, session, request, onTabs)
+			frame(navigator, top, pages)
+			PlayerDockLayer(dock, hidden = !hosted, hosted = hosted, onTitle = navigator::openItem, onDiscover = navigator::openDiscover) { session, request ->
+				LiveSession(container, dock, session, request, hosted)
 			}
 			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter))
 			DeletionFollowUpDialog(container.deletions)

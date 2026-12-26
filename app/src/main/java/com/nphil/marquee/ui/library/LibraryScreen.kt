@@ -1,22 +1,20 @@
 package com.nphil.marquee.ui.library
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -32,8 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nphil.marquee.AppContainer
 import com.nphil.marquee.R
-import com.nphil.marquee.browse.BrowseEnvironment
 import com.nphil.marquee.browse.BrowsePlace
 import com.nphil.marquee.browse.DayClock
 import com.nphil.marquee.browse.ItemActions
@@ -42,21 +40,20 @@ import com.nphil.marquee.browse.LibrarySegment
 import com.nphil.marquee.browse.LibraryViewModel
 import com.nphil.marquee.browse.SectionBrowser
 import com.nphil.marquee.browse.markedWatched
-import com.nphil.marquee.core.Destination
 import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.Paged
 import com.nphil.marquee.core.PlexHub
 import com.nphil.marquee.core.PlexItem
-import com.nphil.marquee.core.SectionQuery
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.discover.FinderModel
+import com.nphil.marquee.discover.FinderPlace
 import com.nphil.marquee.ui.LocalNavigator
 import com.nphil.marquee.ui.browse.ActionButton
-import com.nphil.marquee.ui.browse.ActionMenu
 import com.nphil.marquee.ui.browse.FailureKind
 import com.nphil.marquee.ui.browse.GridSkeleton
 import com.nphil.marquee.ui.browse.HubGridScreen
 import com.nphil.marquee.ui.browse.ItemPoster
 import com.nphil.marquee.ui.browse.rememberTitleMenu
-import com.nphil.marquee.ui.browse.MenuAction
 import com.nphil.marquee.ui.browse.OfflineBanner
 import com.nphil.marquee.ui.browse.PagedPosterGrid
 import com.nphil.marquee.ui.browse.PosterGridMetrics
@@ -64,42 +61,44 @@ import com.nphil.marquee.ui.browse.RemoteContent
 import com.nphil.marquee.ui.browse.ShelfSkeleton
 import com.nphil.marquee.ui.browse.failureKind
 import com.nphil.marquee.ui.browse.posterMinWidth
-import com.nphil.marquee.ui.components.BackArrow
 import com.nphil.marquee.ui.components.BrowseList
-import com.nphil.marquee.ui.components.BrowseScaffold
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.components.SectionHeader
 import com.nphil.marquee.ui.components.ShelfRow
-import com.nphil.marquee.ui.shell.Places
+import com.nphil.marquee.ui.discover.FinderSortMenu
+import com.nphil.marquee.ui.discover.FindingPage
+import com.nphil.marquee.ui.discover.isWideWindow
+import com.nphil.marquee.ui.discover.plural
+import com.nphil.marquee.ui.discover.rememberFinder
+import com.nphil.marquee.ui.search.SearchScreen
 import com.nphil.marquee.ui.theme.Space
-import com.nphil.marquee.ui.theme.lucent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The Library destination: the server's movie and TV libraries, one at a time. The title names the library and opens a
- * menu of the favorite libraries and the places that are not tabs; the View menu sorts and filters the titles; the
- * segments choose All, Collections or Recommended; and in title order the A–Z rail jumps to a letter. A Search or a
- * Requests that is not a tab gets a button of its own. [onBack] adds a back arrow, for a Library opened from Home's menu
- * rather than as a tab. [trailing] adds the app bar's own actions after the others.
+ * Movies or TV Shows: the server's libraries of one [kind], one at a time, with a menu of them in the title when there
+ * are several. The segments choose All, Collections or Recommended, and in title order the A–Z rail jumps to a letter.
+ * A choice the library can sort out by itself narrows the grid in place; any other shows the results instead, with what
+ * can be downloaded under what is owned. [onBack] adds a back arrow, for a page opened from the profile menu.
  */
 @Composable
-fun LibraryScreen(
-	env: BrowseEnvironment,
+internal fun LibraryScreen(
+	container: AppContainer,
 	place: BrowsePlace,
+	kind: SeerrKind,
 	onSignIn: () -> Unit,
 	modifier: Modifier = Modifier,
-	places: Places = Places.None,
 	onBack: (() -> Unit)? = null,
-	trailing: @Composable RowScope.() -> Unit = {},
 ) {
-	val host: LibraryViewModel = viewModel(key = "library:${place.key}") { LibraryViewModel(env, place.profile) }
+	val env = container.browse
+	val host: LibraryViewModel = viewModel(key = "library:$kind:${place.key}") { LibraryViewModel(env, place.profile, kind) }
 	val model = host.model
 	val sections by model.sections.collectAsStateWithLifecycle()
 	val libraries by model.libraries.collectAsStateWithLifecycle()
 	val selected by model.selected.collectAsStateWithLifecycle()
 	val browser by model.browser.collectAsStateWithLifecycle()
+	val finder = rememberFinder(container, if (kind == SeerrKind.Movie) FinderPlace.Movies else FinderPlace.Shows, place.key)
 	val actions = remember(env) { ItemActions(env) }
 	var hubKey by rememberSaveable { mutableStateOf<String?>(null) }
 	var hubTitle by rememberSaveable { mutableStateOf("") }
@@ -108,46 +107,17 @@ fun LibraryScreen(
 		HubGridScreen(env, place, open, hubTitle, onBack = { hubKey = null }, onSignIn = onSignIn, modifier = modifier)
 		return
 	}
+	browser?.let { current -> LaunchedEffect(finder, current) { finder.browse(current) } }
 
-	BackHandler(enabled = onBack != null) { onBack?.invoke() }
-	val inMenu = remember(places) { places.inLibraryMenu() }
-
-	BrowseScaffold(
+	FindingPage(
+		finder = finder,
+		title = { LibraryTitle(kind.plural, libraries.orEmpty(), selected?.key, model::choose) },
 		modifier = modifier,
-		topBar = {
-			TopAppBar(
-				title = {
-					LibraryTitle(selected?.title ?: "Library", libraries.orEmpty(), selected?.key, inMenu, model::choose, places.open)
-				},
-				navigationIcon = { onBack?.let { BackArrow(it) } },
-				actions = {
-					if (Destination.Search in places.others) {
-						PlaceButton(Destination.Search, { places.open(Destination.Search) }, Modifier.testTag(LibraryTags.Search))
-					}
-					browser?.let { current ->
-						val options by current.options.collectAsStateWithLifecycle()
-						val genres by current.genres.collectAsStateWithLifecycle()
-						if (options.segment == LibrarySegment.All) {
-							ViewMenuButton(
-								options = options,
-								genres = genres,
-								onSort = current::sortBy,
-								onOrder = current::order,
-								onGenre = current::filterGenre,
-								onUnwatched = current::filterUnwatched,
-							)
-						}
-					}
-					if (Destination.Requests in places.others) {
-						PlaceButton(Destination.Requests, { places.open(Destination.Requests) }, Modifier.testTag(LibraryTags.Requests))
-					}
-					trailing()
-				},
-				colors = TopAppBarDefaults.topAppBarColors(containerColor = lucent.canvas, scrolledContainerColor = lucent.canvas),
-			)
-		},
-	) { padding ->
-		BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+		onBack = onBack,
+		canFind = browser != null,
+		search = { close -> SearchScreen(env, place, onBack = close, kind = kind) },
+	) {
+		BoxWithConstraints(Modifier.fillMaxSize()) {
 			val posterWidth = posterMinWidth(maxWidth)
 			val fontScale = LocalDensity.current.fontScale
 			val skeletonWidth = maxWidth
@@ -171,9 +141,9 @@ fun LibraryScreen(
 					offered == null -> skeleton()
 					offered.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 						EmptyState(
-							R.drawable.ic_video_library,
-							"No libraries",
-							"This server shares no movie or TV libraries.",
+							if (kind == SeerrKind.Movie) R.drawable.ic_movie else R.drawable.ic_tv,
+							if (kind == SeerrKind.Movie) "No movies" else "No TV shows",
+							"This server shares no library of them.",
 							action = { RetryButton("Refresh", model::reload) },
 						)
 					}
@@ -181,6 +151,7 @@ fun LibraryScreen(
 					else -> key(current) {
 						SectionContent(
 							browser = current,
+							finder = finder,
 							place = place,
 							actions = actions,
 							posterWidth = posterWidth,
@@ -200,6 +171,7 @@ fun LibraryScreen(
 @Composable
 private fun SectionContent(
 	browser: SectionBrowser,
+	finder: FinderModel,
 	place: BrowsePlace,
 	actions: ItemActions,
 	posterWidth: Dp,
@@ -207,17 +179,25 @@ private fun SectionContent(
 	onSeeAll: (PlexHub) -> Unit,
 ) {
 	val options by browser.options.collectAsStateWithLifecycle()
+	val choice by finder.choice.collectAsStateWithLifecycle()
+	// A new choice narrows the titles, so it brings them up; Collections and Recommended have no use for one.
+	var narrowed by remember { mutableStateOf(choice) }
+	LaunchedEffect(choice) {
+		if (choice != narrowed && options.segment != LibrarySegment.All) browser.select(LibrarySegment.All)
+		narrowed = choice
+	}
 	Column(Modifier.fillMaxSize()) {
-		Column(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inset, vertical = Space.s2),
-			verticalArrangement = Arrangement.spacedBy(Space.s3),
+		Row(
+			modifier = Modifier.fillMaxWidth().padding(start = Space.inset, end = Space.s1),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(Space.s2),
 		) {
-			SegmentControl(options.segment, browser::select, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-			if (options.chips.isNotEmpty()) FilterChips(options.chips, browser::remove)
+			Box(Modifier.weight(1f)) { SegmentControl(options.segment, browser::select, Modifier.widthIn(max = 480.dp).fillMaxWidth()) }
+			if (options.segment == LibrarySegment.All) FinderSortMenu(finder, compact = !isWideWindow())
 		}
 		Box(Modifier.weight(1f).fillMaxWidth()) {
 			when (options.segment) {
-				LibrarySegment.All -> TitlesView(browser, options, place, actions, onSignIn)
+				LibrarySegment.All -> TitlesView(browser, options, place, actions, onSignIn, finder::clear)
 				LibrarySegment.Collections -> CollectionsView(browser, place, onSignIn)
 				LibrarySegment.Recommended -> RecommendedView(browser, place, actions, posterWidth, onSignIn, onSeeAll)
 			}
@@ -236,7 +216,7 @@ private fun PagedBanner(paged: Paged<PlexItem>, serverName: String, onRetry: () 
 }
 
 @Composable
-private fun TitlesView(browser: SectionBrowser, options: LibraryOptions, place: BrowsePlace, actions: ItemActions, onSignIn: () -> Unit) {
+private fun TitlesView(browser: SectionBrowser, options: LibraryOptions, place: BrowsePlace, actions: ItemActions, onSignIn: () -> Unit, onClear: () -> Unit) {
 	val paged by browser.titles.collectAsStateWithLifecycle()
 	val showsRail by browser.showsRail.collectAsStateWithLifecycle()
 	val letters by browser.letters.collectAsStateWithLifecycle()
@@ -268,9 +248,9 @@ private fun TitlesView(browser: SectionBrowser, options: LibraryOptions, place: 
 							if (options.isFiltered) {
 								EmptyState(
 									R.drawable.ic_filter_list,
-									"No matches",
-									"Nothing in ${browser.section.title} fits these filters.",
-									action = { ActionButton(R.drawable.ic_close, "Clear Filters", browser::clearFilters) },
+									"Nothing in your library matches.",
+									"No title in ${browser.section.title} fits what is picked.",
+									action = { ActionButton(R.drawable.ic_close, "Clear all", onClear) },
 								)
 							} else {
 								EmptyState(

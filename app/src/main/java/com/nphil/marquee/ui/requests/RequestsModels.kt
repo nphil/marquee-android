@@ -4,24 +4,19 @@ import android.os.SystemClock
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nphil.marquee.core.SeerrBrowseQuery
 import com.nphil.marquee.core.SeerrCatalogue
 import com.nphil.marquee.core.SeerrDetails
-import com.nphil.marquee.core.SeerrFeed
 import com.nphil.marquee.core.SeerrGenre
 import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.SeerrPlexLookup
-import com.nphil.marquee.core.SeerrNamed
-import com.nphil.marquee.core.SeerrPager
-import com.nphil.marquee.core.SeerrProvider
 import com.nphil.marquee.core.SeerrRequest
-import com.nphil.marquee.core.SeerrStreaming
 import com.nphil.marquee.core.SeerrTitle
 import com.nphil.marquee.core.TrailerTitle
 import com.nphil.marquee.playback.TrailerPlan
 import com.nphil.marquee.playback.Trailers
 import com.nphil.marquee.seerr.Seerr
 import com.nphil.marquee.seerr.SeerrText
+import com.nphil.marquee.ui.Discover
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -34,7 +29,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** Discover: the rows of Core's catalogue, each loaded on its own so one failing row does not hide the rest. */
 class DiscoverModel(private val seerr: Seerr) : ViewModel() {
@@ -122,6 +116,8 @@ class MyRequestsModel(private val seerr: Seerr) : ViewModel() {
 		val loading: Boolean = true,
 		val loaded: Boolean = false,
 		val failure: String? = null,
+		/** When [requests] arrived, in epoch milliseconds. */
+		val loadedAt: Long? = null,
 	)
 
 	private val mutableState = MutableStateFlow(State())
@@ -139,7 +135,7 @@ class MyRequestsModel(private val seerr: Seerr) : ViewModel() {
 			mutableState.update { it.copy(loading = true, failure = null) }
 			try {
 				val requests = seerr.requests()
-				mutableState.update { it.copy(requests = requests, loading = false, loaded = true) }
+				mutableState.update { it.copy(requests = requests, loading = false, loaded = true, loadedAt = System.currentTimeMillis()) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -229,149 +225,8 @@ class SearchModel(private val seerr: Seerr) : ViewModel() {
 	}
 }
 
-/** What the View menu offers beyond Core's fixed lists: Seerr's languages and streaming regions, and the services of a region. */
-@Immutable
-data class FilterOptions(
-	val languages: List<SeerrNamed> = emptyList(),
-	val regions: List<SeerrNamed> = emptyList(),
-	val providers: List<SeerrProvider> = emptyList(),
-	/** The region [providers] are for. */
-	val providersRegion: String? = null,
-)
-
-/** One list to page through: the trending feed, or a query whose filters the View menu changes. */
-class BrowseModel(private val seerr: Seerr, private val initial: SeerrFeed) : ViewModel() {
-	val pager = SeerrPager()
-
-	private val mutableQuery = MutableStateFlow(initial.query)
-
-	/** The query being listed; null for the trending feed, which has no filters. */
-	val query: StateFlow<SeerrBrowseQuery?> = mutableQuery.asStateFlow()
-
-	private val mutableCatalogue = MutableStateFlow<SeerrCatalogue?>(null)
-	val catalogue: StateFlow<SeerrCatalogue?> = mutableCatalogue.asStateFlow()
-
-	private val mutableGenres = MutableStateFlow<List<SeerrGenre>>(emptyList())
-
-	/** The genres of the query's kind, for the chip row. */
-	val genres: StateFlow<List<SeerrGenre>> = mutableGenres.asStateFlow()
-
-	private val mutableOptions = MutableStateFlow(FilterOptions())
-	val options: StateFlow<FilterOptions> = mutableOptions.asStateFlow()
-
-	private val mutablePickedRegion = MutableStateFlow<String?>(null)
-
-	/** The region picked in the View menu, if any; [region] is what the streaming filter uses. */
-	val pickedRegion: StateFlow<String?> = mutablePickedRegion.asStateFlow()
-	private var job: Job? = null
-	private var genresJob: Job? = null
-	private var providersJob: Job? = null
-	private var optionsLoaded = false
-
-	init {
-		viewModelScope.launch { mutableCatalogue.value = seerr.catalogue() }
-		reload()
-		loadGenres()
-		// A request changes the badges of the titles already shown; the list keeps its length and place.
-		viewModelScope.launch { seerr.requestsSent.drop(1).collect { pager.refreshLoaded() } }
-		viewModelScope.launch { seerr.realFilmsOnly.drop(1).collect { reload() } }
-	}
-
-	private fun feed(): SeerrFeed = mutableQuery.value?.let { SeerrFeed(query = it) } ?: initial
-
-	fun reload() {
-		job?.cancel()
-		val feed = feed()
-		job = viewModelScope.launch { pager.reload { page -> seerr.browse(feed, page) } }
-	}
-
-	fun refresh() {
-		viewModelScope.launch { pager.refresh() }
-	}
-
-	fun loadMoreIfNeeded(after: String) {
-		viewModelScope.launch { pager.loadMoreIfNeeded(after) }
-	}
-
-	fun loadMore() {
-		viewModelScope.launch { pager.loadMore() }
-	}
-
-	/** Changes the query and lists it from the start. */
-	fun edit(change: (SeerrBrowseQuery) -> SeerrBrowseQuery) {
-		val before = mutableQuery.value ?: return
-		val after = change(before)
-		if (after == before) return
-		mutableQuery.value = after
-		reload()
-		if (after.kind != before.kind) loadGenres()
-		if (after.kind != before.kind || after.streaming?.region != before.streaming?.region) loadProviders()
-	}
-
-	/** Movies or series: a genre and a streaming service belong to one kind, so they are cleared. */
-	fun setKind(kind: SeerrKind) = edit { it.copy(kind = kind, genre = null, streaming = null) }
-
-	fun clearFilters() = edit { it.clearedFilters() }
-
-	/** Picks a streaming service in the region the menu is showing, or none. */
-	fun setStreaming(provider: Int?, region: String) {
-		mutablePickedRegion.value = region
-		edit { it.copy(streaming = provider?.let { id -> SeerrStreaming(id, region) }) }
-		loadProviders()
-	}
-
-	/** Picks the region whose services are offered; a service already chosen moves with it only when it is picked again. */
-	fun setRegion(region: String) {
-		mutablePickedRegion.value = region
-		edit { query -> query.streaming?.let { query.copy(streaming = null) } ?: query }
-		loadProviders()
-	}
-
-	/** The region the streaming filter asks for, by the rules in [RequestsRules.effectiveRegion]. */
-	fun region(query: SeerrBrowseQuery): String =
-		RequestsRules.effectiveRegion(query, mutablePickedRegion.value, Locale.getDefault().country, mutableOptions.value.regions)
-
-	/** Loads the lists the View menu needs, the first time it opens. */
-	fun loadOptions() {
-		if (optionsLoaded) return
-		optionsLoaded = true
-		viewModelScope.launch {
-			val languages = quiet { seerr.languages() }
-			val regions = quiet { seerr.watchRegions() }
-			mutableOptions.update { it.copy(languages = languages.orEmpty(), regions = regions.orEmpty()) }
-			loadProviders()
-		}
-	}
-
-	private fun loadGenres() {
-		val kind = mutableQuery.value?.kind ?: return
-		genresJob?.cancel()
-		genresJob = viewModelScope.launch { mutableGenres.value = quiet { seerr.genres(kind) }.orEmpty() }
-	}
-
-	private fun loadProviders() {
-		val query = mutableQuery.value ?: return
-		if (!optionsLoaded) return
-		providersJob?.cancel()
-		providersJob = viewModelScope.launch {
-			val region = region(query)
-			val providers = quiet { seerr.watchProviders(query.kind, region) }.orEmpty()
-			mutableOptions.update { it.copy(providers = providers, providersRegion = region) }
-		}
-	}
-
-	/** A list the menu can do without: a failure leaves it empty, and the menu says there is nothing to pick. */
-	private suspend fun <T> quiet(block: suspend () -> T): T? = try {
-		block()
-	} catch (e: CancellationException) {
-		throw e
-	} catch (e: Exception) {
-		null
-	}
-}
-
 /** A title's page. */
-internal class TitleModel(private val seerr: Seerr, trailers: Trailers, private val route: RequestsTitle) : ViewModel() {
+internal class TitleModel(private val seerr: Seerr, trailers: Trailers, private val route: Discover) : ViewModel() {
 	private val kind = route.kind
 	private val tmdbId = route.tmdbId
 

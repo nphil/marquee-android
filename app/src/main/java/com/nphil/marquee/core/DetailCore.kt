@@ -117,6 +117,19 @@ suspend fun MarqueeCore.removeFromWatchlist(token: String, guid: String) {
 	call<JsonObject>("watchlist.remove", watchlistParams(token, guid))
 }
 
+@Serializable
+private class CatalogueId(val guid: String)
+
+/** The Watchlist's own name for the title TMDB calls [tmdbId]. */
+internal suspend fun MarqueeCore.findInCatalogue(token: String, kind: SeerrKind, tmdbId: Int): String = call<CatalogueId>(
+	"watchlist.find",
+	buildJsonObject {
+		put("token", token)
+		put("kind", kind.wire)
+		put("tmdbID", tmdbId)
+	},
+).guid
+
 private fun MarqueeCore.ofItem(server: PlexServer, remembered: String?, ratingKey: String) =
 	serverParams(server, remembered) { put("ratingKey", ratingKey) }
 

@@ -118,6 +118,6 @@ internal class AndroidBackupStore(
 	}
 
 	private companion object {
-		val LINKS = setOf("bazarr", "homelabber", "mray", "radarr", "sonarr", "pairings", "yattee")
+		val LINKS = setOf("bazarr", "homelabber", "mray", "nzbget", "radarr", "sonarr", "pairings", "yattee")
 	}
 }

@@ -32,6 +32,7 @@ import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.PlexMedia
 import com.nphil.marquee.core.SectionQuery
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.data.PosterLabels
 import com.nphil.marquee.ui.browse.ItemPoster
 import com.nphil.marquee.ui.browse.LocalPosterLabels
@@ -132,7 +133,7 @@ private fun PosterPreview(container: AppContainer, profile: String) {
 			if (place?.profile != profile) return@produceState
 			try {
 				val library = ServerLibrary(container.browse.source)
-				val last = container.browse.preferences.libraryChoice(profile).first()
+				val last = container.browse.preferences.libraryChoice(profile, SeerrKind.Movie).first()
 				val sections = library.sections().filter { it.type == "movie" || it.type == "show" }
 				val section = sections.firstOrNull { it.key == last } ?: sections.firstOrNull() ?: return@produceState
 				value = library.titles(section.key, SectionQuery(section.itemType, SectionQuery.Sort.RecentlyAdded), 0, 3).items

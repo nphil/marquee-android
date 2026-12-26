@@ -11,8 +11,11 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.nphil.marquee.core.CoreJson
 import com.nphil.marquee.core.HomeLayout
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.TabBarBehavior
 import com.nphil.marquee.core.TabLayout
+import com.nphil.marquee.core.wire
+import com.nphil.marquee.discover.MarkStore
 import com.nphil.marquee.ui.theme.HeaderStyle
 import com.nphil.marquee.ui.theme.ThemeChoice
 import com.nphil.marquee.ui.theme.ThemeMode
@@ -28,7 +31,7 @@ import kotlinx.serialization.json.jsonObject
 import java.util.UUID
 
 /** What the app keeps that is not secret: themes, the chosen server, server addresses and how browsing is set up. */
-class AppSettings(context: Context) : BrowsePreferences {
+class AppSettings(context: Context) : BrowsePreferences, MarkStore {
 	internal val store = PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
 
 	val themeChoice: Flow<ThemeChoice> = store.data.map { it.themeChoice() }.distinctUntilChanged()
@@ -108,6 +111,27 @@ class AppSettings(context: Context) : BrowsePreferences {
 
 	internal suspend fun setYatteeEnabled(on: Boolean) {
 		store.edit { it[YATTEE_ENABLED] = on }
+	}
+
+	/** NZBGet's switch; its address and login are secrets ([NzbGetStore]). */
+	internal val nzbgetEnabled = store.data.map { it[NZBGET_ENABLED] ?: false }.distinctUntilChanged()
+
+	internal suspend fun setNzbgetEnabled(on: Boolean) {
+		store.edit { it[NZBGET_ENABLED] = on }
+	}
+
+	/** MDBList's switch; its key is a secret ([MdbListStore]). */
+	internal val mdblistEnabled = store.data.map { it[MDBLIST_ENABLED] ?: false }.distinctUntilChanged()
+
+	internal suspend fun setMdblistEnabled(on: Boolean) {
+		store.edit { it[MDBLIST_ENABLED] = on }
+	}
+
+	override fun discoverMarks(profile: String): Flow<String?> = store.data.map { it[marksKey(profile)] }.distinctUntilChanged()
+
+	override suspend fun updateDiscoverMarks(profile: String, change: (String?) -> String?) {
+		val key = marksKey(profile)
+		store.edit { prefs -> change(prefs[key])?.let { prefs[key] = it } ?: prefs.remove(key) }
 	}
 
 	/** Receiver discovery is a device setting, not a setting of the Plex profile. */
@@ -229,11 +253,11 @@ class AppSettings(context: Context) : BrowsePreferences {
 		}
 	}
 
-	override fun libraryChoice(profile: String): Flow<String?> =
-		store.data.map { it[libraryChoiceKey(profile)] }.distinctUntilChanged()
+	override fun libraryChoice(profile: String, kind: SeerrKind): Flow<String?> =
+		store.data.map { it[libraryChoiceKey(profile, kind)] ?: it[earlierLibraryChoiceKey(profile)] }.distinctUntilChanged()
 
-	override suspend fun setLibraryChoice(profile: String, libraryKey: String) {
-		store.edit { it[libraryChoiceKey(profile)] = libraryKey }
+	override suspend fun setLibraryChoice(profile: String, kind: SeerrKind, libraryKey: String) {
+		store.edit { it[libraryChoiceKey(profile, kind)] = libraryKey }
 	}
 
 	override fun libraryView(profile: String, libraryKey: String): Flow<String?> =
@@ -290,13 +314,19 @@ class AppSettings(context: Context) : BrowsePreferences {
 		val CAST_ENABLED = booleanPreferencesKey("cast.enabled")
 		val MRAY_ENABLED = booleanPreferencesKey("marquee.mray.enabled")
 		val YATTEE_ENABLED = booleanPreferencesKey("marquee.yattee.enabled")
+		val NZBGET_ENABLED = booleanPreferencesKey("marquee.nzbget.enabled")
+		val MDBLIST_ENABLED = booleanPreferencesKey("marquee.mdblist.enabled")
 		val AIRPLAY_ENABLED = booleanPreferencesKey("airplay.enabled")
 
 		fun homeLayoutKey(profile: String) = stringPreferencesKey("home.layout.$profile")
 		fun dismissalsKey(profile: String) = stringPreferencesKey("home.rewatchDismissed.$profile")
 		fun recentsKey(profile: String) = stringPreferencesKey("search.recents.$profile")
 		fun hiddenLibrariesKey(profile: String) = stringSetPreferencesKey("library.hidden.$profile")
-		fun libraryChoiceKey(profile: String) = stringPreferencesKey("library.chosen.$profile")
+		fun libraryChoiceKey(profile: String, kind: SeerrKind) = stringPreferencesKey("library.chosen.${kind.wire}.$profile")
+
+		/** The one choice kept while a single page held every library. */
+		fun earlierLibraryChoiceKey(profile: String) = stringPreferencesKey("library.chosen.$profile")
+		fun marksKey(profile: String) = stringPreferencesKey("marquee.discover.feedback.$profile")
 		fun libraryViewKey(profile: String, libraryKey: String) = stringPreferencesKey("library.view.$profile.$libraryKey")
 		fun liveListsKey(scope: String) = stringPreferencesKey("live.channels.$scope")
 	}

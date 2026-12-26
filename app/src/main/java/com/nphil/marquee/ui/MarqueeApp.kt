@@ -27,8 +27,9 @@ import com.nphil.marquee.ui.components.ProvidePlexImages
 import com.nphil.marquee.ui.link.LinkRemoteOverlay
 import com.nphil.marquee.ui.servers.ServerChoiceScreen
 import com.nphil.marquee.ui.shell.LocalShellMetrics
-import com.nphil.marquee.ui.shell.Shell
+import com.nphil.marquee.ui.shell.ShellFrame
 import com.nphil.marquee.ui.shell.ShellMetrics
+import com.nphil.marquee.ui.shell.ShellPages
 import com.nphil.marquee.ui.signin.SignInScreen
 import com.nphil.marquee.ui.theme.ThemeChoice
 import com.nphil.marquee.ui.theme.lucent
@@ -93,7 +94,10 @@ private fun MarqueeScreens(container: AppContainer, choice: ThemeChoice, onTheme
 						LocalHeaderStyle provides choice.headerStyle,
 						LocalShowsScrollBars provides choice.showsScrollBars,
 					) {
-						AppNavigation(container) { Shell(container, choice, onTheme) }
+						AppNavigation(
+							container,
+							frame = { navigator, top, pages -> ShellFrame(container, navigator, top, pages) },
+						) { ShellPages(container, choice, onTheme) }
 					}
 				}
 			}

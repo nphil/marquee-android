@@ -33,6 +33,7 @@ internal fun ItemPoster(
 	sort: Sort? = null,
 	clock: DayClock? = null,
 	menu: TitleMenu = rememberTitleMenu(item),
+	caption: (@Composable () -> Unit)? = null,
 ) {
 	val labels = LocalPosterLabels.current
 	val reserveLine = labels.reservesLine(sort)
@@ -58,6 +59,7 @@ internal fun ItemPoster(
 			onLongClickLabel = label,
 			opens = if (onClick == null) null else item.ratingKey,
 			showsTitle = labels.showsTitle,
+			caption = caption,
 		)
 	}
 }

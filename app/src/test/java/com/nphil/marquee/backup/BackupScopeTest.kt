@@ -43,7 +43,7 @@ class BackupScopeTest {
 	fun profilesAreCountedOnceHoweverManySettingsEachHas() {
 		val keys = listOf(
 			"playback.a.quality", "playback.a.trailers", "posters.title.a", "subtitles.a.look", "home.layout.a", "library.view.a.12",
-			"playback.b.quality", "library.hidden.b", "library.chosen.b",
+			"playback.b.quality", "library.hidden.b", "library.chosen.tv.b", "marquee.discover.feedback.b",
 		)
 		val entries = keys.map { BackupEntry.of(BackupScope.SETTINGS, it, true, BackupGroup.PROFILES)!! } +
 			BackupEntry.of(BackupScope.SETTINGS, "theme.light", "x", BackupGroup.APPEARANCE)!!
@@ -69,6 +69,9 @@ class BackupScopeTest {
 				Triple(BackupScope.secretStore("mray"), "mray", """{"address":"http://mray.local:8080","token":"m"}"""),
 				Triple(BackupScope.secretStore("yattee"), "yattee", """{"address":"https://yattee.example","username":"viewer","password":"p"}"""),
 				Triple(BackupScope.SETTINGS, "marquee.yattee.enabled", false),
+				Triple(BackupScope.secretStore("nzbget"), "nzbget", """{"address":"http://nzbget.local:6789","username":"viewer","password":"n"}"""),
+				Triple(BackupScope.SETTINGS, "marquee.nzbget.enabled", true),
+				Triple(BackupScope.secretStore("mdblist"), "mdblist", "mdb-key"),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.server", "https://ntfy.example"),
 				Triple(BackupScope.secretStore("diagnostics"), "ntfy.topic", "marquee"),
 				// Sonarr's key is missing: an integration without what it needs is left out.
@@ -81,6 +84,8 @@ class BackupScopeTest {
 		assertEquals("http://mray.local:8080", found["mray"]?.address)
 		assertEquals("m", found["mray"]?.secret)
 		assertEquals(BackupIntegration("https://yattee.example", "p", mapOf("enabled" to "false", "username" to "viewer")), found["yattee"])
+		assertEquals(BackupIntegration("http://nzbget.local:6789", "n", mapOf("enabled" to "true", "username" to "viewer")), found["nzbget"])
+		assertEquals(BackupIntegration(null, "mdb-key"), found["mdblist"])
 		assertEquals(BackupIntegration("https://ntfy.example", null, mapOf("topic" to "marquee")), found["diagnostics"])
 		assertFalse("sonarr" in found)
 	}
@@ -93,6 +98,8 @@ class BackupScopeTest {
 			"speechDock" to BackupIntegration("https://speech.example"),
 			"mray" to BackupIntegration("http://mray.local:8080", "m", mapOf("enabled" to "true")),
 			"yattee" to BackupIntegration("https://yattee.example", "p", mapOf("enabled" to "true", "username" to "viewer")),
+			"nzbget" to BackupIntegration("http://nzbget.local:6789", "n", mapOf("enabled" to "true", "username" to "viewer")),
+			"mdblist" to BackupIntegration(null, "mdb-key", mapOf("enabled" to "true")),
 			"sonarr" to BackupIntegration("https://sonarr.example", null),
 		)
 		val entries = BackupScope.entriesFrom(phone)
@@ -105,6 +112,8 @@ class BackupScopeTest {
 		assertEquals(phone["speechDock"], again["speechDock"])
 		assertEquals(phone["mray"], again["mray"])
 		assertEquals(phone["yattee"], again["yattee"])
+		assertEquals(phone["nzbget"], again["nzbget"])
+		assertEquals(phone["mdblist"], again["mdblist"])
 		assertNotNull(entries.single { it.key == "marquee.seerr.pulsarr" }.bool())
 	}
 

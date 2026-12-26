@@ -174,6 +174,7 @@ fun PosterCard(
 	onLongClickLabel: String? = null,
 	opens: String? = null,
 	showsTitle: Boolean = true,
+	caption: (@Composable () -> Unit)? = null,
 ) {
 	val radius = if (width >= 96.dp) Radius.tile else Radius.control
 	val shape = RoundedCornerShape(radius)
@@ -190,7 +191,8 @@ fun PosterCard(
 			PosterBadge(unwatchedCount, watched)
 		}
 		if (progress != null) ProgressBar(progress) else Spacer(Modifier.height(3.dp))
-		if (showsTitle || reserveLine || line != null) Column(Modifier.clearAndSetSemantics { }) {
+		if (showsTitle || reserveLine || line != null || caption != null) Column(Modifier.clearAndSetSemantics { }) {
+			caption?.invoke()
 			if (showsTitle) {
 				Text(
 					title,

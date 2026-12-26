@@ -1,6 +1,7 @@
 package com.nphil.marquee.data
 
 import com.nphil.marquee.core.HomeLayout
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.TabBarBehavior
 import com.nphil.marquee.core.TabLayout
 import kotlinx.coroutines.flow.Flow
@@ -57,9 +58,9 @@ interface BrowsePreferences {
 	suspend fun setHiddenLibraries(profile: String, hidden: Set<String>)
 
 	/** The key of the library the profile last chose in Library; null until it chooses. */
-	fun libraryChoice(profile: String): Flow<String?>
+	fun libraryChoice(profile: String, kind: SeerrKind): Flow<String?>
 
-	suspend fun setLibraryChoice(profile: String, libraryKey: String)
+	suspend fun setLibraryChoice(profile: String, kind: SeerrKind, libraryKey: String)
 
 	/** One library's sort and filter as the profile left them, in the text Library encoded it as; null until it changes them. */
 	fun libraryView(profile: String, libraryKey: String): Flow<String?>

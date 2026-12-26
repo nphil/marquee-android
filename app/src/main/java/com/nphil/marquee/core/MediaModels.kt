@@ -87,6 +87,8 @@ data class PlexItem(
 	val studio: String? = null,
 	val rating: Double? = null,
 	val audienceRating: Double? = null,
+	/** [rating] and [audienceRating] under the sources that gave them; null when Plex names none. */
+	val scores: TitleScores? = null,
 	val librarySectionID: Int? = null,
 	val librarySectionTitle: String? = null,
 	val playQueueItemID: Int? = null,

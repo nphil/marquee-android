@@ -2,8 +2,10 @@ package com.nphil.marquee.browse
 
 import com.nphil.marquee.core.CoreJson
 import com.nphil.marquee.core.LibrarySection
+import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexDirectory
 import com.nphil.marquee.core.SectionQuery.Sort
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.data.BrowsePreferences
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -13,9 +15,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * What Library keeps for one profile between launches: the library it left off at, each library's sort and filter, and
- * which libraries the profile switched off in Favorite Libraries. The app keeps these in [BrowsePreferences]; tests
- * keep them in memory.
+ * What Movies or TV Shows keeps for one profile between launches: the library it left off at, each library's sort and
+ * filter, and which libraries the profile switched off in Favorite Libraries. The app keeps these in
+ * [BrowsePreferences]; tests keep them in memory.
  */
 interface LibraryMemory {
 	/** The libraries switched off, by [LibrarySection.libraryId]; follows the Settings page as it changes. */
@@ -33,12 +35,14 @@ interface LibraryMemory {
 }
 
 /** [LibraryMemory] over the app's preferences. A write runs to its end even when the screen is left meanwhile. */
-class StoredLibraryMemory(private val preferences: BrowsePreferences, private val profile: String) : LibraryMemory {
+class StoredLibraryMemory(
+	private val preferences: BrowsePreferences, private val profile: String, private val kind: SeerrKind,
+) : LibraryMemory {
 	override val hidden: Flow<Set<String>> = preferences.hiddenLibraries(profile)
 
-	override suspend fun choice(): String? = preferences.libraryChoice(profile).first()
+	override suspend fun choice(): String? = preferences.libraryChoice(profile, kind).first()
 
-	override suspend fun choose(libraryKey: String) = withContext(NonCancellable) { preferences.setLibraryChoice(profile, libraryKey) }
+	override suspend fun choose(libraryKey: String) = withContext(NonCancellable) { preferences.setLibraryChoice(profile, kind, libraryKey) }
 
 	override suspend fun view(libraryKey: String): String? = preferences.libraryView(profile, libraryKey).first()
 
@@ -47,12 +51,18 @@ class StoredLibraryMemory(private val preferences: BrowsePreferences, private va
 }
 
 /**
- * The libraries Library offers: the movie and TV libraries the profile did not switch off, or all of them when it
- * switched off every one, as the iPhone does.
+ * The libraries browsed: the movie and TV libraries the profile did not switch off, or all of them when it switched off
+ * every one, as the iPhone does.
  */
 fun browsableLibraries(sections: List<LibrarySection>, hidden: Set<String>): List<LibrarySection> {
 	val all = sections.filter { it.isBrowsable }
 	return all.filter { it.libraryId !in hidden }.ifEmpty { all }
+}
+
+/** Those of [libraries] that Movies or TV Shows lists. */
+fun librariesOf(kind: SeerrKind, libraries: List<LibrarySection>): List<LibrarySection> {
+	val type = if (kind == SeerrKind.Movie) MediaType.Movie else MediaType.Show
+	return libraries.filter { it.itemType == type }
 }
 
 private const val VIEW_VERSION = 1

@@ -63,6 +63,7 @@ import com.nphil.marquee.core.SeerrPlexLookup
 import com.nphil.marquee.playback.TrailerPlan
 import com.nphil.marquee.playback.TrailerPreview
 import com.nphil.marquee.ui.LocalNavigator
+import com.nphil.marquee.ui.Discover
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.ErrorLine
 import com.nphil.marquee.ui.components.GroupGap
@@ -83,7 +84,7 @@ private val COMPACT_POSTER = 112.dp
 
 /** A title: its facts, where it stands with Seerr, and the way to request it. */
 @Composable
-internal fun TitleScreen(container: AppContainer, route: RequestsTitle, onBack: () -> Unit) {
+internal fun TitleScreen(container: AppContainer, route: Discover, onBack: () -> Unit) {
 	val model = viewModel { TitleModel(container.seerr, container.trailers, route) }
 	val state by model.state.collectAsStateWithLifecycle()
 	var requesting by rememberSaveable { mutableStateOf(false) }

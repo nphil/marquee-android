@@ -2,7 +2,6 @@ package com.nphil.marquee.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SeerrWireTest {
@@ -15,14 +14,6 @@ class SeerrWireTest {
 
 		val without = CoreJson.decodeFromString(serializer, """{"value":{"id":1,"name":"Jordan"}}""")
 		assertNull(without.session)
-	}
-
-	@Test
-	fun aFeedKeepsItsQueryAcrossTheBridge() {
-		val feed = SeerrFeed(query = SeerrBrowseQuery(SeerrKind.Tv, genre = 18, upcoming = true, streaming = SeerrStreaming(8, "GB")))
-		val json = CoreJson.encodeToString(SeerrFeed.serializer(), feed)
-		assertTrue(json, json.contains("\"tv\""))
-		assertEquals(feed, CoreJson.decodeFromString(SeerrFeed.serializer(), json))
 	}
 
 	@Test

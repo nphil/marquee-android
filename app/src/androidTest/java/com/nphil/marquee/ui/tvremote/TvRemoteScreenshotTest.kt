@@ -100,7 +100,7 @@ class TvRemoteScreenshotTest {
 			rule.onAllNodesWithContentDescription("TV Remote").assertCountEquals(1)
 			rule.onAllNodesWithTag(RemoteEntryTags.MiniBar).assertCountEquals(0)
 			val button = rule.onNodeWithTag(Button).getUnclippedBoundsInRoot()
-			val avatar = rule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+			val avatar = rule.onNodeWithContentDescription("Your places and Settings").getUnclippedBoundsInRoot()
 			assertTrue("left of the avatar, same size", button.right <= avatar.left + 1.dp && abs((button.right - button.left).value - (avatar.right - avatar.left).value) <= 1f)
 			rule.saveWindow("tv-remote-button-phone")
 			rule.onNodeWithTag(Button).performClick()

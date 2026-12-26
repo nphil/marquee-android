@@ -75,7 +75,7 @@ class SeerrBridgeTest {
 
 		val after = core.seerrDetails(link, SeerrKind.Movie, 9101, pulsarr = false, serverId = null).value
 		assertFalse(after.canRequest)
-		assertEquals(listOf(502, 501), core.seerrRequests(link).value.map { it.id })
+		assertEquals(listOf(502, 501, 499, 498, 497, 496), core.seerrRequests(link).value.map { it.id })
 	}
 
 	@Test

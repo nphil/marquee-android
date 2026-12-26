@@ -1,11 +1,12 @@
 package com.nphil.marquee.core
 
-import com.nphil.marquee.core.Destination.Downloads
+import com.nphil.marquee.core.Destination.Discover
 import com.nphil.marquee.core.Destination.Home
-import com.nphil.marquee.core.Destination.Library
 import com.nphil.marquee.core.Destination.LiveTv
-import com.nphil.marquee.core.Destination.Requests
-import com.nphil.marquee.core.Destination.Search
+import com.nphil.marquee.core.Destination.Movies
+import com.nphil.marquee.core.Destination.MyRequests
+import com.nphil.marquee.core.Destination.Saved
+import com.nphil.marquee.core.Destination.Shows
 import com.nphil.marquee.core.Destination.Watchlist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,18 +15,21 @@ import org.junit.Test
 
 class TabLayoutTest {
 	private val all = Destination.entries.toSet()
+	private val withoutSeerr = TabLayout.available(seerrEnabled = false)
 
 	@Test
-	fun theSidebarShowsEveryTabSwitchedOnWithSearchLast() {
-		assertEquals(listOf(Home, Library, LiveTv, Watchlist, Search), TabLayout.standard.tabs(TabLayout.available(false)))
-		assertEquals(listOf(Home, Library, LiveTv, Watchlist, Requests, Search), TabLayout.standard.tabs(TabLayout.available(true)))
+	fun theSidebarShowsEveryTabAndAPhonesBarTheMainPlaces() {
+		assertEquals(listOf(Home, Movies, Shows, Discover, LiveTv, Watchlist, Saved), TabLayout.standard.tabs(all))
+		assertEquals(listOf(Home, Movies, Shows, Discover, LiveTv), TabLayout.standard.tabs(all, limit = 5))
+		// Discover offers to connect Seerr, so it is there without it.
+		assertEquals(listOf(Home, Movies, Shows, Discover, LiveTv), TabLayout.standard.tabs(withoutSeerr, limit = 5))
 	}
 
 	@Test
-	fun aPhonesBarGivesUpTheLastTabsBeforeSearchPastItsLimit() {
-		val seerr = TabLayout.available(true)
-		assertEquals(listOf(Home, Library, LiveTv, Watchlist, Search), TabLayout.standard.tabs(seerr, limit = 5))
-		assertEquals(listOf(Home, Library, Search), TabLayout.standard.tabs(seerr, limit = 3))
+	fun pastItsLimitABarGivesUpSavedAndTheWatchlistBeforeAMainPlace() {
+		val layout = TabLayout.standard.reordered(listOf(Home, Saved, Watchlist, Movies, Shows))
+		assertEquals(listOf(Home, Watchlist, Movies, Shows, Discover, LiveTv), layout.tabs(all, limit = 6))
+		assertEquals(listOf(Home, Movies, Shows), layout.tabs(all, limit = 3))
 	}
 
 	@Test
@@ -37,62 +41,45 @@ class TabLayoutTest {
 	}
 
 	@Test
-	fun homeIsAlwaysATabAndUnavailableDestinationsAreNot() {
-		val layout = TabLayout(order = listOf(Requests, Home, Library), shown = setOf(Requests, Library))
-
-		assertEquals(listOf(Home, Library), layout.tabs(all - Requests))
-		assertEquals(listOf(Requests, Home, Library), layout.tabs(all))
+	fun homeIsAlwaysATabAndAnUnavailablePlaceIsNot() {
+		val layout = TabLayout(order = listOf(MyRequests, Home, Movies), shown = setOf(MyRequests, Movies))
+		assertEquals(listOf(Home, Movies), layout.tabs(withoutSeerr))
+		assertEquals(listOf(MyRequests, Home, Movies), layout.tabs(all))
 	}
 
 	@Test
-	fun aDestinationBecomingAvailablePastALimitGivesWayBeforeSearch() {
-		val layout = TabLayout(
-			order = listOf(Home, Library, Requests, LiveTv, Watchlist),
-			shown = setOf(Library, Requests, LiveTv, Watchlist, Search),
-		)
-
-		assertEquals(listOf(Home, Library, LiveTv, Watchlist, Search), layout.tabs(all - Requests, limit = 5))
-		assertEquals(listOf(Home, Library, Requests, LiveTv, Search), layout.tabs(all, limit = 5))
-		assertEquals(listOf(Home, Library, Requests, LiveTv, Watchlist, Search), layout.tabs(all))
-	}
-
-	@Test
-	fun aSwitchChangesOnlyWithRoomAndNeverForHomeOrAnUnavailableDestination() {
-		val built = TabLayout.available(seerrEnabled = true)
-		val roomy = TabLayout(Destination.entries, setOf(Home, Library, Watchlist, Search))
-
-		assertFalse(roomy.canSwitch(Home, built, limit = 5))
-		assertTrue(roomy.canSwitch(LiveTv, built, limit = 5))
-		assertTrue(roomy.canSwitch(Requests, built, limit = 5))
-		assertFalse(roomy.canSwitch(Requests, all - Requests, limit = 5))
-		assertEquals(listOf(Home, Library, Watchlist, Requests, Search), roomy.withTab(Requests, true, built, limit = 5).tabs(built, limit = 5))
+	fun aSwitchChangesOnlyWithRoomAndNeverForHomeOrAnUnavailablePlace() {
+		val roomy = TabLayout(Destination.entries, setOf(Home, Movies, Shows, Discover))
+		assertFalse(roomy.canSwitch(Home, all, limit = 5))
+		assertFalse(roomy.canSwitch(MyRequests, withoutSeerr, limit = 5))
+		val full = roomy.withTab(Watchlist, true, all, limit = 5)
+		assertEquals(listOf(Home, Movies, Shows, Discover, Watchlist), full.tabs(all, limit = 5))
 		// Five tabs fill a phone's bar: an off one cannot come on, an on one can still go off.
-		val full = roomy.withTab(Requests, true, built, limit = 5)
 		assertFalse(full.canSwitch(LiveTv, all, limit = 5))
-		assertTrue(full.canSwitch(Library, all, limit = 5))
-		assertEquals(listOf(Home, Watchlist, Requests, Search), full.withTab(Library, false, built, limit = 5).tabs(built, limit = 5))
+		assertEquals(listOf(Home, Shows, Discover, Watchlist), full.withTab(Movies, false, all, limit = 5).tabs(all, limit = 5))
 		// The sidebar has no bar to fill.
 		assertTrue(full.canSwitch(LiveTv, all))
-		assertEquals(listOf(Home, Library, LiveTv, Watchlist, Requests, Search), full.withTab(LiveTv, true, built).tabs(built))
-	}
-
-	@Test
-	fun aReorderKeepsSearchLastAndRequestsOnlyWhenSeerrIsOn() {
-		val moved = TabLayout.standard.reordered(listOf(Search, Watchlist, Home, Library))
-
-		assertEquals(listOf(Watchlist, Home, Library), moved.order.take(3))
-		assertEquals(Search, moved.order.last())
-		assertEquals(setOf(Home, Library, LiveTv, Watchlist, Search, Downloads), TabLayout.available(seerrEnabled = false))
-		assertEquals(Requests in TabLayout.available(seerrEnabled = true), true)
 	}
 
 	@Test
 	fun aSavedLayoutReadsBackAndDropsNamesThisVersionDoesNotKnow() {
-		val layout = TabLayout.standard.reordered(listOf(Watchlist, Home, Library)).withTab(Library, false, TabLayout.available(true))
-
+		val layout = TabLayout.standard.reordered(listOf(Watchlist, Home, Movies)).withTab(Movies, false, all)
 		assertEquals(layout, TabLayout.saved(layout.savedOrder, layout.savedShown))
-		val later = TabLayout.saved(listOf("Nope", "Library"), listOf("Library", "Nope"))
-		assertEquals(Library, later.order.first())
-		assertEquals(setOf(Home, Library), later.shown)
+		val later = TabLayout.saved(listOf("Nope", "Movies"), listOf("Movies", "Nope"))
+		assertEquals(Movies, later.order.first())
+		assertEquals(setOf(Home, Movies), later.shown)
+	}
+
+	@Test
+	fun aLayoutFromBeforeMoviesAndTvShowsWerePlacesKeepsItsOrder() {
+		val untouched = TabLayout.saved(
+			listOf("Home", "Library", "LiveTv", "Watchlist", "Requests", "Downloads", "Search"),
+			listOf("Home", "Library", "LiveTv", "Watchlist", "Requests", "Search"),
+		)
+		assertEquals(listOf(Home, Movies, Shows, LiveTv, Watchlist, Discover, Saved), untouched.tabs(all))
+		// Discover was not a tab there: it takes its place after the libraries.
+		val edited = TabLayout.saved(listOf("Watchlist", "Home", "Library", "LiveTv"), listOf("Home", "Library", "Search"))
+		assertEquals(listOf(Home, Movies, Shows, Discover), edited.tabs(all, limit = 4))
+		assertFalse(Watchlist in edited.shown)
 	}
 }

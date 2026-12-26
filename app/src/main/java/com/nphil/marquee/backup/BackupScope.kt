@@ -34,6 +34,8 @@ internal object BackupScope {
 		(secretStore("homelabber") to "homelabber") to "HomeLabber",
 		(secretStore("mray") to "mray") to "M-Ray",
 		(secretStore("yattee") to "yattee") to "YouTube Trailers",
+		(secretStore("nzbget") to "nzbget") to "NZBGet",
+		(secretStore("mdblist") to "mdblist") to "MDBList",
 		(secretStore("arr_services") to "radarr") to "Radarr",
 		(secretStore("arr_services") to "sonarr") to "Sonarr",
 		(secretStore("diagnostics") to "ntfy.server") to DIAGNOSTICS_ITEM,
@@ -75,6 +77,8 @@ internal object BackupScope {
 		key.startsWith("marquee.seerr.") -> Place(BackupGroup.INTEGRATIONS, "Seerr")
 		key.startsWith("marquee.mray.") -> Place(BackupGroup.INTEGRATIONS, "M-Ray")
 		key.startsWith("marquee.yattee.") -> Place(BackupGroup.INTEGRATIONS, "YouTube Trailers")
+		key.startsWith("marquee.nzbget.") -> Place(BackupGroup.INTEGRATIONS, "NZBGet")
+		key.startsWith("marquee.mdblist.") -> Place(BackupGroup.INTEGRATIONS, "MDBList")
 		key == "cast.enabled" -> Place(BackupGroup.INTEGRATIONS, "Chromecast")
 		key == "airplay.enabled" -> Place(BackupGroup.INTEGRATIONS, "AirPlay")
 		key.startsWith("marquee.bigscreen.") -> Place(BackupGroup.BIG_SCREEN)
@@ -92,8 +96,9 @@ internal object BackupScope {
 		key.startsWith("home.layout.") -> key.removePrefix("home.layout.").takeIf { it.isNotEmpty() }
 		key.startsWith("home.rewatchDismissed.") -> key.removePrefix("home.rewatchDismissed.").takeIf { it.isNotEmpty() }
 		key.startsWith("library.hidden.") -> key.removePrefix("library.hidden.").takeIf { it.isNotEmpty() }
-		key.startsWith("library.chosen.") -> key.removePrefix("library.chosen.").takeIf { it.isNotEmpty() }
+		key.startsWith("library.chosen.") -> key.removePrefix("library.chosen.").removePrefix("movie.").removePrefix("tv.").takeIf { it.isNotEmpty() }
 		key.startsWith("library.view.") -> key.removePrefix("library.view.").substringBeforeLast('.', "").takeIf { it.isNotEmpty() }
+		key.startsWith("marquee.discover.feedback.") -> key.removePrefix("marquee.discover.feedback.").takeIf { it.isNotEmpty() }
 		else -> null
 	}
 
@@ -140,6 +145,17 @@ internal object BackupScope {
 			byKey[SETTINGS to "marquee.yattee.enabled"]?.bool()?.let { options["enabled"] = it.toString() }
 			text(secretStore("yattee"), "yattee")?.let(::parseObject)?.text("username")?.let { options["username"] = it }
 			found[Names.YATTEE] = yattee.copy(options = options)
+		}
+		text(secretStore("nzbget"), "nzbget")?.let(::parseObject)?.let { nzbget ->
+			val address = nzbget.text("address") ?: return@let
+			val options = mutableMapOf<String, String>()
+			byKey[SETTINGS to "marquee.nzbget.enabled"]?.bool()?.let { options["enabled"] = it.toString() }
+			nzbget.text("username")?.takeIf { it.isNotEmpty() }?.let { options["username"] = it }
+			found[Names.NZBGET] = BackupIntegration(address, nzbget.text("password")?.takeIf { it.isNotEmpty() }, options)
+		}
+		text(secretStore("mdblist"), "mdblist")?.let { key ->
+			val on = byKey[SETTINGS to "marquee.mdblist.enabled"]?.bool()
+			found[Names.MDBLIST] = BackupIntegration(null, key, if (on == null) emptyMap() else mapOf("enabled" to on.toString()))
 		}
 		text(secretStore("diagnostics"), "ntfy.server")?.takeIf { it.isNotBlank() }?.let { server ->
 			val topic = text(secretStore("diagnostics"), "ntfy.topic")
@@ -189,6 +205,22 @@ internal object BackupScope {
 			add(secretStore("yattee"), "yattee", link.toString())
 			yattee.options["enabled"]?.toBooleanStrictOrNull()?.let { add(SETTINGS, "marquee.yattee.enabled", it) }
 		}
+		integrations[Names.NZBGET]?.let { nzbget ->
+			val address = nzbget.address ?: return@let
+			val link = buildJsonObject {
+				put("address", address)
+				put("username", nzbget.options["username"].orEmpty())
+				put("password", nzbget.secret.orEmpty())
+			}
+			add(secretStore("nzbget"), "nzbget", link.toString())
+			// The iPhone has no switch of its own: an address there means it is in use.
+			add(SETTINGS, "marquee.nzbget.enabled", nzbget.options["enabled"]?.toBooleanStrictOrNull() ?: true)
+		}
+		integrations[Names.MDBLIST]?.let { mdblist ->
+			val key = mdblist.secret ?: return@let
+			add(secretStore("mdblist"), "mdblist", key)
+			mdblist.options["enabled"]?.toBooleanStrictOrNull()?.let { add(SETTINGS, "marquee.mdblist.enabled", it) }
+		}
 		integrations[Names.SPEECH_DOCK]?.address?.let { add(SETTINGS, "subtitles.speechDock", it) }
 		integrations[Names.DIAGNOSTICS]?.let { diagnostics ->
 			val server = diagnostics.address ?: return@let
@@ -209,6 +241,8 @@ internal object BackupScope {
 		const val HOME_LABBER = "homeLabber"
 		const val MRAY = "mray"
 		const val YATTEE = "yattee"
+		const val NZBGET = "nzbget"
+		const val MDBLIST = "mdblist"
 		const val DIAGNOSTICS = "diagnostics"
 	}
 

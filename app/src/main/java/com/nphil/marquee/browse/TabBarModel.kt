@@ -14,35 +14,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The destinations the Tab Bar page lists, Search apart: the ones the app has, whether or not Seerr is on. */
-private val listed: Set<Destination> = TabLayout.available(seerrEnabled = true) - Destination.Search
-
-/** The destinations whose switch is a movable row, in the layout's order. */
-fun TabLayout.movable(): List<Destination> = order.filter { it in listed }
-
-/**
- * This layout with the movable row at [from] put where [to] is. The destinations the page does not list keep their
- * places among the others, so Home stays a tab and Search stays last as [TabLayout.reordered] has it.
- */
+/** This layout with the row at [from] put where [to] is. */
 fun TabLayout.movedRow(from: Int, to: Int): TabLayout {
-	val rows = movable()
-	if (from !in rows.indices || to !in rows.indices || from == to) return this
-	val moved = rows.toMutableList().also { it.add(to, it.removeAt(from)) }
-	val slots = moved.iterator()
-	return reordered(order.map { if (it in listed) slots.next() else it })
+	if (from !in order.indices || to !in order.indices || from == to) return this
+	return reordered(order.toMutableList().also { it.add(to, it.removeAt(from)) })
 }
 
-/** Where [destination] opens from while it is not a tab (DESIGN §7), or what it needs while it is [available] no longer. */
+/** Where [destination] opens from while it is not a tab, or what it needs while it is [available] no longer. */
 fun tabNote(destination: Destination, available: Boolean): String {
 	if (!available) return "Needs Seerr, set up in Settings."
 	return when (destination) {
 		Destination.Home -> "Always a tab."
-		Destination.Library -> "Otherwise in Home's title menu."
-		Destination.LiveTv -> "Otherwise in the Library's title menu."
-		Destination.Watchlist -> "Otherwise a row on Home and in the Library's title menu."
-		Destination.Search -> "Otherwise a button at the top of the Library."
-		Destination.Requests -> "Otherwise the + button at the top of the Library."
-		Destination.Downloads -> "Otherwise in the Library's title menu and Settings."
+		Destination.Watchlist -> "Otherwise a row on Home and in Home's menu."
+		Destination.MyRequests -> "Otherwise on Discover."
+		Destination.Saved -> "Otherwise in Home's menu and Settings."
+		else -> "Otherwise in Home's menu."
 	}
 }
 

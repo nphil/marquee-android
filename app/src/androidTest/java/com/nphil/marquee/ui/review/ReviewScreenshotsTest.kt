@@ -1,23 +1,21 @@
 package com.nphil.marquee.ui.review
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceWindow
 import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.ui.MarqueeApp
+import com.nphil.marquee.ui.discover.FinderTags
 import com.nphil.marquee.ui.library.LibraryRailTag
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
@@ -43,11 +41,13 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	@get:Rule(order = 1)
 	val rule = createComposeRule()
 
+	private val drive by lazy { AppDrive(rule, device) }
+
 	@Test
 	fun capture() {
 		// What a returning person has set, so every case starts from the same place whatever ran before it.
 		app.prefer { profile ->
-			setLibraryChoice(profile, MoviesLibrary)
+			setLibraryChoice(profile, SeerrKind.Movie, MoviesLibrary)
 			setRecentSearches(profile, RecentSearches)
 			setSidebarExpanded(true)
 		}
@@ -79,14 +79,14 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	}
 
 	private fun library() {
-		openTab("Library")
+		drive.place("Movies")
 		// The first title in title order, which the grid always composes, and the rail that title order brings.
 		await(hasContentDescription("Big Buck Bunny", substring = true))
 		await(hasTestTag(LibraryRailTag))
 	}
 
 	private fun libraryHub() {
-		openTab("Library")
+		drive.place("Movies")
 		click(hasText("Recommended") and hasClickAction())
 		click(hasClickLabel("See all Top Rated"))
 		rule.waitUntilDoesNotExist(hasClickLabel("See all Top Rated"), LoadMillis)
@@ -95,13 +95,13 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	}
 
 	private fun watchlist() {
-		openTab("Watchlist")
+		drive.place("Watchlist")
 		// A title that is on the Watchlist and nowhere in the library.
 		await(hasContentDescription("Wing It!", substring = true))
 	}
 
 	private fun searchRecents() {
-		openTab("Search")
+		openSearch()
 		await(hasText("Recent Searches"))
 		await(hasClickLabel("Search for ${RecentSearches.first()}"))
 	}
@@ -109,7 +109,7 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	// A recent search is typed for the person, so no keyboard comes up over the page. A phone lists the results as rows
 	// that open by their title; a tablet lays them out as poster and episode cards that fill the width.
 	private fun searchResults() {
-		openTab("Search")
+		openSearch()
 		click(hasClickLabel("Search for Caminandes"))
 		for (title in listOf("Caminandes", "Llama Drama", "Gran Dillama", "Llamigos")) await(searchResult(title))
 		if (device != Device.Phone) {
@@ -123,28 +123,18 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 	private fun searchResult(title: String) =
 		if (device == Device.Phone) hasClickLabel("Open $title") else hasContentDescription(title, substring = true) and hasClickAction()
 
-	/** Settings as the Home bar's button (phone) or the sidebar's footer (tablet) opens it, then the page [row] opens. */
+	/** The page [row] of Settings opens. */
 	private fun settingsPage(row: String, anchor: SemanticsMatcher) {
-		click(hasContentDescription("Settings") and hasClickAction())
+		drive.settings()
 		click(hasText(row) and hasClickAction())
 		await(anchor)
 	}
 
-	/** The bottom bar's item on a phone, the sidebar's on a tablet: both are tabs, named by their text or description. */
-	private fun openTab(label: String) {
-		click(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and (hasText(label) or hasContentDescription(label)))
-	}
+	private fun openSearch() = drive.click(hasTestTag(FinderTags.Search))
 
-	private fun await(matcher: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(matcher, LoadMillis)
+	private fun await(matcher: SemanticsMatcher) = drive.await(matcher)
 
-	private fun click(matcher: SemanticsMatcher) {
-		await(matcher)
-		rule.onAllNodes(matcher).onFirst().performClick()
-	}
-
-	private fun hasClickLabel(label: String) = SemanticsMatcher("clicks to \"$label\"") {
-		it.config.getOrNull(SemanticsActions.OnClick)?.label == label
-	}
+	private fun click(matcher: SemanticsMatcher) = drive.click(matcher)
 
 	/**
 	 * What is shot and in which windows. [file] and [state] name it: Settings' two pages are the `settings` screen in
@@ -173,7 +163,7 @@ class ReviewScreenshotsTest(private val screen: Screen, private val device: Devi
 		/** Long enough for the emulator's first frames and the fixtures' answers. */
 		private const val LoadMillis = 20_000L
 
-		/** The fixture's Movies library, which Library opens on. */
+		/** The fixture's Movies library, which Movies opens on. */
 		private const val MoviesLibrary = "1"
 
 		private val RecentSearches = listOf("Sintel", "Caminandes", "Elephants Dream")

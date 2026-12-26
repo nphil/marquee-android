@@ -30,7 +30,7 @@ suspend fun MarqueeCore.seerrParse(address: String, apiKey: String?): SeerrParse
 	},
 )
 
-/** The Discover rows in order and the names of the sorts, decades and runtimes. Nothing is asked of Seerr. */
+/** The Discover rows in order. Nothing is asked of Seerr. */
 suspend fun MarqueeCore.seerrCatalogue(): SeerrCatalogue = call("seerr.catalogue", JsonObject(emptyMap()))
 
 suspend fun MarqueeCore.seerrVersion(link: SeerrLink): SeerrReply<String> = call("seerr.version", link.params())
@@ -45,15 +45,6 @@ suspend fun MarqueeCore.seerrServerSettings(link: SeerrLink): SeerrReply<SeerrSe
 /** One Discover shelf, by [SeerrCatalogue.Row.shelf]. */
 suspend fun MarqueeCore.seerrDiscover(link: SeerrLink, shelf: String, realFilmsOnly: Boolean): SeerrReply<List<SeerrTitle>> =
 	call("seerr.discover", link.params { put("shelf", shelf); put("realFilmsOnly", realFilmsOnly) })
-
-suspend fun MarqueeCore.seerrBrowse(link: SeerrLink, feed: SeerrFeed, page: Int, realFilmsOnly: Boolean): SeerrReply<SeerrPage> = call(
-	"seerr.browse",
-	link.params {
-		put("feed", CoreJson.encodeToJsonElement(SeerrFeed.serializer(), feed))
-		put("page", page)
-		put("realFilmsOnly", realFilmsOnly)
-	},
-)
 
 suspend fun MarqueeCore.seerrGenres(link: SeerrLink, kind: SeerrKind): SeerrReply<List<SeerrGenre>> =
 	call("seerr.genres", link.params { put("kind", kind.wire) })

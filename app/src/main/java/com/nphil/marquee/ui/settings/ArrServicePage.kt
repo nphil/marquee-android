@@ -86,10 +86,10 @@ internal fun ArrServicePage(kind: ArrKind, contentPadding: PaddingValues) {
 		item(key = "instructions") {
 			val inset = Modifier.padding(top = Space.s2, bottom = Space.s4)
 			if (fieldProblem != null) {
-				ErrorLine(addressProblem(fieldProblem), inset.padding(horizontal = Space.s4))
+				ErrorLine(serviceAddressProblem(fieldProblem), inset.padding(horizontal = Space.s4))
 			} else {
 				SettingsFootnote(
-					"Marquee removes a deleted ${kind.noun} from ${kind.title}, with its files, and keeps it from being added again. " +
+					"Shows how far a ${kind.noun} on its way is. Deleting a ${kind.noun} also removes it from ${kind.title}, with its files, and keeps it from being added again. " +
 						"Copy the key from ${kind.title} › Settings › General › Security.",
 					inset,
 				)
@@ -244,7 +244,8 @@ private class ArrServiceEditor(private val kind: ArrKind, private val container:
 
 private val ArrKind.noun get() = if (this == ArrKind.Radarr) "movie" else "show"
 
-private fun addressProblem(problem: String): String = when (problem) {
+/** What Core found wrong with the address of a service at home. */
+internal fun serviceAddressProblem(problem: String): String = when (problem) {
 	"scheme" -> "The address must start with https:// or http://."
 	"plaintext" -> "Use https:// for addresses outside your home network."
 	"key" -> "That is not a valid API key."

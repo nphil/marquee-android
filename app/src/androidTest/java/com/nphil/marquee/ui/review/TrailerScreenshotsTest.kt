@@ -7,23 +7,17 @@ import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.core.view.descendants
 import androidx.test.platform.app.InstrumentationRegistry
-import com.nphil.marquee.core.Destination
 import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.core.YatteeLink
 import com.nphil.marquee.fakeplex.router.FakeReply
@@ -31,9 +25,11 @@ import com.nphil.marquee.playback.Clips
 import com.nphil.marquee.playback.LocalPlaybackHttp
 import com.nphil.marquee.playback.SystemAnimations
 import com.nphil.marquee.playback.TrailerAutoplay
+import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceWindow
 import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveScreenshot
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -52,7 +48,7 @@ import org.junit.runners.Parameterized
 
 /**
  * Online trailers on the pages of titles to request, and their settings page, on the emulator in both windows and both
- * appearances. Plex has a trailer for Wing It! and none for Spring; the video is [Clips.Scope], served by the host the
+ * appearances. Plex has a trailer for Wing It! and none for The Velvet Vault; the video is [Clips.Scope], served by the host the
  * fixture names. The pictures are `trailer-<device>-<appearance>[-state].png`.
  */
 @RunWith(Parameterized::class)
@@ -66,6 +62,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 	@get:Rule(order = 2)
 	val rule = createAndroidComposeRule<ComponentActivity>()
 
+	private val drive by lazy { AppDrive(rule, device) }
 	private val name = "trailer-$device-${mode.name.lowercase()}"
 
 	@Before
@@ -74,7 +71,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		app.fake.stand = { request -> if (request.host == "trailers.example") FakeReply(200, clip, "video/mp4") else null }
 		app.prefer {
 			setSidebarExpanded(true)
-			setTabLayout(TabLayout(Destination.entries, setOf(Destination.Home, Destination.Library, Destination.Requests, Destination.Search)))
+			setTabLayout(TabLayout.standard)
 		}
 		app.container.trailers.muteChoice = null
 		runBlocking {
@@ -101,7 +98,9 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 	fun aTitleToRequestPlaysPlexsTrailer() {
 		show()
 		openDiscover()
-		click(hasContentDescription("Wing It!", substring = true) and hasClickAction())
+		val wing = hasContentDescription("Wing It!", substring = true) and hasClickAction()
+		drive.reveal(wing)
+		click(wing)
 		await(hasContentDescription(Mute))
 		rule.saveWindow(name)
 
@@ -121,9 +120,11 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		await(hasContentDescription(Unmute))
 
 		click(hasContentDescription("Back") and hasClickAction())
-		click(hasContentDescription("Spring", substring = true) and hasClickAction())
-		await(hasText("A shepherd and her dog", substring = true))
-		rule.waitUntil("Plex asked about Spring", LoadMillis) { app.fake.requests.any { "matches" in it && "9102" in it } }
+		val vault = hasContentDescription("The Velvet Vault", substring = true) and hasClickAction()
+		drive.reveal(vault)
+		click(vault)
+		await(hasText("Three upholsterers discover", substring = true))
+		rule.waitUntil("Plex asked about The Velvet Vault", LoadMillis) { app.fake.requests.any { "matches" in it && "9130" in it } }
 		app.art.awaitSettled(rule)
 		rule.mainClock.advanceTimeBy(TrailerAutoplay.dwell.inWholeMilliseconds * 2)
 		rule.waitForIdle()
@@ -138,12 +139,7 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 			app.container.yattee.turn(true)
 		}
 		show()
-		click(hasContentDescription("Settings") and hasClickAction())
-		val row = hasText("YouTube Trailers") and hasClickAction()
-		await(hasText("Account"))
-		val lists = rule.onAllNodes(hasScrollToNodeAction())
-		repeat(lists.fetchSemanticsNodes().size) { runCatching { lists[it].performScrollToNode(row) } }
-		click(row)
+		drive.settingsPage("YouTube Trailers")
 		await(hasText("Connected"))
 		rule.saveWindow("$name-settings")
 	}
@@ -162,19 +158,13 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 	}
 
-	private fun openDiscover() = click(
-		SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and (hasText("Discover") or hasContentDescription("Discover")),
-	)
+	private fun openDiscover() = drive.place("Discover")
 
 	private fun await(matcher: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(matcher, LoadMillis)
 
 	private fun click(matcher: SemanticsMatcher) {
 		await(matcher)
 		rule.onAllNodes(matcher).onFirst().performClick()
-	}
-
-	private fun hasClickLabel(label: String) = SemanticsMatcher("click label is '$label'") {
-		it.config.getOrNull(SemanticsActions.OnClick)?.label == label
 	}
 
 	private val automation get() = InstrumentationRegistry.getInstrumentation().uiAutomation

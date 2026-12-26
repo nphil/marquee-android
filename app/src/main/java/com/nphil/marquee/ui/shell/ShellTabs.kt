@@ -41,7 +41,7 @@ internal sealed interface PlaceRoute {
 	/** It is a place: show it over the page. */
 	data class Open(val destination: Destination) : PlaceRoute
 
-	/** It is not available (Requests while Seerr is off): nothing to open. */
+	/** It is not available (My requests while Seerr is off): nothing to open. */
 	data object Ignore : PlaceRoute
 }
 
@@ -51,16 +51,22 @@ internal fun routePlace(destination: Destination, tabs: List<Destination>, avail
 	else -> PlaceRoute.Ignore
 }
 
-/** Home's title menu: every place that is not a tab, and only while Library is not a tab either (DESIGN §7). */
-internal fun homeMenu(places: Places): List<Destination> = if (Destination.Library in places.others) places.others else emptyList()
+/**
+ * What Home's title opens on a tablet: the places that are not in its sidebar. My requests is not among them, since
+ * Discover's first shelf opens it.
+ */
+internal fun titlePlaces(others: List<Destination>): List<Destination> = others - Destination.MyRequests
 
 /** The icon of a tab: the filled one while [selected], for the destinations that have one. */
-internal fun Destination.tabIcon(selected: Boolean): Int = when (this) {
-	Destination.Home -> if (selected) R.drawable.ic_home_filled else R.drawable.ic_home
-	Destination.Library -> if (selected) R.drawable.ic_video_library_filled else R.drawable.ic_video_library
-	Destination.Watchlist -> if (selected) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark
-	Destination.Requests -> R.drawable.ic_playlist_add
-	else -> icon
+internal fun Destination.tabIcon(selected: Boolean): Int = if (!selected) icon else when (this) {
+	Destination.Home -> R.drawable.ic_home_filled
+	Destination.Movies -> R.drawable.ic_movie_filled
+	Destination.Shows -> R.drawable.ic_tv_filled
+	Destination.Discover -> R.drawable.ic_explore_filled
+	Destination.LiveTv -> R.drawable.ic_live_tv_filled
+	Destination.Watchlist -> R.drawable.ic_bookmark_filled
+	Destination.MyRequests -> icon
+	Destination.Saved -> R.drawable.ic_mobile_arrow_down_filled
 }
 
 /** How far the bar is hidden (0 shown, [limit] gone) after a page scrolled by [consumedY]; negative is the page moving down. */

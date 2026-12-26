@@ -27,8 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,7 +53,7 @@ internal fun SettingsFieldRow(
 	value: String,
 	hint: String,
 	onChange: (String) -> Unit,
-	onFocus: (Boolean) -> Unit,
+	onFocus: (Boolean) -> Unit = {},
 	keyboardType: KeyboardType = KeyboardType.Text,
 	imeAction: ImeAction = ImeAction.Next,
 	secret: Boolean = false,
@@ -103,7 +107,11 @@ internal fun SettingsFieldRow(
 
 @Composable
 internal fun SettingsSwitchRow(index: Int, count: Int, label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-	GroupRow(index, count, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+	val state = Modifier.semantics {
+		toggleableState = ToggleableState(checked)
+		role = Role.Switch
+	}
+	GroupRow(index, count, modifier = state, onClick = if (enabled) ({ onChange(!checked) }) else null) {
 		Text(
 			label,
 			style = MaterialTheme.typography.titleMedium,

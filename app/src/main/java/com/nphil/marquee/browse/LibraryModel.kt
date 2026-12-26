@@ -17,6 +17,7 @@ import com.nphil.marquee.core.PlexHub
 import com.nphil.marquee.core.PlexItem
 import com.nphil.marquee.core.SectionQuery
 import com.nphil.marquee.core.SectionQuery.Sort
+import com.nphil.marquee.core.SeerrKind
 import com.nphil.marquee.core.libraryCollections
 import com.nphil.marquee.core.libraryGenres
 import com.nphil.marquee.core.libraryLetters
@@ -359,11 +360,12 @@ class SectionBrowser(
 	}
 }
 
-/** The Library: the libraries the profile favors, and the browsing of the one chosen. */
+/** Movies or TV Shows: the libraries of its [kind] the profile favors, and the browsing of the one chosen. */
 class LibraryModel(
 	private val source: LibrarySource,
 	private val changes: StateFlow<Changes>,
 	private val memory: LibraryMemory,
+	private val kind: SeerrKind,
 	private val scope: CoroutineScope,
 ) {
 	/** What the profile chose last, once read, so the first library never opens only to give way to it. */
@@ -378,7 +380,8 @@ class LibraryModel(
 
 	/** The libraries the title menu offers; null until the server's list and the profile's favorites are both in. */
 	val libraries: StateFlow<List<LibrarySection>?> = combine(loader.state, memory.hidden) { remote, hidden ->
-		remote.value?.let { browsableLibraries(it, hidden) }
+		// With every library of the kind switched off the place would be empty, so it shows them all.
+		remote.value?.let { all -> librariesOf(kind, browsableLibraries(all, hidden)).ifEmpty { librariesOf(kind, all) } }
 	}.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
 	/** The library shown: the one chosen while it is still offered, else the first. */
@@ -424,7 +427,7 @@ class LibraryModel(
 	}
 }
 
-/** Holds a [LibraryModel] for the Library destination, so the chosen library and its loads outlive a rotation. */
-class LibraryViewModel(env: BrowseEnvironment, profile: String) : ViewModel() {
-	val model = LibraryModel(ServerLibrary(env.source), env.changes.state, StoredLibraryMemory(env.preferences, profile), viewModelScope)
+/** Holds a [LibraryModel] for Movies or TV Shows, so the chosen library and its loads outlive a rotation. */
+class LibraryViewModel(env: BrowseEnvironment, profile: String, kind: SeerrKind) : ViewModel() {
+	val model = LibraryModel(ServerLibrary(env.source), env.changes.state, StoredLibraryMemory(env.preferences, profile, kind), kind, viewModelScope)
 }

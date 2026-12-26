@@ -232,20 +232,6 @@ private val LabelSlide = 8.dp
 private const val BrandName = "Marquee"
 private const val SettingsLabel = "Settings"
 
-@Composable
-internal fun CompactSettingsButton(profile: PlexHomeUser?, onClick: () -> Unit) {
-	Box(
-		Modifier
-			.size(Size.target)
-			.clip(CircleShape)
-			.clickable(role = Role.Button, onClick = onClick)
-			.semantics { contentDescription = SettingsLabel },
-		contentAlignment = Alignment.Center,
-	) {
-		SettingsAvatar(profile)
-	}
-}
-
 /**
  * The Settings row and, beside it, the TV remote's button. A sidebar wide enough to hold both puts the button at the
  * row's end; a narrower one stacks it directly above the avatar, on the same line. It follows the width as it moves.
@@ -274,7 +260,7 @@ private fun ProfileFoot(
 private val InlineMin = 204.dp
 
 @Composable
-private fun SettingsAvatar(profile: PlexHomeUser?) {
+internal fun SettingsAvatar(profile: PlexHomeUser?) {
 	Avatar(profile, size = Space.s7, modifier = Modifier.clearAndSetSemantics { })
 }
 

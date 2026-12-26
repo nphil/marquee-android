@@ -18,20 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,14 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,9 +49,12 @@ import com.nphil.marquee.browse.BrowsePlace
 import com.nphil.marquee.browse.SearchModel
 import com.nphil.marquee.browse.SearchScope
 import com.nphil.marquee.browse.SearchUi
+import com.nphil.marquee.container
 import com.nphil.marquee.core.MediaType
 import com.nphil.marquee.core.PlexHub
 import com.nphil.marquee.core.PlexItem
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.SeerrTitle
 import com.nphil.marquee.core.kindLine
 import com.nphil.marquee.core.posterPath
 import com.nphil.marquee.core.progress
@@ -71,13 +65,14 @@ import com.nphil.marquee.ui.browse.TitleMenuBox
 import com.nphil.marquee.ui.browse.rememberTitleMenu
 import com.nphil.marquee.ui.browse.PosterGridMetrics
 import com.nphil.marquee.ui.browse.RowsSkeleton
-import com.nphil.marquee.ui.components.BackArrow
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.EpisodeCard
 import com.nphil.marquee.ui.components.PlexArt
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.components.SectionHeader
 import com.nphil.marquee.ui.components.TextAction
+import com.nphil.marquee.ui.discover.DiscoverPoster
+import com.nphil.marquee.ui.requests.TmdbArt
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Size
 import com.nphil.marquee.ui.theme.Space
@@ -86,48 +81,47 @@ import com.nphil.marquee.ui.components.BrowseScaffold
 import com.nphil.marquee.ui.theme.lucent
 
 /**
- * Search (DESIGN §8.2): a field, the kinds of title to cover, then the server's groups for what is typed. With nothing
- * typed it lists the profile's recent searches, which a submitted search or an opened result adds to.
- * A recent search swipes away. [onBack] shows a back arrow when the page was opened from a menu rather than as a tab.
+ * Search (DESIGN §8.2), in the place of the page it was opened on: the kinds of title to cover, then the server's groups
+ * for what is typed and, with Seerr, the titles that can be downloaded. [kind] keeps it to the movies or the TV shows of
+ * their own page. With nothing typed it lists the profile's recent searches, which a submitted search or an opened result
+ * adds to. A recent search swipes away.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
-	val model: SearchModel = viewModel(key = "search:${place.key}") { SearchModel(env, place) }
+fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, onBack: () -> Unit, modifier: Modifier = Modifier, kind: SeerrKind? = null) {
+	val container = LocalContext.current.container
+	val model: SearchModel = viewModel(key = "search:${place.key}:$kind") {
+		SearchModel(env, place, kind) { text, each -> if (container.seerr.enabled.value) container.discover.moreMatching(text, each, page = 1).titles else emptyList() }
+	}
 	val ui by model.ui.collectAsStateWithLifecycle()
 	val navigator = LocalNavigator.current
-	val focus = LocalFocusManager.current
 	BrowseScaffold(
 		modifier = modifier,
 		topBar = {
-			TopAppBar(
-				title = { Text("Search") },
-				navigationIcon = { if (onBack != null) BackArrow(onBack) },
-				colors = TopAppBarDefaults.topAppBarColors(containerColor = lucent.canvas, scrolledContainerColor = lucent.canvas),
+			SearchTopBar(
+				text = ui.query,
+				placeholder = when (kind) {
+					null -> "Movies, shows and episodes"
+					SeerrKind.Movie -> "Movies"
+					SeerrKind.Tv -> "TV shows"
+				},
+				onText = model::type,
+				onBack = onBack,
+				onSubmit = { model.keep(ui.query) },
 			)
 		},
 	) { padding ->
 		Column(Modifier.padding(padding).fillMaxSize()) {
-			SearchField(
-				text = ui.query,
-				onText = model::type,
-				onSubmit = {
-					model.keep(ui.query)
-					focus.clearFocus()
-				},
-				modifier = Modifier.fillMaxWidth().padding(horizontal = Space.inset),
-			)
-			ScopeChips(ui.scope, model::choose)
+			if (kind == null) ScopeChips(ui.scope, model::choose)
 			val query = ui.query.trim()
 			val results = ui.results
 			when {
 				query.isEmpty() -> Recents(ui.recents, onPick = model::type, onForget = model::forget, onClear = model::clearRecents)
-				results.value == null && results.failure != null -> Centered {
+				results.value == null && results.failure != null && ui.more.isEmpty() -> Centered {
 					EmptyState(R.drawable.ic_search, "Couldn't search", "Check the connection and try again.") {
 						RetryButton("Try again", model::retry)
 					}
 				}
-				results.value == null -> RowsSkeleton(Modifier.padding(top = Space.s3))
+				results.value == null && results.failure == null -> RowsSkeleton(Modifier.padding(top = Space.s3))
 				else -> Results(ui) { item ->
 					model.keep(ui.query)
 					navigator?.openItem(item.ratingKey)
@@ -140,34 +134,6 @@ fun SearchScreen(env: BrowseEnvironment, place: BrowsePlace, modifier: Modifier 
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
 	Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
-}
-
-@Composable
-private fun SearchField(text: String, onText: (String) -> Unit, onSubmit: () -> Unit, modifier: Modifier = Modifier) {
-	TextField(
-		value = text,
-		onValueChange = onText,
-		modifier = modifier,
-		placeholder = { Text("Movies, shows and episodes") },
-		leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-		trailingIcon = {
-			if (text.isNotEmpty()) {
-				IconButton(onClick = { onText("") }) {
-					Icon(painterResource(R.drawable.ic_close), contentDescription = "Clear search")
-				}
-			}
-		},
-		singleLine = true,
-		shape = RoundedCornerShape(Radius.control),
-		colors = TextFieldDefaults.colors(
-			focusedContainerColor = lucent.sheet,
-			unfocusedContainerColor = lucent.sheet,
-			focusedIndicatorColor = Color.Transparent,
-			unfocusedIndicatorColor = Color.Transparent,
-		),
-		keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-		keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-	)
 }
 
 @Composable
@@ -239,15 +205,16 @@ private fun RecentRow(search: String, onPick: () -> Unit, onForget: () -> Unit, 
 @Composable
 private fun Results(ui: SearchUi, onOpen: (PlexItem) -> Unit) {
 	val groups = ui.groups
-	if (groups.isEmpty()) {
+	val more = remember(ui.toDownload, ui.scope) { ui.more }
+	if (groups.isEmpty() && more.isEmpty()) {
 		Centered { EmptyState(R.drawable.ic_search, "No results for “${ui.query.trim()}”", "Check the spelling or try a different search.") }
 		return
 	}
 	BoxWithConstraints(Modifier.fillMaxSize()) {
 		if (maxWidth < WideResultsMin) {
-			ResultList(groups, onOpen)
+			ResultList(groups, more, onOpen)
 		} else {
-			ResultGrids(groups, maxWidth - Space.inset * 2, onOpen)
+			ResultGrids(groups, more, maxWidth - Space.inset * 2, onOpen)
 		}
 	}
 }
@@ -259,7 +226,7 @@ private val WideResultsMin = 600.dp
 private val EpisodeCardMin = 280.dp
 
 @Composable
-private fun ResultList(groups: List<PlexHub>, onOpen: (PlexItem) -> Unit) {
+private fun ResultList(groups: List<PlexHub>, more: List<SeerrTitle>, onOpen: (PlexItem) -> Unit) {
 	BrowseList(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.s6)) {
 		groups.forEachIndexed { index, hub ->
 			item(key = "hub:$index") {
@@ -272,6 +239,17 @@ private fun ResultList(groups: List<PlexHub>, onOpen: (PlexItem) -> Unit) {
 			}
 			items(hub.items, key = { "$index/${it.ratingKey}" }) { item -> ResultRow(item) { onOpen(item) } }
 		}
+		if (more.isNotEmpty()) {
+			item(key = "more") {
+				Text(
+					MORE,
+					style = MaterialTheme.typography.titleMedium,
+					color = lucent.ink,
+					modifier = Modifier.padding(horizontal = Space.inset, vertical = Space.s2),
+				)
+			}
+			items(more, key = { "more/${it.id}" }) { title -> MoreRow(title) }
+		}
 	}
 }
 
@@ -282,16 +260,19 @@ private sealed interface ResultEntry {
 	data class Header(override val key: String, val title: String) : ResultEntry
 	data class Posters(override val key: String, val items: List<PlexItem>) : ResultEntry
 	data class Episodes(override val key: String, val items: List<PlexItem>) : ResultEntry
+	data class More(override val key: String, val titles: List<SeerrTitle>) : ResultEntry
 }
 
 /** The groups as header and grid-row entries: titles as posters, episodes as cards, each in as many columns as fit. */
-private fun resultEntries(groups: List<PlexHub>, posterColumns: Int, episodeColumns: Int): List<ResultEntry> = buildList {
+private fun resultEntries(groups: List<PlexHub>, more: List<SeerrTitle>, posterColumns: Int, episodeColumns: Int): List<ResultEntry> = buildList {
 	groups.forEachIndexed { index, hub ->
 		add(ResultEntry.Header("hub:$index", hub.title))
 		val (episodes, titles) = hub.items.partition { it.type == MediaType.Episode }
 		titles.chunked(posterColumns).forEach { row -> add(ResultEntry.Posters("p:$index/${row.first().ratingKey}", row)) }
 		episodes.chunked(episodeColumns).forEach { row -> add(ResultEntry.Episodes("e:$index/${row.first().ratingKey}", row)) }
 	}
+	if (more.isNotEmpty()) add(ResultEntry.Header("more", MORE))
+	more.chunked(posterColumns).forEach { row -> add(ResultEntry.More("m:${row.first().id}", row)) }
 }
 
 /**
@@ -299,11 +280,11 @@ private fun resultEntries(groups: List<PlexHub>, posterColumns: Int, episodeColu
  * [width], under headers that span it. Rows of a grid are the list's items, so only the rows on screen are composed.
  */
 @Composable
-private fun ResultGrids(groups: List<PlexHub>, width: Dp, onOpen: (PlexItem) -> Unit) {
+private fun ResultGrids(groups: List<PlexHub>, more: List<SeerrTitle>, width: Dp, onOpen: (PlexItem) -> Unit) {
 	val fontScale = LocalDensity.current.fontScale
 	val posters = PosterGridMetrics.of(width, fontScale)
 	val cards = PosterGridMetrics.of(width, fontScale, minCell = EpisodeCardMin)
-	val entries = remember(groups, posters.columns, cards.columns) { resultEntries(groups, posters.columns, cards.columns) }
+	val entries = remember(groups, more, posters.columns, cards.columns) { resultEntries(groups, more, posters.columns, cards.columns) }
 	BrowseList(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = Space.s1, bottom = Space.s7)) {
 		items(entries, key = { it.key }, contentType = { it::class }) { entry ->
 			when (entry) {
@@ -312,6 +293,9 @@ private fun ResultGrids(groups: List<PlexHub>, width: Dp, onOpen: (PlexItem) -> 
 					for (item in entry.items) {
 						ItemPoster(item, posters.cellWidth, onClick = { onOpen(item) })
 					}
+				}
+				is ResultEntry.More -> GridRow(posters.gutter) {
+					for (title in entry.titles) DiscoverPoster(title, posters.cellWidth)
 				}
 				is ResultEntry.Episodes -> GridRow(cards.gutter) {
 					for (item in entry.items) {
@@ -361,5 +345,31 @@ private fun ResultRow(item: PlexItem, onClick: () -> Unit) {
 			Text(item.kindLine, style = MaterialTheme.typography.bodySmall, color = lucent.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
 		}
 	}
+	}
+}
+
+private const val MORE = "More to download"
+
+/** A title to download among the results of a phone. */
+@Composable
+private fun MoreRow(title: SeerrTitle) {
+	val navigator = LocalNavigator.current
+	Row(
+		Modifier.fillMaxWidth()
+			.clickable(onClickLabel = "Open ${title.name}") { navigator?.openDiscover(title.kind, title.tmdbId, title.name, title.year) }
+			.padding(horizontal = Space.inset, vertical = Space.s2),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		TmdbArt(title.posterPath, 56.dp, 84.dp, Modifier.clip(RoundedCornerShape(Radius.control)))
+		Column(Modifier.weight(1f).padding(start = Space.s3)) {
+			Text(title.name, style = MaterialTheme.typography.titleMedium, color = lucent.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+			Text(
+				listOfNotNull(if (title.kind == SeerrKind.Movie) "Movie" else "TV show", title.year?.toString(), title.badge?.title).joinToString(" · "),
+				style = MaterialTheme.typography.bodySmall,
+				color = lucent.ink2,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
 	}
 }

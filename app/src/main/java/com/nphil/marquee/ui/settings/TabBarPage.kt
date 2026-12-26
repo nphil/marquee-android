@@ -40,7 +40,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nphil.marquee.R
 import com.nphil.marquee.browse.TabBarModel
 import com.nphil.marquee.browse.TabBarUi
-import com.nphil.marquee.browse.movable
 import com.nphil.marquee.browse.tabNote
 import com.nphil.marquee.container
 import com.nphil.marquee.core.Destination
@@ -80,7 +79,7 @@ fun TabBarPage(contentPadding: PaddingValues) {
 		Box(Modifier.fillMaxSize())
 		return
 	}
-	val rows = current.layout.movable()
+	val rows = current.layout.order
 	val scroll = rememberScrollState()
 	val reorder = rememberReorderState(scroll, RowHeight, rows.size, model::move)
 	Column(
@@ -104,7 +103,6 @@ fun TabBarPage(contentPadding: PaddingValues) {
 				onMove = model::move,
 			)
 		}
-		TabRow(Destination.Search, current, limit, index = null, count = rows.size, reorder = reorder, onTab = { model.setTab(Destination.Search, it, limit) })
 		SettingsFootnote(tabsNote(limit), Modifier.padding(top = Space.s2))
 
 		Heading("Tab Bar While Scrolling")
@@ -138,57 +136,47 @@ private val TabBarBehavior.label: String
 	}
 
 private fun tabsNote(limit: Int): String {
-	val fixed = "Home stays a tab and Search stays last."
+	val fixed = "Home stays a tab."
 	if (limit == TabLayout.NO_LIMIT) return "In this order, all of them in the sidebar. $fixed"
 	return "In this order, up to $limit in the bar at this width. A tablet's sidebar shows them all. $fixed"
 }
 
-/**
- * One destination's switch. A movable one ([index] set) has a drag handle and Move Up and Move Down actions; Search
- * ([index] null) stays below them, last.
- */
+/** One destination: a handle to drag it by, with Move Up and Move Down as actions, and its switch. */
 @Composable
 private fun TabRow(
 	destination: Destination,
 	ui: TabBarUi,
 	limit: Int,
-	index: Int?,
+	index: Int,
 	count: Int,
 	reorder: ReorderState,
 	onTab: (Boolean) -> Unit,
-	onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
+	onMove: (from: Int, to: Int) -> Unit,
 ) {
 	val available = destination in ui.available
-	val held = index != null && reorder.from == index
+	val held = reorder.from == index
+	val last = index == count - 1
 	val top = if (index == 0) Radius.card else 0.dp
-	val bottom = if (index == null) Radius.card else 0.dp
+	val bottom = if (last) Radius.card else 0.dp
 	val shape = if (held) RoundedCornerShape(Radius.card) else RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 	val edge = lucent.edge
-	var modifier = Modifier.fillMaxWidth().height(RowHeight)
-	if (index != null) modifier = modifier.reorderRow(reorder, index)
 	Row(
-		modifier
+		Modifier.fillMaxWidth().height(RowHeight).reorderRow(reorder, index)
 			.background(lucent.sheet, shape)
 			.drawBehind {
-				// A hairline between rows, inset past the handle; the last row ends the card.
-				if (index != null && !held) drawLine(edge, Offset(Size.target.toPx(), size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx())
+				// A hairline between rows, inset past the handle.
+				if (!last && !held) drawLine(edge, Offset(Size.target.toPx(), size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx())
 			}
 			.semantics {
-				if (index != null) {
-					customActions = listOfNotNull(
-						if (index > 0) CustomAccessibilityAction("Move Up") { onMove(index, index - 1); true } else null,
-						if (index < count - 1) CustomAccessibilityAction("Move Down") { onMove(index, index + 1); true } else null,
-					)
-				}
+				customActions = listOfNotNull(
+					if (index > 0) CustomAccessibilityAction("Move Up") { onMove(index, index - 1); true } else null,
+					if (!last) CustomAccessibilityAction("Move Down") { onMove(index, index + 1); true } else null,
+				)
 			},
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		if (index != null) {
-			Box(Modifier.padding(start = Space.s2).size(Size.target).reorderHandle(reorder, index), contentAlignment = Alignment.Center) {
-				Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Reorder ${destination.title}", tint = lucent.ink3)
-			}
-		} else {
-			Spacer(Modifier.size(Size.target + Space.s2))
+		Box(Modifier.padding(start = Space.s2).size(Size.target).reorderHandle(reorder, index), contentAlignment = Alignment.Center) {
+			Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Reorder ${destination.title}", tint = lucent.ink3)
 		}
 		Icon(painterResource(destination.icon), contentDescription = null, tint = lucent.accentText, modifier = Modifier.padding(start = Space.s2).size(24.dp))
 		Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {

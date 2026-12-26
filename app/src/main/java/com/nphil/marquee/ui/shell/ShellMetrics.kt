@@ -17,7 +17,7 @@ class ShellMetrics {
 
 	/**
 	 * The sidebar's width in px from the window's start edge, its start inset included. It is live while the sidebar is
-	 * dragged or animates, and 0 while there is no sidebar: on a phone, or while a page covers the tabs.
+	 * dragged or animates, and 0 while there is no sidebar: on a phone, or under a trailer.
 	 */
 	val sidebarWidth: Float get() = sidebar?.widthPx ?: 0f
 

@@ -83,7 +83,7 @@ class SidebarScreenshotTest {
 
 	private var sizing = SidebarSize(expanded = false, open = OPEN_DP)
 	private var resized: Pair<Boolean, Float>? = null
-	private val selected = mutableStateOf("library")
+	private val selected = mutableStateOf("movies")
 	private val profile = mutableStateOf(
 		PlexHomeUser(1, "jordan", "Jordan", isAdmin = true, isProtected = false, isRestricted = false, isGuest = false),
 	)
@@ -191,11 +191,11 @@ class SidebarScreenshotTest {
 				.assertWidthIsAtLeast(Size.target)
 				.assertHeightIsAtLeast(Size.target)
 		}
-		item("library").assertIsSelected()
+		item("movies").assertIsSelected()
 		item("watchlist").assertIsNotSelected().performClick()
 		assertEquals("watchlist", selected.value)
 		item("watchlist").assertIsSelected()
-		item("library").assertIsNotSelected()
+		item("movies").assertIsNotSelected()
 
 		item(SETTINGS_KEY).assertSettingsTarget(Role.Tab).performClick()
 		assertEquals(SETTINGS_KEY, selected.value)
@@ -213,20 +213,6 @@ class SidebarScreenshotTest {
 		brand().performClick()
 		settings.assertSettingsTarget(Role.Tab).performClick()
 		settings.assertIsSelected()
-	}
-
-	@Test
-	fun compactSettingsStillOpensSettings() {
-		val (resolved, typography) = resolveTheme(LucentTheme.DEFAULT_DARK, ThemeMode.Dark)
-		var clicked = false
-		rule.setContent {
-			MarqueeTheme(resolved, typography) {
-				CompactSettingsButton(profile.value) { clicked = true }
-			}
-		}
-
-		rule.onNodeWithContentDescription("Settings").assertSettingsTarget(Role.Button).performClick()
-		rule.runOnIdle { assertTrue(clicked) }
 	}
 
 	@Test
@@ -331,7 +317,7 @@ class SidebarScreenshotTest {
 		val MarkBox = 96.dp
 
 		val destinations = listOf(
-			SidebarDestination("library", "Library", R.drawable.ic_video_library, R.drawable.ic_video_library_filled),
+			SidebarDestination("movies", "Movies", R.drawable.ic_movie, R.drawable.ic_movie_filled),
 			SidebarDestination("watchlist", "Watchlist", R.drawable.ic_bookmark, R.drawable.ic_bookmark_filled),
 			SidebarDestination("live", "Live TV", R.drawable.ic_tv, R.drawable.ic_tv),
 			SidebarDestination("profiles", "Profiles", R.drawable.ic_account_circle, R.drawable.ic_account_circle),

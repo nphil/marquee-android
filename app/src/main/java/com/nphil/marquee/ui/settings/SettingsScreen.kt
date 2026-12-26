@@ -46,6 +46,7 @@ import com.nphil.marquee.ui.components.BrowseScaffold
 import com.nphil.marquee.ui.components.GroupGap
 import com.nphil.marquee.ui.components.GroupRow
 import com.nphil.marquee.ui.components.IconBadge
+import com.nphil.marquee.ui.components.deviceWord
 import com.nphil.marquee.ui.components.plusInset
 import com.nphil.marquee.ui.diagnostics.DiagnosticLogsPage
 import com.nphil.marquee.ui.downloads.DownloadSettingsPage
@@ -70,11 +71,13 @@ enum class SettingsPage(val title: String) {
 	FavoriteLibraries("Favorite Libraries"),
 	UnderPosters("Under Posters"),
 	VideoPlayback("Video & Playback"),
-	Downloads("Downloads"),
+	Downloads("Saved"),
 	Seerr("Seerr"),
 	Bazarr("Bazarr"),
 	Radarr("Radarr"),
 	Sonarr("Sonarr"),
+	NzbGet("NZBGet"),
+	MdbList("MDBList"),
 	SpeechDock("SpeechDock"),
 	HomeLabber("HomeLabber Quality Map"),
 	MRay("M-Ray"),
@@ -160,7 +163,7 @@ private fun SettingsList(
 ) {
 	val state by session.state.collectAsStateWithLifecycle()
 	val diagnostics by Diag.settings.config.collectAsStateWithLifecycle()
-	val diagnosticsSummary = if (diagnostics?.let { it.configured && it.live } == true) "Sending live logs" else "Kept on this tablet"
+	val diagnosticsSummary = if (diagnostics?.let { it.configured && it.live } == true) "Sending live logs" else "Kept on this ${deviceWord()}"
 	val themeSummary = remember(choice) { summary(themes, choice) }
 	val playbackSummary = rememberPlaybackPrefs().value?.let { "Trailers ${onOff(it.playsTrailers)} · Theme music ${onOff(it.playsThemeMusic)}" } ?: ""
 	val container = LocalContext.current.container
@@ -171,6 +174,8 @@ private fun SettingsList(
 	val bazarr by container.subtitleServices.bazarr.collectAsStateWithLifecycle()
 	val radarr by container.arrServices.saved(ArrKind.Radarr).collectAsStateWithLifecycle()
 	val sonarr by container.arrServices.saved(ArrKind.Sonarr).collectAsStateWithLifecycle()
+	val nzbgetOn by container.nzbget.on.collectAsStateWithLifecycle()
+	val mdblistOn by container.mdblist.on.collectAsStateWithLifecycle()
 	val speechDock by container.subtitleServices.speechDock.collectAsStateWithLifecycle(null)
 	val remote by container.tvRemote.state.collectAsStateWithLifecycle()
 	val link by container.link.state.collectAsStateWithLifecycle()
@@ -249,85 +254,97 @@ private fun SettingsList(
 			}
 			item(key = "downloads") {
 				PageRow(1, 2, SettingsPage.Downloads, selected, onOpen) {
-					IconBadge(R.drawable.ic_download)
-					Labels("Downloads", "Quality, storage and offline playback")
+					IconBadge(R.drawable.ic_mobile_arrow_down)
+					Labels(SettingsPage.Downloads.title, "Titles kept on this ${deviceWord()}")
 				}
 			}
 			item(key = "integrations") { Heading("Integrations") }
 			item(key = "seerr") {
-				PageRow(0, 13, SettingsPage.Seerr, selected, onOpen) {
+				PageRow(0, 15, SettingsPage.Seerr, selected, onOpen) {
 					IconBadge(R.drawable.ic_playlist_add)
 					Labels("Seerr", seerrSummary)
 				}
 			}
 			item(key = "bazarr") {
-				PageRow(1, 13, SettingsPage.Bazarr, selected, onOpen) {
+				PageRow(1, 15, SettingsPage.Bazarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_closed_caption)
 					Labels("Bazarr", if (bazarr == null) "Not set up" else "Subtitle search")
 				}
 			}
 			item(key = "radarr") {
-				PageRow(2, 13, SettingsPage.Radarr, selected, onOpen) {
+				PageRow(2, 15, SettingsPage.Radarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_movie)
-					Labels("Radarr", if (radarr == null) "Not set up" else "Removes deleted movies")
+					Labels("Radarr", if (radarr == null) "Not set up" else "Download progress and deleting movies")
 				}
 			}
 			item(key = "sonarr") {
-				PageRow(3, 13, SettingsPage.Sonarr, selected, onOpen) {
+				PageRow(3, 15, SettingsPage.Sonarr, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv)
-					Labels("Sonarr", if (sonarr == null) "Not set up" else "Removes deleted shows")
+					Labels("Sonarr", if (sonarr == null) "Not set up" else "Download progress and deleting shows")
+				}
+			}
+			item(key = "nzbget") {
+				PageRow(4, 15, SettingsPage.NzbGet, selected, onOpen) {
+					IconBadge(R.drawable.ic_speed)
+					Labels(SettingsPage.NzbGet.title, if (nzbgetOn) "On" else "Off")
+				}
+			}
+			item(key = "mdblist") {
+				PageRow(5, 15, SettingsPage.MdbList, selected, onOpen) {
+					IconBadge(R.drawable.ic_star)
+					Labels(SettingsPage.MdbList.title, if (mdblistOn) "On" else "Off")
 				}
 			}
 			item(key = "speechDock") {
-				PageRow(4, 13, SettingsPage.SpeechDock, selected, onOpen) {
+				PageRow(6, 15, SettingsPage.SpeechDock, selected, onOpen) {
 					IconBadge(R.drawable.ic_match_case)
 					Labels("SpeechDock", if (speechDock == null) "Off" else "Spoken subtitle timing")
 				}
 			}
 			item(key = "homeLabber") {
-				PageRow(5, 13, SettingsPage.HomeLabber, selected, onOpen) {
+				PageRow(7, 15, SettingsPage.HomeLabber, selected, onOpen) {
 					IconBadge(R.drawable.ic_speed)
 					Labels(SettingsPage.HomeLabber.title, if (homeLabber == null) "Off" else "On")
 				}
 			}
 			item(key = "mray") {
-				PageRow(6, 13, SettingsPage.MRay, selected, onOpen) {
+				PageRow(8, 15, SettingsPage.MRay, selected, onOpen) {
 					IconBadge(R.drawable.ic_person)
 					Labels(SettingsPage.MRay.title, if (mrayOn) "On" else "Off")
 				}
 			}
 			item(key = "youTubeTrailers") {
-				PageRow(7, 13, SettingsPage.YouTubeTrailers, selected, onOpen) {
+				PageRow(9, 15, SettingsPage.YouTubeTrailers, selected, onOpen) {
 					IconBadge(R.drawable.ic_play_arrow)
 					Labels(SettingsPage.YouTubeTrailers.title, if (yatteeOn) "On" else "Off")
 				}
 			}
 			item(key = "tvRemote") {
-				PageRow(8, 13, SettingsPage.TvRemote, selected, onOpen) {
+				PageRow(10, 15, SettingsPage.TvRemote, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv_remote)
 					Labels(SettingsPage.TvRemote.title, if (remote.enabled) "On" else "Off")
 				}
 			}
 			item(key = "bigScreen") {
-				PageRow(9, 13, SettingsPage.BigScreen, selected, onOpen) {
+				PageRow(11, 15, SettingsPage.BigScreen, selected, onOpen) {
 					IconBadge(R.drawable.ic_glasses)
 					Labels(SettingsPage.BigScreen.title, if (container.glasses.prefs.enabled) "On" else "Off")
 				}
 			}
 			item(key = "chromecast") {
-				PageRow(10, 13, SettingsPage.Chromecast, selected, onOpen) {
+				PageRow(12, 15, SettingsPage.Chromecast, selected, onOpen) {
 					IconBadge(R.drawable.ic_cast)
 					Labels("Chromecast", if (container.cast[CastProvider.Chromecast].enabled) "On" else "Off")
 				}
 			}
 			item(key = "airPlay") {
-				PageRow(11, 13, SettingsPage.AirPlay, selected, onOpen) {
+				PageRow(13, 15, SettingsPage.AirPlay, selected, onOpen) {
 					IconBadge(R.drawable.ic_tv)
 					Labels("AirPlay", if (container.cast[CastProvider.AirPlay].enabled) "On" else "Off")
 				}
 			}
 			item(key = "linkedPhones") {
-				PageRow(12, 13, SettingsPage.LinkedPhones, selected, onOpen) {
+				PageRow(14, 15, SettingsPage.LinkedPhones, selected, onOpen) {
 					IconBadge(R.drawable.ic_smartphone)
 					Labels(SettingsPage.LinkedPhones.title, linkSummary)
 				}
@@ -444,6 +461,8 @@ private fun SettingsDetail(
 			SettingsPage.Bazarr -> SubtitleServicePage(SubtitleService.Bazarr, padding.plusInset())
 			SettingsPage.Radarr -> ArrServicePage(ArrKind.Radarr, padding.plusInset())
 			SettingsPage.Sonarr -> ArrServicePage(ArrKind.Sonarr, padding.plusInset())
+			SettingsPage.NzbGet -> NzbGetPage(padding.plusInset())
+			SettingsPage.MdbList -> MdbListPage(padding.plusInset())
 			SettingsPage.SpeechDock -> SubtitleServicePage(SubtitleService.SpeechDock, padding.plusInset())
 			SettingsPage.HomeLabber -> HomeLabberPage(padding.plusInset())
 			SettingsPage.MRay -> MRayPage(padding.plusInset())

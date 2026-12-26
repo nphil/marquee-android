@@ -31,6 +31,8 @@ data class SeerrTitle(
 	val backdropPath: String? = null,
 	val overview: String = "",
 	val badge: SeerrBadge? = null,
+	/** A film the profile watched on some Plex server; only the Discover calls say. */
+	val watched: Boolean? = null,
 )
 
 @Serializable
@@ -128,42 +130,9 @@ data class SeerrDetails(
 	fun canRequest(is4K: Boolean): Boolean = if (is4K) canRequest4K else canRequest
 }
 
+/** The Discover rows in order. */
 @Serializable
-data class SeerrStreaming(val provider: Int, val region: String)
-
-/** What a browse screen lists, and the state of its filters. Sorts, eras and runtimes are named by [SeerrCatalogue]. */
-@Serializable
-data class SeerrBrowseQuery(
-	val kind: SeerrKind,
-	val genre: Int? = null,
-	val sort: String = "popularity",
-	val reversed: Boolean = false,
-	val upcoming: Boolean = false,
-	val era: String? = null,
-	val language: String? = null,
-	val minRating: Int? = null,
-	val runtime: String? = null,
-	val streaming: SeerrStreaming? = null,
-) {
-	/** Whether any filter of the View menu is on; the sort and the genre are not. */
-	val hasMenuFilters: Boolean
-		get() = upcoming || era != null || language != null || minRating != null || runtime != null || streaming != null
-
-	/** The query with the View menu's filters off, keeping the kind, the genre, the sort and its order. */
-	fun clearedFilters() = copy(upcoming = false, era = null, language = null, minRating = null, runtime = null, streaming = null)
-}
-
-/** A list of titles to page through: the trending feed, or a browse query. */
-@Serializable
-data class SeerrFeed(val trending: Boolean? = null, val query: SeerrBrowseQuery? = null)
-
-@Serializable
-data class SeerrCatalogue(
-	val rows: List<Row>,
-	val sorts: List<Sort>,
-	val eras: List<Era>,
-	val runtimes: List<Runtime>,
-) {
+data class SeerrCatalogue(val rows: List<Row>) {
 	/** A Discover row: a shelf of titles, or genre cards for one kind. */
 	@Serializable
 	data class Row(
@@ -171,20 +140,9 @@ data class SeerrCatalogue(
 		val title: String,
 		val shelf: String? = null,
 		val genres: SeerrKind? = null,
-		/** What its chevron opens. */
-		val feed: SeerrFeed,
+		/** The choice its heading opens the full list of; null for Trending, which mixes films and series. */
+		val filter: DiscoverFilter? = null,
 	)
-
-	@Serializable
-	data class Sort(val id: String, val title: String, val first: String, val reversed: String)
-
-	@Serializable
-	data class Era(val id: String, val title: String)
-
-	@Serializable
-	data class Runtime(val id: String, val movie: String, val tv: String) {
-		fun title(kind: SeerrKind) = if (kind == SeerrKind.Movie) movie else tv
-	}
 }
 
 /** The answer of `seerr.parse`: [problem] is `scheme`, `host`, `plaintext` or `key`, or null for an address Seerr can be asked at. */

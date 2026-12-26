@@ -4,11 +4,14 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nphil.marquee.core.PlexHub
+import com.nphil.marquee.core.SeerrKind
+import com.nphil.marquee.core.SeerrTitle
 import com.nphil.marquee.core.searchHubs
 import com.nphil.marquee.diagnostics.Diag
 import com.nphil.marquee.diagnostics.DiagCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +42,17 @@ data class SearchUi(
 	val results: Remote<List<PlexHub>> = Remote(),
 	/** The profile's last searches, newest first. */
 	val recents: List<String> = emptyList(),
+	/** Titles that match and are not in the library, by kind; empty without Seerr. */
+	val toDownload: Map<SeerrKind, List<SeerrTitle>> = emptyMap(),
 ) {
+	/** The titles to download the [scope] covers. Each kind comes in its own order, so the two are dealt out in turn. */
+	val more: List<SeerrTitle>
+		get() {
+			val movies = toDownload[SeerrKind.Movie].orEmpty().takeIf { scope == SearchScope.All || scope == SearchScope.Movies }.orEmpty()
+			val shows = toDownload[SeerrKind.Tv].orEmpty().takeIf { scope == SearchScope.All || scope == SearchScope.Shows }.orEmpty()
+			return (0 until maxOf(movies.size, shows.size)).flatMap { listOfNotNull(movies.getOrNull(it), shows.getOrNull(it)) }
+		}
+
 	/** The groups of [results] the [scope] covers; people are not listed. */
 	val groups: List<PlexHub>
 		get() = results.value.orEmpty().filter { it.items.isNotEmpty() && it.type != "actor" && (scope.hub == null || it.type == scope.hub) }
@@ -52,15 +65,30 @@ internal fun recentSearchesWith(recents: List<String>, search: String, limit: In
 	return (listOf(text) + recents.filterNot { it.equals(text, ignoreCase = true) }).take(limit)
 }
 
-/** Search (DESIGN §8.2): the server's groups for what is typed, a moment after the typing stops. */
+/**
+ * Search (DESIGN §8.2): the server's groups for what is typed, a moment after the typing stops, and what [more] finds
+ * to download beside them. [kind] keeps it to movies or to series.
+ */
 @OptIn(FlowPreview::class)
-class SearchModel(private val env: BrowseEnvironment, private val place: BrowsePlace) : ViewModel() {
+class SearchModel(
+	private val env: BrowseEnvironment,
+	private val place: BrowsePlace,
+	private val kind: SeerrKind? = null,
+	private val more: suspend (String, SeerrKind) -> List<SeerrTitle> = { _, _ -> emptyList() },
+) : ViewModel() {
 	private val typed = MutableStateFlow("")
-	private val scope = MutableStateFlow(SearchScope.All)
+	private val scope = MutableStateFlow(
+		when (kind) {
+			null -> SearchScope.All
+			SeerrKind.Movie -> SearchScope.Movies
+			SeerrKind.Tv -> SearchScope.Shows
+		},
+	)
+	private val toDownload = MutableStateFlow<Map<SeerrKind, List<SeerrTitle>>>(emptyMap())
 	private val results = MutableStateFlow(Remote<List<PlexHub>>())
 
-	val ui: StateFlow<SearchUi> = combine(typed, scope, results, env.preferences.recentSearches(place.profile)) { query, scope, results, recents ->
-		SearchUi(query, scope, results, recents)
+	val ui: StateFlow<SearchUi> = combine(typed, scope, results, env.preferences.recentSearches(place.profile), toDownload) { query, scope, results, recents, toDownload ->
+		SearchUi(query, scope, results, recents, toDownload)
 	}.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUi())
 
 	init {
@@ -95,10 +123,24 @@ class SearchModel(private val env: BrowseEnvironment, private val place: BrowseP
 		}
 	}
 
-	private suspend fun search(query: String) {
+	private suspend fun search(query: String) = coroutineScope {
+		toDownload.value = emptyMap()
 		if (query.isEmpty()) {
 			results.value = Remote()
-			return
+			return@coroutineScope
+		}
+		for (each in if (kind == null) SeerrKind.entries else listOf(kind)) {
+			launch {
+				// The library's own results are the answer; Seerr being away only leaves its part out.
+				val titles = try {
+					more(query, each)
+				} catch (e: CancellationException) {
+					throw e
+				} catch (_: Exception) {
+					return@launch
+				}
+				toDownload.update { it + (each to titles) }
+			}
 		}
 		results.update { it.copy(isLoading = true, failure = null) }
 		try {

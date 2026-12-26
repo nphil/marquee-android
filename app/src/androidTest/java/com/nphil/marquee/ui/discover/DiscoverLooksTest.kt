@@ -1,0 +1,112 @@
+package com.nphil.marquee.ui.discover
+
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.nphil.marquee.core.TabLayout
+import com.nphil.marquee.testing.AppDrive
+import com.nphil.marquee.testing.Device
+import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.connectServices
+import com.nphil.marquee.testing.disconnectServices
+import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.ui.MarqueeApp
+import com.nphil.marquee.ui.theme.LucentTheme
+import com.nphil.marquee.ui.theme.MarqueeTheme
+import com.nphil.marquee.ui.theme.ThemeChoice
+import com.nphil.marquee.ui.theme.ThemeMode
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/** The pages of Discover in the windows, themes and text sizes [DiscoverJobsTest] does not go through. */
+@RunWith(Parameterized::class)
+class DiscoverLooksTest(private val look: Look) {
+	@get:Rule(order = 0)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 1)
+	val rule = createComposeRule()
+
+	private val drive by lazy { AppDrive(rule, look.device) }
+
+	@Before
+	fun setUp() {
+		app.connectServices()
+		app.prefer {
+			setTabLayout(TabLayout.standard)
+			setSidebarExpanded(false)
+		}
+	}
+
+	@After
+	fun tearDown() = app.disconnectServices()
+
+	@Test
+	fun landingResultsAndRefine() = with(drive) {
+		show()
+		place("Discover")
+		await(hasTestTag("request.movie/9103"))
+		await(hasContentDescription("Getting 62 %", substring = true))
+		save("landing")
+		click(hasTestTag(FinderTags.Moods))
+		reveal(hasText("Heists") and hasClickAction())
+		click(hasText("Heists") and hasClickAction())
+		await(hasContentDescription("The Velvet Vault", substring = true))
+		save("results")
+		click(hasTestTag(FinderTags.Refine))
+		await(hasTestTag("refine.Genre"))
+		saveScreen("discover-$look-refine")
+		back()
+		place("Movies")
+		click(hasTestTag(FinderTags.Moods))
+		click(hasText("Cosy") and hasClickAction())
+		await(hasContentDescription("Remove Cosy"))
+		await(hasText("More to download", substring = true))
+		save("cosy")
+	}
+
+	private fun save(state: String) {
+		app.art.awaitSettled(rule)
+		rule.saveWindow("discover-$look-$state")
+	}
+
+	private fun show() {
+		val container = app.container
+		val mode = look.mode
+		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
+		rule.setContent {
+			DeviceWindow(look.device) {
+				DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(look.fontScale)) {
+					MarqueeTheme(theme, container.typography) { MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {}) }
+				}
+			}
+		}
+	}
+
+	enum class Look(val device: Device, val mode: ThemeMode, val fontScale: Float = 1f) {
+		TabletLight(Device.Tablet, ThemeMode.Light),
+		PortraitDark(Device.TabletPortrait, ThemeMode.Dark),
+		PortraitLight(Device.TabletPortrait, ThemeMode.Light),
+		PhoneDark(Device.Phone, ThemeMode.Dark),
+		TabletLargest(Device.Tablet, ThemeMode.Dark, 2f),
+		PhoneLargest(Device.Phone, ThemeMode.Light, 2f),
+		;
+
+		override fun toString() = device.file + (if (fontScale > 1f) "-largest" else "-${mode.name.lowercase()}")
+	}
+
+	companion object {
+		@JvmStatic
+		@Parameterized.Parameters(name = "{0}")
+		fun looks() = Look.entries
+	}
+}
