@@ -24,8 +24,15 @@ struct SeerrTitleWire: Encodable {
     let backdropPath: String?
     let overview: String
     let badge: SeerrBadgeWire?
+    /// A film in the profile's plex.tv watch history; only the Discover calls ask.
+    let watched: Bool?
 
     init(_ title: SeerrTitle) {
+        self.init(title, history: nil)
+    }
+
+    init(_ title: SeerrTitle, history: Set<WatchedMovie>?) {
+        watched = history.map { title.kind == .movie && $0.contains(WatchedMovie(name: title.name, year: title.year)) }
         id = title.id
         kind = title.kind.rawValue
         tmdbID = title.tmdbID
@@ -43,8 +50,8 @@ struct SeerrPageWire: Encodable {
     let page: Int
     let totalPages: Int
 
-    init(_ page: SeerrTitlePage) {
-        titles = page.titles.map(SeerrTitleWire.init)
+    init(_ page: SeerrTitlePage, history: Set<WatchedMovie>? = nil) {
+        titles = page.titles.map { SeerrTitleWire($0, history: history) }
         self.page = page.page
         totalPages = page.totalPages
     }
@@ -210,71 +217,7 @@ struct SeerrTitlePageWire: Encodable {
 
 // MARK: Browsing
 
-struct SeerrStreamingWire: Codable {
-    let provider: Int
-    let region: String
-}
-
-/// A browse query, both ways: Kotlin keeps it as the screen's state and sends it back for each page.
-struct SeerrQueryWire: Codable {
-    var kind: String
-    var genre: Int?
-    var sort: String
-    var reversed: Bool
-    var upcoming: Bool
-    var era: String?
-    var language: String?
-    var minRating: Int?
-    var runtime: String?
-    var streaming: SeerrStreamingWire?
-
-    init(_ query: SeerrBrowseQuery) {
-        kind = query.kind.rawValue
-        genre = query.genre
-        sort = query.sort.rawValue
-        reversed = query.reversed
-        upcoming = query.upcoming
-        era = query.era.map { String(describing: $0) }
-        language = query.language
-        minRating = query.minRating
-        runtime = query.runtime.map { String(describing: $0) }
-        streaming = query.streaming.map { SeerrStreamingWire(provider: $0.provider, region: $0.region) }
-    }
-
-    /// Nil when a name is not one of Core's, which only a newer Kotlin could send.
-    var query: SeerrBrowseQuery? {
-        guard let kind = SeerrMediaKind(rawValue: kind), let sort = SeerrSort(rawValue: sort) else { return nil }
-        let era = era.flatMap { name in SeerrEra.allCases.first { String(describing: $0) == name } }
-        let runtime = runtime.flatMap { name in SeerrRuntime.allCases.first { String(describing: $0) == name } }
-        return SeerrBrowseQuery(
-            kind: kind, genre: genre, sort: sort, reversed: reversed, upcoming: upcoming, era: era, language: language,
-            minRating: minRating, runtime: runtime, streaming: streaming.map { SeerrStreaming(provider: $0.provider, region: $0.region) }
-        )
-    }
-}
-
-/// A list of titles to page through: the trending feed, or a browse query.
-struct SeerrFeedWire: Codable {
-    var trending: Bool?
-    var query: SeerrQueryWire?
-
-    init(_ feed: SeerrFeed) {
-        switch feed {
-        case .trending:
-            trending = true
-        case .discover(let query):
-            self.query = SeerrQueryWire(query)
-        }
-    }
-
-    var feed: SeerrFeed? {
-        if trending == true { return .trending }
-        return query?.query.map(SeerrFeed.discover)
-    }
-}
-
-/// What Core fixes about browsing and sends without asking Seerr: the Discover rows in order, and the names
-/// of the sorts, decades and runtimes.
+/// The Discover rows in order, fixed by Core and sent without asking Seerr.
 struct SeerrCatalogueWire: Encodable {
     struct Row: Encodable {
         let id: String
@@ -283,46 +226,20 @@ struct SeerrCatalogueWire: Encodable {
         let shelf: String?
         /// The kind a row of genre cards is for.
         let genres: String?
-        /// What its chevron opens.
-        let feed: SeerrFeedWire
-    }
-
-    struct Sort: Encodable {
-        let id: String
-        let title: String
-        let first: String
-        let reversed: String
-    }
-
-    struct Era: Encodable {
-        let id: String
-        let title: String
-    }
-
-    struct Runtime: Encodable {
-        let id: String
-        let movie: String
-        let tv: String
+        /// The choice its heading opens the full list of; nil for Trending, which mixes the kinds.
+        let filter: FilterWire?
     }
 
     let rows: [Row]
-    let sorts: [Sort]
-    let eras: [Era]
-    let runtimes: [Runtime]
 
     init() {
         rows = SeerrDiscoverRow.all.map { row in
             switch row {
             case .shelf(let shelf):
-                Row(id: row.id, title: row.title, shelf: shelf.rawValue, genres: nil, feed: SeerrFeedWire(shelf.feed))
+                Row(id: row.id, title: row.title, shelf: shelf.rawValue, genres: nil, filter: shelf.filter.map(FilterWire.init))
             case .genres(let kind):
-                Row(id: row.id, title: row.title, shelf: nil, genres: kind.rawValue, feed: SeerrFeedWire(.discover(SeerrBrowseQuery(kind: kind))))
+                Row(id: row.id, title: row.title, shelf: nil, genres: kind.rawValue, filter: FilterWire(DiscoverFilter(kind: kind)))
             }
-        }
-        sorts = SeerrSort.allCases.map { Sort(id: $0.rawValue, title: $0.title, first: $0.orders.first, reversed: $0.orders.reversed) }
-        eras = SeerrEra.allCases.map { Era(id: String(describing: $0), title: $0.title) }
-        runtimes = SeerrRuntime.allCases.map {
-            Runtime(id: String(describing: $0), movie: $0.title(for: .movie), tv: $0.title(for: .tv))
         }
     }
 }

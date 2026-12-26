@@ -133,6 +133,12 @@ struct Failure: Encodable {
             } else {
                 failure = String(describing: error)
             }
+        case let error as MDBListError:
+            kind = "mdblist"
+            failure = String(describing: error)
+            message = error.message
+        case DiscoverError.ratingSourceOff:
+            kind = "ratingSourceOff"
         case let error as SeerrAddressInvalid:
             kind = "badRequest"
             message = "invalid Seerr address: \(error.problem)"

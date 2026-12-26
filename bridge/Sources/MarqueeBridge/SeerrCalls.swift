@@ -9,7 +9,7 @@ import Synchronization
 enum SeerrCalls {
     private static let names: Set<String> = [
         "seerr.parse", "seerr.catalogue", "seerr.version", "seerr.signIn", "seerr.me", "seerr.serverSettings",
-        "seerr.discover", "seerr.browse", "seerr.genres", "seerr.genreCards", "seerr.languages", "seerr.watchRegions",
+        "seerr.discover", "seerr.genres", "seerr.genreCards", "seerr.languages", "seerr.watchRegions",
         "seerr.watchProviders", "seerr.search", "seerr.details", "seerr.request", "seerr.requests", "seerr.find",
     ]
     /// One for the app, so its limits on how often a server is asked hold across title pages.
@@ -72,10 +72,6 @@ enum SeerrCalls {
             let call = try decode(DiscoverCall.self, payload)
             guard let shelf = SeerrShelf(rawValue: call.shelf) else { throw BridgeError.unknownMethod("\(method) \(call.shelf)") }
             return try slot.reply(await client.discover(shelf, page: call.page ?? 1, realFilmsOnly: call.realFilmsOnly ?? true).map(SeerrTitleWire.init))
-        case "seerr.browse":
-            let call = try decode(BrowseCall.self, payload)
-            guard let feed = call.feed.feed else { throw BridgeError.unknownMethod("\(method) feed") }
-            return try slot.reply(SeerrPageWire(await client.browse(feed, page: call.page ?? 1, realFilmsOnly: call.realFilmsOnly ?? true)))
         case "seerr.genres":
             return try slot.reply(await client.genres(decode(KindCall.self, payload).kind).map(SeerrGenreWire.init))
         case "seerr.genreCards":
@@ -136,12 +132,6 @@ enum SeerrCalls {
 
     private struct DiscoverCall: Decodable {
         let shelf: String
-        let page: Int?
-        let realFilmsOnly: Bool?
-    }
-
-    private struct BrowseCall: Decodable {
-        let feed: SeerrFeedWire
         let page: Int?
         let realFilmsOnly: Bool?
     }

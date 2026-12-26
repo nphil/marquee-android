@@ -86,8 +86,8 @@ import Testing
             "trending", "popularMovies", "genres.movie", "upcomingMovies", "popularSeries", "genres.tv", "upcomingSeries",
         ])
         #expect(rows[0]["title"] as? String == "Trending")
-        #expect((rows[0]["feed"] as? [String: Any])?["trending"] as? Bool == true)
-        #expect(((rows[3]["feed"] as? [String: Any])?["query"] as? [String: Any])?["upcoming"] as? Bool == true)
+        #expect(rows[0]["filter"] == nil)
+        #expect((rows[3]["filter"] as? [String: Any])?["upcoming"] as? Bool == true)
     }
 
     @Test func aKeySignsInAndASearchFindsRequestableTitles() async throws {

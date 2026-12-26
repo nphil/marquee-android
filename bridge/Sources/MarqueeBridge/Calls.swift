@@ -123,6 +123,8 @@ final class Methods: Sendable {
             return try await TrailerCalls.handle(method, payload, account: account(token:), library: library(for:))
         case _ where PersonCalls.handles(method):
             return try await PersonCalls.handle(method, payload, on: self)
+        case _ where DiscoverCalls.handles(method):
+            return try await DiscoverCalls.handle(method, payload, on: self)
         case _ where method.hasPrefix("download."):
             return try await DownloadCalls.handle(method, payload, library: library(for:))
         case _ where RemoteCalls.handles(method):
@@ -146,7 +148,7 @@ final class Methods: Sendable {
     }
 
     /// plex.tv and its public catalogue, asked as the account.
-    private func account(token: String) throws -> PlexHTTPClient {
+    func account(token: String) throws -> PlexHTTPClient {
         PlexHTTPClient(identity: try identity(), token: token, transport: OkHttpTransport.shared)
     }
 
