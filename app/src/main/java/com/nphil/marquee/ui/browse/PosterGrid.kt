@@ -27,7 +27,8 @@ fun continueCardWidth(containerWidth: Dp): Dp {
 
 /**
  * Columns of a poster grid: as many as fit at least [minCell] wide with [gutter] between, the cells filling the width.
- * At very large text sizes it is two columns, and one when even two do not fit, so a title stays readable.
+ * At very large text sizes the cells are half as wide again, so a title stays readable: two columns on a phone, and one
+ * where even two do not fit.
  */
 @Immutable
 data class PosterGridMetrics(val columns: Int, val cellWidth: Dp, val gutter: Dp = Space.s3) {
@@ -37,11 +38,11 @@ data class PosterGridMetrics(val columns: Int, val cellWidth: Dp, val gutter: Dp
 
 		fun of(width: Dp, fontScale: Float = 1f, minCell: Dp = posterMinWidth(width), gutter: Dp = Space.s3): PosterGridMetrics {
 			val usable = max(width.value, minCell.value)
-			val fitting = max(1, ((usable + gutter.value) / (minCell.value + gutter.value)).toInt())
+			fun fitting(cell: Float) = ((usable + gutter.value) / (cell + gutter.value)).toInt()
 			val columns = when {
-				fontScale < LARGE_TEXT -> fitting
+				fontScale < LARGE_TEXT -> max(1, fitting(minCell.value))
 				usable <= 240f -> 1
-				else -> minOf(fitting, 2)
+				else -> max(2, fitting(minCell.value * 1.5f))
 			}
 			val cell = floor((usable - gutter.value * (columns - 1)) / columns)
 			return PosterGridMetrics(columns, cell.dp, gutter)

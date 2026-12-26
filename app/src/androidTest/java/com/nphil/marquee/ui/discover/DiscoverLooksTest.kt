@@ -13,7 +13,6 @@ import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
-import com.nphil.marquee.testing.matchTheSeries
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -45,7 +44,6 @@ class DiscoverLooksTest(private val look: Look) {
 	@Before
 	fun setUp() {
 		app.connectServices()
-		app.matchTheSeries()
 		app.prefer {
 			setTabLayout(TabLayout.standard)
 			setSidebarExpanded(false)
@@ -66,6 +64,8 @@ class DiscoverLooksTest(private val look: Look) {
 		reveal(hasText("Heists") and hasClickAction())
 		click(hasText("Heists") and hasClickAction())
 		await(hasContentDescription("The Velvet Vault", substring = true))
+		await(hasContentDescription("The Velvet Vault", substring = true) and hasContentDescription("critics", substring = true))
+		Thread.sleep(SCORES_MS)
 		save("results")
 		click(hasTestTag(FinderTags.Refine))
 		await(hasTestTag("refine.Genre"))
@@ -76,6 +76,7 @@ class DiscoverLooksTest(private val look: Look) {
 		click(hasText("Cosy") and hasClickAction())
 		await(hasContentDescription("Remove Cosy"))
 		reveal(hasText("More to download", substring = true))
+		Thread.sleep(SCORES_MS)
 		save("cosy")
 	}
 
@@ -136,6 +137,9 @@ class DiscoverLooksTest(private val look: Look) {
 	}
 
 	companion object {
+		/** The ratings under the posters come one title at a time, a moment after the posters. */
+		private const val SCORES_MS = 1_500L
+
 		@JvmStatic
 		@Parameterized.Parameters(name = "{0}")
 		fun looks() = Look.entries

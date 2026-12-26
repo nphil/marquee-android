@@ -142,6 +142,11 @@ private fun ElsewhereActions(
 		underway != null -> {
 			ButtonRow(actions, width, statusRoom(), statusButton)
 			status()
+			// Radarr and Sonarr can tell of the download while Seerr, which has the page, does not answer.
+			seerr.failure?.takeIf { page == null }?.let {
+				Message(it)
+				RetryButton(actions.onAskSeerr)
+			}
 		}
 		page != null && page.canRequestAny -> {
 			if (page.status?.badge?.name == "declined") Message("The last request was declined")
@@ -164,13 +169,15 @@ private fun ElsewhereActions(
 			)
 			ButtonRow(
 				actions, width, mainRoom("Try Again"),
-				main = if (failure == null) null else ({ main ->
-					FilledTonalButton(actions.onAskSeerr, main.heightIn(min = Size.target)) { Text("Try Again", style = MaterialTheme.typography.labelLarge) }
-				}),
+				main = if (failure == null) null else ({ main -> RetryButton(actions.onAskSeerr, main) }),
 			)
 		}
 	}
 }
+
+@Composable
+private fun RetryButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
+	FilledTonalButton(onClick, modifier.heightIn(min = Size.target)) { Text("Try Again", style = MaterialTheme.typography.labelLarge) }
 
 @Composable
 private fun Message(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)

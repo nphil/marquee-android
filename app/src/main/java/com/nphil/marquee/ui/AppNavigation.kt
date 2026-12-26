@@ -20,6 +20,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,7 +33,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -399,13 +402,18 @@ fun AppNavigation(
 	}
 	val density = LocalDensity.current.density
 	CompositionLocalProvider(LocalDockAnchor provides anchor, LocalDockRoom provides room, LocalMiniBarSize provides barSize) {
-		Box(Modifier.fillMaxSize().onSizeChanged { barSize.fit(it.width / density, it.height / density) }) {
+		var hostTop by remember { mutableFloatStateOf(0f) }
+		Box(
+			Modifier.fillMaxSize()
+				.onSizeChanged { barSize.fit(it.width / density, it.height / density) }
+				.onGloballyPositioned { hostTop = it.positionInWindow().y },
+		) {
 			frame(navigator, top, pages)
 			PlayerDockLayer(dock, hidden = !hosted, hosted = hosted, onTitle = navigator::openItem, onDiscover = navigator::openDiscover) { session, request ->
 				LiveSession(container, dock, session, request, hosted)
 			}
 			ToastHost(container.toasts, Modifier.align(Alignment.BottomCenter)) { height ->
-				anchor.pages?.let { (height - it.bottom - anchor.hidden()).roundToInt() + room.roundToPx() } ?: 0
+				anchor.pages?.let { (hostTop + height - it.bottom - anchor.hidden()).roundToInt() + room.roundToPx() } ?: 0
 			}
 			DeletionFollowUpDialog(container.deletions)
 		}
