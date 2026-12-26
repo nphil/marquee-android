@@ -118,10 +118,10 @@ suspend fun MarqueeCore.removeFromWatchlist(token: String, guid: String) {
 }
 
 @Serializable
-private class CatalogueId(val guid: String)
+private class CatalogueId(val guid: String? = null)
 
-/** The Watchlist's own name for the title TMDB calls [tmdbId]. */
-internal suspend fun MarqueeCore.findInCatalogue(token: String, kind: SeerrKind, tmdbId: Int): String = call<CatalogueId>(
+/** The Watchlist's own name for the title TMDB calls [tmdbId]; null when Plex does not know it. */
+internal suspend fun MarqueeCore.findInCatalogue(token: String, kind: SeerrKind, tmdbId: Int): String? = call<CatalogueId>(
 	"watchlist.find",
 	buildJsonObject {
 		put("token", token)

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nphil.marquee.R
@@ -101,7 +102,7 @@ internal fun ActionBlock(actions: TitleActions, width: Dp, bleed: Dp) {
 		if (actions.detail.onServer) {
 			val target = actions.target
 			ButtonRow(
-				actions, width,
+				actions, width, mainRoom(target?.let(::playLabel).orEmpty()),
 				main = if (target == null) null else ({ Main -> MainButton(R.drawable.ic_play_arrow, playLabel(target), { actions.onPlay(false) }, Main) }),
 			)
 			val item = actions.detail.item
@@ -137,16 +138,17 @@ private fun ElsewhereActions(
 	when {
 		// What the button will say is on its way; it already has its place.
 		seerr.isExpected || (seerr.isAvailable && !actions.detail.awaitsPlex) ->
-			ButtonRow(actions, width) { main -> Box(main.height(Size.target).clip(CircleShape).background(lucent.trackOff)) }
+			ButtonRow(actions, width, statusRoom()) { main -> Box(main.height(Size.target).clip(CircleShape).background(lucent.trackOff)) }
 		underway != null -> {
-			ButtonRow(actions, width, statusButton)
+			ButtonRow(actions, width, statusRoom(), statusButton)
 			status()
 		}
 		page != null && page.canRequestAny -> {
 			if (page.status?.badge?.name == "declined") Message("The last request was declined")
 			SeasonPicks(page.seasonChoices(actions.asks4K), actions.picked, actions.onPick, bleed, page.partialRequests)
-			ButtonRow(actions, width) { main ->
-				MainButton(R.drawable.ic_download, page.requestLabel ?: "Download", { actions.onRequest(actions.asks4K) }, main, enabled = !seerr.sending)
+			val label = page.requestLabel ?: "Download"
+			ButtonRow(actions, width, mainRoom(label)) { main ->
+				MainButton(R.drawable.ic_download, label, { actions.onRequest(actions.asks4K) }, main, enabled = !seerr.sending)
 			}
 			if (page.watchlistAddRequests && actions.detail.watchlisted == false) Message("Adding it to the Watchlist downloads it too.")
 		}
@@ -161,7 +163,7 @@ private fun ElsewhereActions(
 				},
 			)
 			ButtonRow(
-				actions, width,
+				actions, width, mainRoom("Try Again"),
 				main = if (failure == null) null else ({ main ->
 					FilledTonalButton(actions.onAskSeerr, main.heightIn(min = Size.target)) { Text("Try Again", style = MaterialTheme.typography.labelLarge) }
 				}),
@@ -173,16 +175,16 @@ private fun ElsewhereActions(
 @Composable
 private fun Message(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = lucent.ink2)
 
-/** [main] with the round buttons beside it, or above them where its words would not fit. */
+/** [main] with the round buttons beside it, or above them where it would not get the [room] its words need. */
 @Composable
-private fun ButtonRow(actions: TitleActions, width: Dp, main: (@Composable (Modifier) -> Unit)?) {
+private fun ButtonRow(actions: TitleActions, width: Dp, room: Dp, main: (@Composable (Modifier) -> Unit)?) {
 	val detail = actions.detail
 	val item = detail.item
 	val menu = moreActions(actions)
 	val bookmark = detail.watchlisted != null || detail.watchlistExpected
 	val watched = item?.takeIf { detail.onServer }
 	val count = listOf(bookmark, watched != null, actions.save != null, menu.isNotEmpty()).count { it }
-	val beside = main != null && width - (Size.target + Space.s2) * count >= MainMin * LocalDensity.current.fontScale
+	val beside = main != null && width - (Size.target + Space.s2) * count >= room
 	if (main != null && !beside) main(Modifier.fillMaxWidth())
 	if (count == 0 && !beside) return
 	Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically) {
@@ -210,8 +212,21 @@ private fun ButtonRow(actions: TitleActions, width: Dp, main: (@Composable (Modi
 	}
 }
 
-/** The least the main button takes beside the others, at the normal text size: "Downloading" and its chevron. */
-private val MainMin = 184.dp
+/** What the main button takes with [label] whole: its edges and its icon beside the words. */
+@Composable
+private fun mainRoom(label: String): Dp = Space.s4 * 2 + 24.dp + Space.s2 + wordsWidth(label)
+
+/** The same for a request's state. The longest one counts, so that the button keeps its place as the state changes. */
+@Composable
+private fun statusRoom(): Dp = Space.s4 + Space.s2 * 2 + 20.dp + 1.dp + Space.s3 * 2 + 20.dp + wordsWidth("Downloading")
+
+@Composable
+private fun wordsWidth(words: String): Dp {
+	val measurer = rememberTextMeasurer()
+	val style = MaterialTheme.typography.labelLarge
+	val density = LocalDensity.current
+	return remember(words, style, density) { with(density) { measurer.measure(words, style, maxLines = 1).size.width.toDp() + 1.dp } }
+}
 
 @Composable
 private fun MoreMenu(menu: List<MenuAction>) {

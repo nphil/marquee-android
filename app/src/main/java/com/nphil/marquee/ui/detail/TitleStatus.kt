@@ -139,7 +139,7 @@ internal fun StatusButton(report: RequestReport, open: Boolean, onToggle: () -> 
 				Text(shown.words, style = MaterialTheme.typography.labelLarge, color = lucent.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
 			}
 		}
-		Box(Modifier.width(1.dp).height(Space.s6).background(lucent.edgeRaised))
+		Box(Modifier.width(1.dp).height(Space.s6).background(lucent.ink3.copy(alpha = 0.4f)))
 		Icon(
 			painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = lucent.ink,
 			modifier = Modifier.padding(horizontal = Space.s3).size(20.dp).graphicsLayer { rotationZ = turn },
