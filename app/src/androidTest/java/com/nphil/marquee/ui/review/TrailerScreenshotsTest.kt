@@ -115,7 +115,11 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 			Thread.sleep(SettleMillis)
 			automation.takeScreenshot().saveScreenshot("$name-full-screen")
 		}
-		rule.runOnUiThread { tapClose(WindowInspector.getGlobalWindowViews().last()) }
+		awaitWindows("the close button") { windows ->
+			var tapped = false
+			rule.runOnUiThread { tapped = tapClose(windows.last()) }
+			tapped
+		}
 		awaitWindows("the page") { it.size == 1 }
 		await(hasContentDescription(Unmute))
 
@@ -182,10 +186,12 @@ class TrailerScreenshotsTest(private val device: Device, private val mode: Theme
 		}
 	}
 
-	private fun tapClose(window: View) {
-		val page = (window as ViewGroup).descendants.filterIsInstance<RootForTest>().first()
-		val close = page.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).first { hasContentDescription("Close").matches(it) }
-		close.config[SemanticsActions.OnClick].action?.invoke()
+	/** Whether [window] had its close button to tap: turning the phone replaces the window, and a new one has nothing yet. */
+	private fun tapClose(window: View): Boolean {
+		if (!window.isAttachedToWindow) return false
+		val page = (window as? ViewGroup)?.descendants?.filterIsInstance<RootForTest>()?.firstOrNull() ?: return false
+		val close = page.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).firstOrNull { hasContentDescription("Close").matches(it) }
+		return close?.config?.get(SemanticsActions.OnClick)?.action?.invoke() == true
 	}
 
 	companion object {

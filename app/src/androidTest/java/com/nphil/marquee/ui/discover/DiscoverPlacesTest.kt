@@ -12,11 +12,12 @@ import com.nphil.marquee.core.NzbGetLink
 import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
-import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectSeerr
 import com.nphil.marquee.testing.disconnectServices
 import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
@@ -35,9 +36,12 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class DiscoverPlacesTest(private val device: Device) {
 	@get:Rule(order = 0)
-	val app = SignedInToFake()
+	val display = DeviceDisplay(device)
 
 	@get:Rule(order = 1)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 2)
 	val rule = createComposeRule()
 
 	private val drive by lazy { AppDrive(rule, device) }
@@ -74,17 +78,22 @@ class DiscoverPlacesTest(private val device: Device) {
 		await(hasText("Account"))
 	}
 
-	/** Discover offers to connect Seerr, and no page asks a service that is off. */
+	/** Discover offers to connect Seerr, and no page asks a service that is off, though its address is known. */
 	@Test
 	fun nothingIsAskedOfAServiceThatIsOff() = with(drive) {
+		runBlocking {
+			app.container.seerr.save("http://seerr.local:5055", "k".repeat(40))
+			app.container.nzbget.save(NzbGetLink("http://nzbget.local:6789", "viewer", "fakefakefake"))
+			app.container.mdblist.save("f".repeat(32))
+		}
 		show()
 		place("Discover")
 		await(hasText("Connect Seerr"))
 		rule.saveWindow("discover-$device-not-set-up")
 		place("Movies")
 		click(hasTestTag(FinderTags.Moods))
-		click(hasText("Funny") and hasClickAction())
-		await(hasContentDescription("Remove Funny"))
+		click(hasText("Capers") and hasClickAction())
+		await(hasContentDescription("Remove Capers"))
 		click(hasContentDescription("Big Buck Bunny", substring = true) and hasClickAction())
 		await(hasText("Big Buck Bunny"))
 		rule.waitForIdle()
@@ -117,7 +126,7 @@ class DiscoverPlacesTest(private val device: Device) {
 		val container = app.container
 		val theme = container.themes.resolve(LucentTheme.DEFAULT_DARK, ThemeMode.Dark)
 		rule.setContent {
-			DeviceWindow(device) {
+			WholeWindow {
 				MarqueeTheme(theme, container.typography) {
 					MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = ThemeMode.Dark), onTheme = {})
 				}

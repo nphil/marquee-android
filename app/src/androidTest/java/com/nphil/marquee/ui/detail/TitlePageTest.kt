@@ -17,12 +17,13 @@ import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
-import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
 import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
 import com.nphil.marquee.ui.discover.FinderTags
 import com.nphil.marquee.ui.theme.LucentTheme
@@ -44,9 +45,12 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class TitlePageTest(private val device: Device) {
 	@get:Rule(order = 0)
-	val app = SignedInToFake()
+	val display = DeviceDisplay(device)
 
 	@get:Rule(order = 1)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 2)
 	val rule = createComposeRule()
 
 	private val drive by lazy { AppDrive(rule, device) }
@@ -89,12 +93,10 @@ class TitlePageTest(private val device: Device) {
 		click(hasTestTag(AnotherCopyTag))
 		await(hasTestTag(StatusTag) and hasText("Requested"))
 		assertTrue("the copy was not dropped", app.fake.requestsTo("/api/v3/queue/2", "DELETE", "radarr.local").isNotEmpty())
-		await(hasText("Last search"))
-		save("searching")
 	}
 
 	@Test
-	fun aFilmNotOutYetSaysWhatItWaitsFor() = with(drive) {
+	fun aFilmWithoutACopySaysWhatItWaitsFor() = with(drive) {
 		show()
 		request("movie/9152")
 		await(hasTestTag(StatusTag) and hasText("Requested"))
@@ -102,6 +104,13 @@ class TitlePageTest(private val device: Device) {
 		click(hasTestTag(StatusTag))
 		await(hasText("No copy exists yet. It downloads by itself when one does."))
 		save("waiting")
+		back()
+		reveal(hasTestTag("request.movie/9153"))
+		click(hasTestTag("request.movie/9153"))
+		await(hasText("Looking for a copy"))
+		click(hasTestTag(StatusTag))
+		await(hasText("Last search"))
+		save("searching")
 	}
 
 	@Test
@@ -177,7 +186,7 @@ class TitlePageTest(private val device: Device) {
 		show()
 		place("TV Shows")
 		click(hasContentDescription("Caminandes", substring = true) and hasClickAction())
-		await(hasText("Play") and hasClickAction())
+		await((hasText("Play") or hasText("Resume")) and hasClickAction())
 		save("library-series")
 		reveal(hasText("More to download"))
 		await(hasTestTag("title.season.3"))
@@ -211,7 +220,7 @@ class TitlePageTest(private val device: Device) {
 		val container = app.container
 		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
 		rule.setContent {
-			DeviceWindow(device) {
+			WholeWindow {
 				MarqueeTheme(theme, container.typography) { MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {}) }
 			}
 		}

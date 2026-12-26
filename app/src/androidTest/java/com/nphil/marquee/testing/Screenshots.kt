@@ -54,7 +54,7 @@ private fun publish(file: File) {
 	if (listed != copy) Log.w(Tag, "${file.name} was not copied to $ReviewFolder: '$listed'")
 }
 
-private fun shell(command: String): String {
+internal fun shell(command: String): String {
 	val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 	return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
 		it.readBytes().decodeToString().trim()

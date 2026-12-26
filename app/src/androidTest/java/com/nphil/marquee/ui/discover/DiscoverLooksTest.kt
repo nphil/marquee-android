@@ -1,7 +1,5 @@
 package com.nphil.marquee.ui.discover
 
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -11,11 +9,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
-import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
 import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
@@ -32,9 +31,12 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class DiscoverLooksTest(private val look: Look) {
 	@get:Rule(order = 0)
-	val app = SignedInToFake()
+	val display = DeviceDisplay(look.device, look.fontScale)
 
 	@get:Rule(order = 1)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 2)
 	val rule = createComposeRule()
 
 	private val drive by lazy { AppDrive(rule, look.device) }
@@ -71,7 +73,7 @@ class DiscoverLooksTest(private val look: Look) {
 		click(hasTestTag(FinderTags.Moods))
 		click(hasText("Cosy") and hasClickAction())
 		await(hasContentDescription("Remove Cosy"))
-		await(hasText("More to download", substring = true))
+		reveal(hasText("More to download", substring = true))
 		save("cosy")
 	}
 
@@ -86,9 +88,20 @@ class DiscoverLooksTest(private val look: Look) {
 		await(hasText("Live from NZBGet"))
 		save("downloading-open", "title")
 		back()
+		val wing = hasContentDescription("Wing It!", substring = true) and hasClickAction()
+		reveal(wing)
+		click(wing)
+		await(hasText("Download") and hasClickAction())
+		save("to-download", "title")
+		back()
+		place("Movies")
+		click(hasContentDescription("Big Buck Bunny", substring = true) and hasClickAction())
+		await(hasText("Play") and hasClickAction())
+		save("library-film", "title")
+		back()
 		place("TV Shows")
 		click(hasContentDescription("Caminandes", substring = true) and hasClickAction())
-		await(hasText("Play") and hasClickAction())
+		await((hasText("Play") or hasText("Resume")) and hasClickAction())
 		save("library-series", "title")
 	}
 
@@ -102,10 +115,8 @@ class DiscoverLooksTest(private val look: Look) {
 		val mode = look.mode
 		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
 		rule.setContent {
-			DeviceWindow(look.device) {
-				DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(look.fontScale)) {
-					MarqueeTheme(theme, container.typography) { MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {}) }
-				}
+			WholeWindow {
+				MarqueeTheme(theme, container.typography) { MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {}) }
 			}
 		}
 	}

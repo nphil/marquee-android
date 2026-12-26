@@ -6,16 +6,20 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.nphil.marquee.core.TabLayout
 import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
-import com.nphil.marquee.testing.DeviceWindow
+import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
+import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
 import com.nphil.marquee.ui.theme.LucentTheme
 import com.nphil.marquee.ui.theme.MarqueeTheme
@@ -36,9 +40,12 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class DiscoverJobsTest(private val device: Device) {
 	@get:Rule(order = 0)
-	val app = SignedInToFake()
+	val display = DeviceDisplay(device)
 
 	@get:Rule(order = 1)
+	val app = SignedInToFake()
+
+	@get:Rule(order = 2)
 	val rule = createComposeRule()
 
 	private val drive by lazy { AppDrive(rule, device) }
@@ -154,6 +161,14 @@ class DiscoverJobsTest(private val device: Device) {
 		back()
 		await(hasText("Without Western"))
 		save("nothing")
+		rule.onAllNodes(hasText("Clear all") and hasClickAction()).onLast().performClick()
+		awaitGone(hasContentDescription("Remove Western"))
+		await(hasTestTag("request.movie/9103"))
+		click(hasTestTag(FinderTags.Moods))
+		click(hasText("Heists") and hasClickAction())
+		click(hasTestTag(FinderTags.Refine))
+		pick("Genre", "Western")
+		back()
 		click(hasText("Without Western"))
 		await(poster("The Velvet Vault"))
 	}
@@ -166,7 +181,7 @@ class DiscoverJobsTest(private val device: Device) {
 		await(hasSetTextAction())
 		rule.onNode(hasSetTextAction()).performTextInput("Wing")
 		await(hasText("More to download", substring = true))
-		reveal(poster("Wing It!"))
+		reveal(if (device == Device.Phone) hasClickLabel("Open Wing It!") else poster("Wing It!"))
 		save("search")
 	}
 
@@ -193,7 +208,7 @@ class DiscoverJobsTest(private val device: Device) {
 		val container = app.container
 		val theme = container.themes.resolve(if (mode == ThemeMode.Dark) LucentTheme.DEFAULT_DARK else LucentTheme.DEFAULT_LIGHT, mode)
 		rule.setContent {
-			DeviceWindow(device) {
+			WholeWindow {
 				MarqueeTheme(theme, container.typography) { MarqueeApp(container, ThemeChoice(matchSystem = false, fixedMode = mode), onTheme = {}) }
 			}
 		}
