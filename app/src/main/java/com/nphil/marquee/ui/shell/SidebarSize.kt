@@ -15,9 +15,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-// Widths in dp. The sidebar rests as the rail, or open at any width from OPEN_MIN_DP up to the window's limit; a width
-// between the two is only passed through. OPEN_MIN_DP is where the widest label (the brand) has room.
-internal const val RAIL_DP = 72f
+// Widths in dp. The sidebar rests as a rail with a name under each icon, as icons alone, or open at any width from
+// OPEN_MIN_DP up to the window's limit; the widths between are only passed through. OPEN_MIN_DP is where the widest
+// label (the brand) has room.
+internal const val ICONS_DP = 72f
+internal const val RAIL_DP = 96f
 internal const val OPEN_DP = 236f
 internal const val OPEN_MIN_DP = 176f
 private const val OPEN_MAX_DP = 360f
@@ -25,11 +27,14 @@ private const val OPEN_MAX_DP = 360f
 /** The sidebar never takes more than this share of the window, so the page keeps room. */
 private const val WINDOW_SHARE = 0.4f
 
-/** How far ahead a fling is projected when deciding between the rail and open. */
+/** How far ahead a fling is projected when deciding where the sidebar rests. */
 private const val THROW_SECONDS = 0.15f
 
+/** The names under the icons are gone at this width, when the ones beside them start to show. */
+private const val NAMES_GONE_DP = 120f
+
 /** The labels fade in between these widths, so they are never squeezed against the pane's edge. */
-private const val LABELS_FROM_DP = 96f
+private const val LABELS_FROM_DP = NAMES_GONE_DP
 private const val LABELS_FULL_DP = 156f
 
 /** Closer than this to where it rests, the width just lands. */
@@ -42,14 +47,22 @@ internal fun sidebarLimit(windowDp: Float): Float = minOf(OPEN_MAX_DP, windowDp 
 
 /**
  * Where the sidebar rests after a finger lets go of it at [width] dp moving [velocity] dp/s: the rail when it was dragged
- * or thrown narrow, otherwise the width it was left at.
+ * or thrown narrow, its icons alone when that was past the rail, otherwise the width it was left at.
  */
 internal fun sidebarRest(width: Float, velocity: Float, limit: Float): Float {
 	val thrown = width + velocity * THROW_SECONDS
-	return if (thrown < (RAIL_DP + OPEN_MIN_DP) / 2) RAIL_DP else width.coerceIn(OPEN_MIN_DP, limit)
+	return when {
+		thrown < (ICONS_DP + RAIL_DP) / 2 -> ICONS_DP
+		thrown < (RAIL_DP + OPEN_MIN_DP) / 2 -> RAIL_DP
+		else -> width.coerceIn(OPEN_MIN_DP, limit)
+	}
 }
 
-/** How visible the labels are at [width] dp: not at all in the rail, fully once the width has room for them. */
+/** How visible the names under the icons are at [width] dp: fully in the rail, and not at all as icons alone or once it opens. */
+internal fun sidebarNames(width: Float): Float =
+	(if (width < RAIL_DP) (width - ICONS_DP) / (RAIL_DP - ICONS_DP) else (NAMES_GONE_DP - width) / (NAMES_GONE_DP - RAIL_DP)).coerceIn(0f, 1f)
+
+/** How visible the labels beside the icons are at [width] dp: not at all in the rail, fully once the width has room for them. */
 internal fun sidebarLabels(width: Float): Float = ((width - LABELS_FROM_DP) / (LABELS_FULL_DP - LABELS_FROM_DP)).coerceIn(0f, 1f)
 
 /**
@@ -57,7 +70,7 @@ internal fun sidebarLabels(width: Float): Float = ((width - LABELS_FROM_DP) / (L
  * [moving] are state that only layout and draw read, so a drag recomposes nothing.
  */
 @Stable
-class SidebarSize(expanded: Boolean, open: Float) {
+class SidebarSize(expanded: Boolean, open: Float, iconsOnly: Boolean = false) {
 	/** Whether it rests open rather than as the rail. */
 	var expanded by mutableStateOf(expanded)
 		private set
@@ -66,11 +79,17 @@ class SidebarSize(expanded: Boolean, open: Float) {
 	var open by mutableFloatStateOf(open)
 		private set
 
+	/** Whether the rail was dragged down to its icons, which it then closes to. */
+	var iconsOnly by mutableStateOf(iconsOnly)
+		private set
+
+	private val closed: Float get() = if (iconsOnly) ICONS_DP else RAIL_DP
+
 	/** True while a finger holds the handle. */
 	var dragging by mutableStateOf(false)
 		private set
 
-	private var live by mutableFloatStateOf(if (expanded) open else RAIL_DP)
+	private var live by mutableFloatStateOf(if (expanded) open else if (iconsOnly) ICONS_DP else RAIL_DP)
 	private var limit by mutableFloatStateOf(OPEN_MAX_DP)
 	private var density by mutableFloatStateOf(1f)
 	private var inset by mutableFloatStateOf(0f)
@@ -84,10 +103,10 @@ class SidebarSize(expanded: Boolean, open: Float) {
 	private var grab = 0f
 
 	/** The width in dp right now, never past what the window allows. */
-	val width: Float get() = live.coerceIn(RAIL_DP, limit)
+	val width: Float get() = live.coerceIn(ICONS_DP, limit)
 
 	/** The widths a drag can reach, in dp. */
-	internal val range: ClosedFloatingPointRange<Float> get() = RAIL_DP..limit
+	internal val range: ClosedFloatingPointRange<Float> get() = ICONS_DP..limit
 
 	/** The sidebar's width in px from the window's start edge, its start inset included. */
 	val widthPx: Float get() = width * density + inset
@@ -104,7 +123,7 @@ class SidebarSize(expanded: Boolean, open: Float) {
 
 	fun toggle(scope: CoroutineScope) {
 		expanded = !expanded
-		settle(scope, if (expanded) open.coerceIn(OPEN_MIN_DP, limit) else RAIL_DP, 0f)
+		settle(scope, if (expanded) open.coerceIn(OPEN_MIN_DP, limit) else closed, 0f)
 	}
 
 	fun dragStarted() {
@@ -117,7 +136,7 @@ class SidebarSize(expanded: Boolean, open: Float) {
 
 	/** Follows the finger, which has travelled [dp] since it took hold. */
 	fun dragBy(dp: Float) {
-		live = (grab + dp).coerceIn(RAIL_DP, limit)
+		live = (grab + dp).coerceIn(ICONS_DP, limit)
 	}
 
 	/** The finger let go moving [velocity] dp/s. */
@@ -131,7 +150,7 @@ class SidebarSize(expanded: Boolean, open: Float) {
 
 	private fun rest(scope: CoroutineScope, target: Float, velocity: Float) {
 		expanded = target > RAIL_DP
-		if (expanded) open = target
+		if (expanded) open = target else iconsOnly = target < RAIL_DP
 		settle(scope, target, velocity)
 	}
 
@@ -159,8 +178,8 @@ class SidebarSize(expanded: Boolean, open: Float) {
 	companion object {
 		/** Keeps the person's choice across a recreated activity; the width itself is rebuilt at rest. */
 		val Saver = listSaver<SidebarSize, Any>(
-			save = { listOf(it.expanded, it.open) },
-			restore = { SidebarSize(it[0] as Boolean, it[1] as Float) },
+			save = { listOf(it.expanded, it.open, it.iconsOnly) },
+			restore = { SidebarSize(it[0] as Boolean, it[1] as Float, it[2] as Boolean) },
 		)
 	}
 }

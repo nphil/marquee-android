@@ -19,18 +19,21 @@ class SidebarSizeTest {
 	@Test
 	fun aFingerLetGoNarrowOrThrownNarrowLeavesTheRailAndOtherwiseKeepsTheWidth() {
 		assertEquals(RAIL_DP, sidebarRest(110f, 0f, 360f), 0f)
-		assertEquals(RAIL_DP, sidebarRest(150f, -400f, 360f), 0f)
+		assertEquals(RAIL_DP, sidebarRest(170f, -400f, 360f), 0f)
 		assertEquals(300f, sidebarRest(300f, 0f, 360f), 0f)
 		// Open, but never narrower than the labels need, and never wider than the window allows.
-		assertEquals(OPEN_MIN_DP, sidebarRest(130f, 0f, 360f), 0f)
+		assertEquals(OPEN_MIN_DP, sidebarRest(140f, 0f, 360f), 0f)
 		assertEquals(OPEN_MIN_DP, sidebarRest(110f, 400f, 360f), 0f)
 		assertEquals(360f, sidebarRest(500f, 0f, 360f), 0f)
+		assertEquals(ICONS_DP, sidebarRest(80f, 0f, 360f), 0f)
+		assertEquals(ICONS_DP, sidebarRest(RAIL_DP, -400f, 360f), 0f)
 	}
 
 	@Test
-	fun labelsAreHiddenInTheRailAndFullOnceThereIsRoomForThem() {
+	fun namesAreUnderTheIconsInTheRailAndBesideThemOnceThereIsRoom() {
+		assertEquals(listOf(0f, 1f, 0f, 0f), listOf(ICONS_DP, RAIL_DP, 120f, OPEN_DP).map(::sidebarNames))
 		assertEquals(0f, sidebarLabels(RAIL_DP), 0f)
-		assertEquals(0.5f, sidebarLabels(126f), 0.001f)
+		assertEquals(0.5f, sidebarLabels(138f), 0.001f)
 		assertEquals(1f, sidebarLabels(OPEN_DP), 0f)
 	}
 
@@ -49,7 +52,7 @@ class SidebarSizeTest {
 		sidebar.dragBy(500f)
 		assertEquals(sidebarLimit(1000f), sidebar.width, 0f)
 		sidebar.dragBy(-500f)
-		assertEquals(RAIL_DP, sidebar.width, 0f)
+		assertEquals(ICONS_DP, sidebar.width, 0f)
 	}
 
 	@Test
@@ -79,9 +82,10 @@ class SidebarSizeTest {
 
 	@Test
 	fun theChoiceSurvivesARecreatedActivity() {
-		val saved = with(SidebarSize.Saver) { SaverScope { true }.save(SidebarSize(expanded = false, open = 300f)) }
+		val saved = with(SidebarSize.Saver) { SaverScope { true }.save(SidebarSize(expanded = false, open = 300f, iconsOnly = true)) }
 		val restored = SidebarSize.Saver.restore(saved!!)!!
 		assertFalse(restored.expanded)
 		assertEquals(300f, restored.open, 0f)
+		assertEquals(ICONS_DP, restored.width, 0f)
 	}
 }

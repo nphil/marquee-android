@@ -286,9 +286,16 @@ file (`backup.*` bridge calls); Kotlin (`backup/`) decides what goes in and appl
 
 **Places** (`ui/shell/`). Home, Movies, TV Shows, Discover and Live TV (when the server has it) are the bar on a phone
 and the rail on a tablet, whose rail also holds the Watchlist and Saved with Settings at its end. The phone's profile
-menu holds the Watchlist, My requests, Saved, Edit Home and Settings; on a tablet Edit Home is the pencil on Home. `TabLayout` keeps each profile's order, and a
-place taken out of the rail opens from Home's title. Other libraries, collections and recommendations open from the
-title of Movies and TV Shows. A title's page keeps the bar or the rail.
+menu holds the Watchlist, My requests, Saved, Edit Home and Settings; on a tablet Edit Home is the pencil on Home.
+`TabLayout` keeps each profile's order. A place that is not in the rail, as My requests is not at first, opens from
+Home's title. Other libraries, collections and recommendations open from the title of Movies and TV Shows. A title's
+page keeps the bar or the rail.
+
+The rail (`SidebarSize`) has each place's name under its icon. Its edge drags down to the icons alone, or out to the
+wide form with the names beside them; the mark at its top opens and closes it. Names in the bar and the rail grow to
+1.2 times their size at most, and a bar with no room for them whole shows icons and only speaks the names.
+
+Menus, panels, sheets and toasts are drawn with `LucentTheme.panel`, which is always solid.
 
 **Finding** (`discover/FinderModel.kt`, `ui/discover/`). Search, Refine and Moods are one group on Home, Movies, TV
 Shows and Discover: a panel beside the page on a tablet; on a phone a sheet, a menu and a field over the title. What

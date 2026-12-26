@@ -47,9 +47,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,7 +95,7 @@ import kotlin.math.roundToInt
 private fun Destination.sidebarEntry() = SidebarDestination(name, title, tabIcon(false), tabIcon(true))
 
 /** What the person chose for the sidebar before; [expanded] and [width] are null while they have not chosen. */
-private class RememberedSidebar(val expanded: Boolean?, val width: Float?)
+private class RememberedSidebar(val expanded: Boolean?, val width: Float?, val iconsOnly: Boolean)
 
 /** What the root page shows: a tab or Settings, or a [place] opened over it. Equal values are the same screen. */
 private data class Showing(val page: String, val place: Destination?) {
@@ -118,13 +120,13 @@ private val LocalShell = compositionLocalOf<ShellState?> { null }
 /**
  * The signed-in app around its pages: the tabs in a bottom bar on a phone, in the sidebar on a tablet. They stay while a
  * title or a person is open in [content] and go only for a trailer, which fills the screen; [top] is the page on top.
- * The sidebar opens by default when the window is wide, and keeps the person's choice after that.
+ * The sidebar starts as a rail with a name under each icon, and keeps the width the person chose after that.
  */
 @Composable
 internal fun ShellFrame(container: AppContainer, navigator: Navigator, top: NavKey?, content: @Composable () -> Unit) {
 	val preferences = container.browse.preferences
 	val remembered by produceState<RememberedSidebar?>(null, preferences) {
-		value = RememberedSidebar(preferences.sidebarExpanded.first(), preferences.sidebarWidth.first())
+		value = RememberedSidebar(preferences.sidebarExpanded.first(), preferences.sidebarWidth.first(), preferences.sidebarIconsOnly.first())
 	}
 	val saved by preferences.tabLayout.collectAsStateWithLifecycle(initialValue = null as TabLayout?)
 	val sidebar = remembered
@@ -239,14 +241,17 @@ private fun BarFrame(
 					layout(bar.width, bar.height - scroll.hidden.roundToInt()) { bar.place(0, 0) }
 				},
 			) {
-				for (item in state.tabs) {
-					val on = state.showing.page == item.name
-					NavigationBarItem(
-						selected = on,
-						onClick = { state.select(item.name) },
-						icon = { Icon(painterResource(item.tabIcon(on)), contentDescription = null) },
-						label = { Text(item.title, maxLines = 1) },
-					)
+				NameScale {
+					val named = namesFit(state.tabs)
+					for (item in state.tabs) {
+						val on = state.showing.page == item.name
+						NavigationBarItem(
+							selected = on,
+							onClick = { state.select(item.name) },
+							icon = { Icon(painterResource(item.tabIcon(on)), contentDescription = item.title.takeIf { !named }) },
+							label = if (named) ({ Text(item.title, maxLines = 1, softWrap = false) }) else null,
+						)
+					}
 				}
 			}
 		},
@@ -264,6 +269,21 @@ private fun BarFrame(
 	}
 }
 
+/** Whether every tab's name fits whole under its icon. Where one does not, the icons stand alone and the names are only spoken. */
+@Composable
+private fun namesFit(tabs: List<Destination>): Boolean {
+	val measurer = rememberTextMeasurer()
+	val style = MaterialTheme.typography.labelMedium
+	val density = LocalDensity.current
+	val room = LocalConfiguration.current.screenWidthDp.dp / tabs.size
+	return remember(tabs, style, density, room) {
+		with(density) { tabs.all { measurer.measure(it.title, style, softWrap = false, maxLines = 1).size.width <= (room - BarGap).toPx() } }
+	}
+}
+
+/** What Material's bar keeps free between two tabs. */
+private val BarGap = 8.dp
+
 @Composable
 private fun BoxWithConstraintsScope.SidebarFrame(
 	container: AppContainer,
@@ -277,7 +297,7 @@ private fun BoxWithConstraintsScope.SidebarFrame(
 	SideEffect { anchor.hidden = { 0f } }
 	val glasses = container.glasses
 	val bigScreen = if (glasses.isConnected) remember(glasses.remoteTitle, glasses.symbol) { BigScreenEntry(glasses.remoteTitle, glasses.symbol, glasses::showRemote) } else null
-	val sizing = rememberSaveable(saver = SidebarSize.Saver) { SidebarSize(remembered.expanded ?: true, remembered.width ?: OPEN_DP) }
+	val sizing = rememberSaveable(saver = SidebarSize.Saver) { SidebarSize(remembered.expanded ?: false, remembered.width ?: OPEN_DP, remembered.iconsOnly) }
 	val scope = rememberCoroutineScope()
 	val density = LocalDensity.current
 	val direction = LocalLayoutDirection.current
@@ -296,10 +316,11 @@ private fun BoxWithConstraintsScope.SidebarFrame(
 			selected = state.showing.page,
 			onSelect = state.select,
 			sizing = sizing,
-			onResize = { expanded, open ->
+			onResize = {
 				scope.launch {
-					container.browse.preferences.setSidebarExpanded(expanded)
-					container.browse.preferences.setSidebarWidth(open)
+					container.browse.preferences.setSidebarExpanded(sizing.expanded)
+					container.browse.preferences.setSidebarWidth(sizing.open)
+					container.browse.preferences.setSidebarIconsOnly(sizing.iconsOnly)
 				}
 			},
 			settingsProfile = state.profile,
@@ -313,7 +334,7 @@ private fun BoxWithConstraintsScope.SidebarFrame(
 				// Slide the wide page behind the trailing clip. Reflow posters once, when the sidebar lands, not at each step.
 				val width = if (sizing.moving) {
 					val full = shellWidth - startInsets.getLeft(this, layoutDirection) - startInsets.getRight(this, layoutDirection)
-					(full - RAIL_DP.dp.roundToPx()).coerceAtLeast(available.maxWidth)
+					(full - ICONS_DP.dp.roundToPx()).coerceAtLeast(available.maxWidth)
 				} else {
 					available.maxWidth
 				}
@@ -374,7 +395,7 @@ private fun Page(
 			onOpenWatchlist = { places.open(Destination.Watchlist) },
 			onSignIn = signOut,
 			places = places,
-			titlePlaces = if (shell.wide) titlePlaces(places.others) else emptyList(),
+			titlePlaces = if (shell.wide) places.others else emptyList(),
 			barActions = { edit -> if (shell.wide) EditHomeButton(edit) else HomeActions(container, shell, edit) },
 		)
 		Destination.Movies -> LibraryScreen(container, place, SeerrKind.Movie, onSignIn = signOut, onBack = back)

@@ -37,6 +37,11 @@ interface BrowsePreferences {
 
 	suspend fun setSidebarWidth(dp: Float)
 
+	/** Whether the tablet's closed sidebar was dragged down to its icons, without their names. */
+	val sidebarIconsOnly: Flow<Boolean>
+
+	suspend fun setSidebarIconsOnly(iconsOnly: Boolean)
+
 	/** How tall the minimised player's bar is in dp, as the person last dragged it; null until they drag it. */
 	val miniBarHeight: Flow<Float?>
 

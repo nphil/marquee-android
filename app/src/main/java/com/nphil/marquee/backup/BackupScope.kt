@@ -47,7 +47,7 @@ internal object BackupScope {
 
 	private val deviceOnly = setOf(
 		"plex.clientIdentifier", "plex.addresses", "plex.profile",
-		"shell.sidebarExpanded", "shell.sidebarWidth", "player.miniBarHeight",
+		"shell.sidebarExpanded", "shell.sidebarWidth", "shell.sidebarIconsOnly", "player.miniBarHeight",
 		// Whether Seerr's check of this sign-in passed is this device's, like the cookie it is about.
 		"marquee.seerr.verified",
 	)

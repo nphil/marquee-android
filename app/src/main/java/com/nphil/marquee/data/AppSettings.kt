@@ -220,6 +220,12 @@ class AppSettings(context: Context) : BrowsePreferences, MarkStore {
 		store.edit { it[SIDEBAR_WIDTH] = dp }
 	}
 
+	override val sidebarIconsOnly: Flow<Boolean> = store.data.map { it[SIDEBAR_ICONS] ?: false }.distinctUntilChanged()
+
+	override suspend fun setSidebarIconsOnly(iconsOnly: Boolean) {
+		store.edit { it[SIDEBAR_ICONS] = iconsOnly }
+	}
+
 	override val miniBarHeight: Flow<Float?> = store.data.map { it[MINI_BAR_HEIGHT] }.distinctUntilChanged()
 
 	override suspend fun setMiniBarHeight(dp: Float) {
@@ -307,6 +313,7 @@ class AppSettings(context: Context) : BrowsePreferences, MarkStore {
 		val addressSerializer = MapSerializer(String.serializer(), String.serializer())
 		val SIDEBAR_EXPANDED = booleanPreferencesKey("shell.sidebarExpanded")
 		val SIDEBAR_WIDTH = floatPreferencesKey("shell.sidebarWidth")
+		val SIDEBAR_ICONS = booleanPreferencesKey("shell.sidebarIconsOnly")
 		val MINI_BAR_HEIGHT = floatPreferencesKey("player.miniBarHeight")
 		val TAB_ORDER = stringPreferencesKey("shell.tabOrder")
 		val TAB_SHOWN = stringPreferencesKey("shell.tabsShown")

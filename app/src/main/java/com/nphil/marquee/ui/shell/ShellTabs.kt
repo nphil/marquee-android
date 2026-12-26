@@ -2,12 +2,16 @@ package com.nphil.marquee.ui.shell
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import com.nphil.marquee.R
 import com.nphil.marquee.core.Destination
@@ -52,10 +56,16 @@ internal fun routePlace(destination: Destination, tabs: List<Destination>, avail
 }
 
 /**
- * What Home's title opens on a tablet: the places that are not in its sidebar. My requests is not among them, since
- * Discover's first shelf opens it.
+ * The names of places in the bar and the rail grow with the reader's text size only this far. Larger ones would be cut
+ * off, and what is left of a word is worse than a smaller whole one.
  */
-internal fun titlePlaces(others: List<Destination>): List<Destination> = others - Destination.MyRequests
+private const val NAME_SCALE = 1.2f
+
+@Composable
+internal fun NameScale(content: @Composable () -> Unit) {
+	val density = LocalDensity.current
+	CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(NAME_SCALE)), content = content)
+}
 
 /** The icon of a tab: the filled one while [selected], for the destinations that have one. */
 internal fun Destination.tabIcon(selected: Boolean): Int = if (!selected) icon else when (this) {

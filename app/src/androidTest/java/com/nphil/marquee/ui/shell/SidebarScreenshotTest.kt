@@ -161,14 +161,27 @@ class SidebarScreenshotTest {
 	}
 
 	@Test
-	fun draggingTheHandleNarrowSnapsToTheRailAndKeepsTheOpenWidth() {
+	fun draggingTheHandleNarrowSnapsToTheRailThenToItsIconsAndKeepsTheOpenWidth() {
 		sizing = SidebarSize(expanded = true, open = OPEN_DP)
 		show()
-		handle().performTouchInput { swipe(center, center - Offset(200.dp.toPx(), 0f)) }
+		handle().performTouchInput { swipe(center, center - Offset(130.dp.toPx(), 0f), durationMillis = SlowSwipeMillis) }
 		rule.waitForIdle()
 		assertFalse(sizing.expanded)
 		assertEquals(RAIL_DP, sizing.width, 0.5f)
 		assertEquals(false to OPEN_DP, resized)
+
+		handle().performTouchInput { swipe(center, center - Offset(40.dp.toPx(), 0f), durationMillis = SlowSwipeMillis) }
+		rule.waitForIdle()
+		assertEquals(ICONS_DP, sizing.width, 0.5f)
+		rule.onNodeWithTag(Shell).saveScreenshot("sidebar-tablet-icons")
+
+		// Opened and closed again it returns to what it was dragged to.
+		brand().performClick()
+		rule.waitForIdle()
+		assertEquals(OPEN_DP, sizing.width, 0.5f)
+		brand().performClick()
+		rule.waitForIdle()
+		assertEquals(ICONS_DP, sizing.width, 0.5f)
 	}
 
 	@Test
@@ -262,7 +275,7 @@ class SidebarScreenshotTest {
 							selected = selected.value,
 							onSelect = { selected.value = it },
 							sizing = sizing,
-							onResize = { expanded, open -> resized = expanded to open },
+							onResize = { resized = sizing.expanded to sizing.open },
 							settingsProfile = profile.value,
 						)
 						PlaceholderContent()
@@ -310,6 +323,9 @@ class SidebarScreenshotTest {
 
 		/** Long enough for the pane to be most of the way open while its labels and the mark are still moving. */
 		const val MidAnimationMillis = 150L
+
+		/** Slow enough that letting go is no throw. */
+		const val SlowSwipeMillis = 1_500L
 
 		/** The pane's width less the rail's. */
 		const val OpenGrowth = OPEN_DP - RAIL_DP
