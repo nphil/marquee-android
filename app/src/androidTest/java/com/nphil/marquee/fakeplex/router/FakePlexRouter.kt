@@ -255,12 +255,33 @@ class FakePlexRouter(private val fixtures: Fixtures) {
 
 	private fun derived(base: String, query: List<Pair<String, String?>>): JsonElement? {
 		if (base == "pms/library/all") return libraryWide()
+		if (base == "discover/library/metadata/matches") return catalogueMatch(query)
+		// On nobody's Watchlist unless a fixture says so.
+		if (base.startsWith("discover/library/metadata/") && base.endsWith("/userState")) {
+			return buildJsonObject { put("MediaContainer", buildJsonObject { put("UserState", JsonObject(emptyMap())) }) }
+		}
 		val keys = base.removePrefix("pms/library/metadata/")
 		if (keys != base && ',' in keys && '/' !in keys) return items(keys.split(','))
 		if (base.startsWith("pms/livetv/dvrs/") && base.endsWith("/tune")) return load("pms/livetv/tune.json")
 		if (!base.endsWith("/firstCharacter")) return null
 		val all = load(base.dropLast("firstCharacter".length) + "all.json") as? JsonObject ?: return null
 		return firstCharacters(all, query)
+	}
+
+	/** The online catalogue has an entry for every title, by the TMDB id it is looked up with. */
+	private fun catalogueMatch(query: List<Pair<String, String?>>): JsonElement? {
+		val id = query.firstOrNull { it.first == "guid" }?.second?.substringAfterLast('/') ?: return null
+		val type = if (query.any { it == "type" to "1" }) "movie" else "show"
+		return buildJsonObject {
+			put("MediaContainer", buildJsonObject {
+				put("size", 1)
+				put("Metadata", JsonArray(listOf(buildJsonObject {
+					put("ratingKey", "tmdb$id")
+					put("guid", "plex://$type/tmdb$id")
+					put("type", type)
+				})))
+			})
+		}
 	}
 
 	/** `/library/metadata/1,2`: the items' own fixtures together. */

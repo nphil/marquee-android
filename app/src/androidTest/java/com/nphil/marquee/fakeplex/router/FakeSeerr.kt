@@ -219,7 +219,16 @@ internal class FakeSeerr(catalogue: JsonObject) {
 		title["runtime"]?.let { put("runtime", it) }
 		put("genres", named(title.ints("genres"), GENRES))
 		put("keywords", named(title.ints("keywords"), KEYWORDS))
-		put("credits", buildJsonObject { put("cast", cast) })
+		val maker = if (title.text("kind") == "movie") "crew" else "createdBy"
+		val made = JsonArray(listOf(buildJsonObject {
+			put("name", "Ines Marlow")
+			if (maker == "crew") put("job", "Director")
+		}))
+		put("credits", buildJsonObject {
+			put("cast", cast)
+			if (maker == "crew") put("crew", made)
+		})
+		if (maker == "createdBy") put(maker, made)
 		put("externalIds", buildJsonObject { put("tvdbId", title["id"]!!) })
 		put("seasons", JsonArray(title.seasons().map { (number, episodes) ->
 			buildJsonObject {

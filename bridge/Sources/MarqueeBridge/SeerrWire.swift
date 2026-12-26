@@ -141,6 +141,8 @@ struct SeerrRequestWire: Encodable {
 struct SeerrStatusWire: Encodable {
     let badge: SeerrBadgeWire
     let requestedBy: String?
+    /// When the open request was made, in seconds since 1970.
+    let requestedAt: Double?
 }
 
 /// The Plex item Seerr links a title to; `confirmed` when the link names the signed-in server.
@@ -202,7 +204,10 @@ struct SeerrTitlePageWire: Encodable {
 
     private static func status(_ media: SeerrMedia?, is4K: Bool) -> SeerrStatusWire? {
         guard let media, let badge = media.badge(is4K: is4K) else { return nil }
-        return SeerrStatusWire(badge: SeerrBadgeWire(badge), requestedBy: media.openRequest(is4K: is4K)?.requesterName)
+        let request = media.openRequest(is4K: is4K)
+        return SeerrStatusWire(
+            badge: SeerrBadgeWire(badge), requestedBy: request?.requesterName, requestedAt: request?.createdAt?.timeIntervalSince1970
+        )
     }
 
     private static func choices(_ details: SeerrDetails, is4K: Bool, settings: SeerrServerSettings) -> [SeerrSeasonWire] {

@@ -114,15 +114,16 @@ enum DiscoverCalls {
             ))
         case "discover.status":
             let call = try read(StatusCall.self)
-            let monitor = RequestMonitor(
-                seerr: client, radarr: try call.radarr?.client(.radarr, services.transport),
-                sonarr: try call.sonarr?.client(.sonarr, services.transport),
-                nzbget: try call.nzbget.map { NZBGetClient(config: try $0.parsed.get(), transport: services.transport) }
-            )
-            let reports = await monitor.check(call.subjects.map(\.core))
+            let reports = try await call.monitor(seerr: client, services.transport).check(call.subjects.map(\.core))
             // A round Kotlin gave up on answers with whatever titles it reached, which reads as the rest being gone.
             try Task.checkCancellation()
             return try slot.reply(reports.map(StatusWire.init))
+        case "discover.anotherCopy":
+            let call = try read(StatusCall.self)
+            let monitor = try call.monitor(seerr: client, services.transport)
+            // Looked up again rather than named by Kotlin: the download the page showed may have been dealt with since.
+            for report in await monitor.check(call.subjects.map(\.core)) { try await monitor.lookForAnotherCopy(of: report) }
+            return try slot.reply(Empty())
         default:
             throw BridgeError.unknownMethod(method)
         }
@@ -249,6 +250,13 @@ enum DiscoverCalls {
         let radarr: ArrLinkWire?
         let sonarr: ArrLinkWire?
         let nzbget: NZBGetLink?
+
+        func monitor(seerr: SeerrClient, _ transport: any PlexTransport) throws -> RequestMonitor {
+            RequestMonitor(
+                seerr: seerr, radarr: try radarr?.client(.radarr, transport), sonarr: try sonarr?.client(.sonarr, transport),
+                nzbget: try nzbget.map { NZBGetClient(config: try $0.parsed.get(), transport: transport) }
+            )
+        }
     }
 }
 

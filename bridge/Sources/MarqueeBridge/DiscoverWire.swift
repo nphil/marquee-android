@@ -228,6 +228,7 @@ struct DiscoverTitleWire: Encodable {
     let scores: TitleScoresWire
     let themes: [ThemeWire]
     let cast: [Cast]
+    let directors: [String]
     /// `YYYY-MM-DD`.
     let releaseDate: String?
 
@@ -236,6 +237,7 @@ struct DiscoverTitleWire: Encodable {
         scores = TitleScoresWire(tmdbID: page.details.title.tmdbID, page.ratings)
         themes = page.themes.map(ThemeWire.init)
         cast = page.cast.map { Cast(tmdbID: $0.tmdbID, name: $0.name, role: $0.character, photo: $0.profilePath) }
+        directors = page.directors
         releaseDate = page.details.title.releaseDate
     }
 }
@@ -251,6 +253,19 @@ struct SubjectWire: Codable {
 
 /// How a request stands. `state` is `RequestStatus`'s case; the rest is only what the services said.
 struct StatusWire: Encodable {
+    /// `RequestStep`'s kind and state by their case names.
+    struct Step: Encodable {
+        let kind: String
+        let state: String
+    }
+
+    /// The download that needs attention.
+    struct Problem: Encodable {
+        let isImport: Bool
+        let quality: String?
+        let bytesTotal: Int64?
+    }
+
     let kind: SeerrMediaKind
     let tmdbID: Int
     let state: String
@@ -264,12 +279,18 @@ struct StatusWire: Encodable {
     var download: DownloadWire?
     /// Radarr or Sonarr is set up and did not answer.
     let unreachable: String?
+    let steps: [Step]
+    let problem: Problem?
 
     init(_ report: RequestReport) {
         kind = report.subject.kind
         tmdbID = report.subject.tmdbID
         title = report.status.title
         unreachable = report.unreachable?.appName
+        steps = report.status.steps(isImport: report.problem?.isImport ?? false).map {
+            Step(kind: String(describing: $0.kind), state: String(describing: $0.state))
+        }
+        problem = report.problem.map { Problem(isImport: $0.isImport, quality: $0.quality, bytesTotal: $0.bytesTotal) }
         switch report.status {
         case .notRequested: state = "notRequested"
         case .awaitingApproval: state = "awaitingApproval"
@@ -304,6 +325,8 @@ struct DownloadWire: Encodable {
     let bytesLeft: Int64?
     let secondsLeft: Double?
     let bytesPerSecond: Int64?
+    let health: Int?
+    let quality: String?
 
     init(_ progress: DownloadProgress) {
         phase = String(describing: progress.phase)
@@ -312,6 +335,8 @@ struct DownloadWire: Encodable {
         bytesLeft = progress.bytesLeft
         secondsLeft = progress.secondsLeft
         bytesPerSecond = progress.bytesPerSecond
+        health = progress.health
+        quality = progress.quality
     }
 }
 

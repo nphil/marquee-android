@@ -5,12 +5,12 @@ import Testing
 
 @testable import MarqueeBridge
 
-/// The Seerr calls against the FakePlex Seerr fixtures (DESIGN §8.8): what Kotlin reads for Discover, search, a
-/// title page and My Requests, and the sign-in cookie a Plex profile's first call hands back.
+/// The Seerr calls (DESIGN §8.8): what Kotlin reads for Discover, search, a title page and My Requests, and the
+/// sign-in cookie a Plex profile's first call hands back.
 @Suite struct SeerrCallsTests {
-    /// Serves `core/UITests/FakePlex/seerr`, with its `@query=` and `@after=` variants.
+    /// Serves one film, its request once one is sent, and below those the files of `core/UITests/FakePlex/seerr`.
     private final class Fixtures: PlexTransport, Sendable {
-        private let lastWrite = Mutex<String?>(nil)
+        private let requested = Mutex(false)
         private let cookies: Bool
         let sent = Mutex<[PlexRequest]>([])
 
@@ -22,15 +22,10 @@ import Testing
             sent.withLock { $0.append(request) }
             let path = request.url.path
             let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../core/UITests/FakePlex/seerr")
-            if request.method != .get {
-                lastWrite.withLock { $0 = path.split(separator: "/").joined(separator: "_") }
+            if let answer = film(request.method, path) {
+                return PlexHTTPResponse(status: 200, body: try JSONSerialization.data(withJSONObject: answer))
             }
-            var candidates: [String] = []
-            if request.method == .get, let write = lastWrite.withLock({ $0 }) { candidates.append("\(path)@after=\(write).json") }
-            for item in request.url.query?.split(separator: "&") ?? [] {
-                candidates.append("\(path)@\(item).json")
-            }
-            candidates.append("\(path).json")
+            var candidates = ["\(path).json"]
             // Signing in answers with the user, as `auth/me` does.
             if path == "/api/v1/auth/plex" { candidates.append("/api/v1/auth/me.json") }
             var headers: [String: String] = [:]
@@ -41,6 +36,24 @@ import Testing
                 }
             }
             return PlexHTTPResponse(status: 404, body: Data(#"{"message":"missing"}"#.utf8))
+        }
+
+        private func film(_ method: HTTPMethod, _ path: String) -> [String: Any]? {
+            if method == .post, path == "/api/v1/request" { requested.withLock { $0 = true } }
+            let order: [String: Any] = ["id": 502, "status": 1, "type": "movie", "is4k": false, "media": ["tmdbId": 9101, "mediaType": "movie", "status": 2]]
+            var film: [String: Any] = ["id": 9101, "mediaType": "movie", "title": "Wing It!", "releaseDate": "2023-09-20", "posterPath": "/9101.jpg", "voteCount": 900]
+            let isRequested = requested.withLock { $0 }
+            if isRequested { film["mediaInfo"] = ["status": 2, "requests": [order]] }
+            func list(_ results: [[String: Any]]) -> [String: Any] {
+                ["page": 1, "totalPages": 1, "totalResults": results.count, "results": results, "pageInfo": ["page": 1, "pages": 1, "results": results.count]]
+            }
+            return switch (method, path) {
+            case (.get, "/api/v1/search"): list([film])
+            case (.get, "/api/v1/movie/9101"): film
+            case (.get, "/api/v1/request"): list(isRequested ? [order] : [])
+            case (.post, "/api/v1/request"): order
+            default: nil
+            }
         }
     }
 
@@ -115,7 +128,7 @@ import Testing
         #expect(((after["status"] as? [String: Any])?["badge"] as? [String: Any])?["name"] as? String == "pending")
         #expect(after["canRequest"] as? Bool == false)
         let mine = try #require(try await call("seerr.requests", on: transport, clients: clients)["value"] as? [[String: Any]])
-        #expect(mine.map { $0["id"] as? Int } == [502, 501])
+        #expect(mine.map { $0["id"] as? Int } == [502])
     }
 
     @Test func aPlexProfileSignsInOnceAndHandsBackItsCookie() async throws {

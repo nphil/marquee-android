@@ -70,6 +70,9 @@ enum DetailCalls {
         case "watchlist.find":
             let call = try decode(TMDBCall.self, payload)
             return try Reply.ok(CatalogueGuid(guid: try await methods.watchlist(token: call.token).guid(call.kind, tmdbID: call.tmdbID)))
+        case "watchlist.tmdb":
+            let call = try decode(WatchlistCall.self, payload)
+            return try Reply.ok(CatalogueID(tmdbID: try await methods.watchlist(token: call.token).tmdbID(guid: call.guid)))
         case "watchlist.add":
             let call = try decode(WatchlistCall.self, payload)
             try await methods.watchlist(token: call.token).add(guid: call.guid)
@@ -131,6 +134,10 @@ private struct TMDBCall: Decodable {
 /// The guid the watchlist takes; nil when Plex has no such title.
 private struct CatalogueGuid: Encodable {
     let guid: String?
+}
+
+private struct CatalogueID: Encodable {
+    let tmdbID: Int?
 }
 
 private struct Flag: Encodable {

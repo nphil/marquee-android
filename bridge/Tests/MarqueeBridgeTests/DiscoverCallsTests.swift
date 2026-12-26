@@ -16,6 +16,8 @@ import Testing
 
         var hosts: Set<String> { sent.withLock { Set($0.compactMap(\.url.host)) } }
 
+        var writes: [String] { sent.withLock { $0.filter { $0.method != .get }.map { "\($0.method.rawValue) \($0.url.path)" } } }
+
         func send(_ request: PlexRequest) async throws -> PlexHTTPResponse {
             sent.withLock { $0.append(request) }
             guard let body = answers(request) else { return PlexHTTPResponse(status: 404, body: Data("{}".utf8)) }
@@ -135,6 +137,30 @@ import Testing
         #expect(download["percent"] as? Int == 62 && download["secondsLeft"] as? Double == 1080)
         #expect(download["bytesPerSecond"] == nil)
         #expect(network.hosts == ["seerr.local", "radarr.local"])
+    }
+
+    @Test func aDownloadThatStoppedIsReplacedByAnotherCopy() async throws {
+        let network = Network { request in
+            switch (request.url.host, request.url.path) {
+            case ("seerr.local", _): Self.film(1, "Film", media: ["status": 3, "requests": [["id": 1, "status": 2]]])
+            case ("radarr.local", "/api/v3/movie"): [["id": 7, "hasFile": false, "isAvailable": true]]
+            case ("radarr.local", "/api/v3/queue/details"):
+                [["id": 5, "movieId": 7, "size": 100, "sizeleft": 0, "status": "completed", "trackedDownloadStatus": "warning",
+                  "trackedDownloadState": "importBlocked", "quality": ["quality": ["name": "WEBDL-1080p"]]] as [String: Any]]
+            case ("radarr.local", "/api/v3/queue/5"): [:] as [String: Any]
+            default: nil
+            }
+        }
+        let params: [String: Any] = [
+            "subjects": [["kind": "movie", "tmdbID": 1]],
+            "radarr": ["address": "http://radarr.local:7878", "key": String(repeating: "a", count: 32)],
+        ]
+        let report = try #require((try await call("discover.status", params, on: network) as? [[String: Any]])?.first)
+        #expect(report["state"] as? String == "needsAttention")
+        #expect((report["problem"] as? [String: Any])?["isImport"] as? Bool == true)
+        #expect((report["steps"] as? [[String: Any]])?.last?["state"] as? String == "failed")
+        _ = try await call("discover.anotherCopy", params, on: network)
+        #expect(network.writes == ["DELETE /api/v3/queue/5"])
     }
 
     @Test func connectionTestsSayWhatIsWrong() async throws {
