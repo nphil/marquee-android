@@ -43,9 +43,6 @@ class ReleaseWalk {
 		shell("logcat -b crash -c")
 		// The system's "Viewing full screen" bubble would lie over the player.
 		shell("settings put secure immersive_mode_confirmations confirmed")
-		// The emulator's launcher can stop answering while its window changes size, and its dialog would lie over Marquee.
-		shell("settings put global hide_error_dialogs 1")
-		device.findObject(By.text("Wait"))?.click()
 		shell("mkdir -p $SHOTS")
 		shell("pm clear $app")
 	}
@@ -55,7 +52,6 @@ class ReleaseWalk {
 		shell("wm size reset")
 		shell("wm density reset")
 		shell("settings put system font_scale 1.0")
-		shell("settings delete global hide_error_dialogs")
 		shell("rm -r $FOLDER $EMPTY")
 	}
 

@@ -65,10 +65,6 @@ class DeviceDisplay(private val device: Device, private val fontScale: Float = 1
 		val size = if (turned) DpSize(device.size.height, device.size.width) else device.size
 		val width = (size.width.value * scale).roundToInt()
 		val height = (size.height.value * scale).roundToInt()
-		// The emulator's launcher can hang on the change, and the system's word on that would cover every picture. The
-		// system reads the setting when its display changes; one already up is closed.
-		shell("settings put global hide_error_dialogs 1")
-		shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
 		shell("wm size ${width}x$height")
 		shell("wm density ${device.dpi}")
 		shell("settings put system font_scale $fontScale")

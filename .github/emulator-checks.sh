@@ -160,6 +160,14 @@ watch_host() {
 	watcher=$!
 }
 
+# Keeps the system's "isn't responding" off the screen. It takes the focus, so every Back the tests press goes to it: the
+# launcher often hangs while the emulator starts, and once that notice stood over 20 minutes of tests. With the setting on
+# the system closes an app that hangs without a word, and the broadcast closes a notice that is already up.
+quiet_system() {
+	adb shell settings put global hide_error_dialogs 1
+	adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+}
+
 # Starts the AVD again with the flags the runner gave it, and waits until it has booted. Its data is wiped: after the
 # emulator was killed, rm answered "Bad address" for the screenshots the first run had left on the card.
 revive_emulator() {
@@ -176,6 +184,7 @@ revive_emulator() {
 	for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
 		adb shell settings put global "$scale" 0.0
 	done
+	quiet_system
 }
 
 # Runs a phase in a shell of its own, so that its `set -e` holds, and again on a restarted emulator when that is what failed.
@@ -200,6 +209,7 @@ case "${1:-}" in
 		echo "Host: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs), $(nproc) cores"
 		capture_logcat first
 		watch_host
+		quiet_system
 		phase tests
 		phase walk
 		profile=0
