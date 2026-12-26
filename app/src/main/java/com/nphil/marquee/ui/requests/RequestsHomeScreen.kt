@@ -13,9 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,17 +67,17 @@ import com.nphil.marquee.core.SeerrGenre
 import com.nphil.marquee.core.SeerrRequest
 import com.nphil.marquee.core.SeerrTitle
 import com.nphil.marquee.ui.components.BackArrow
+import com.nphil.marquee.ui.components.BrowseList
+import com.nphil.marquee.ui.components.BrowseScaffold
 import com.nphil.marquee.ui.components.EmptyState
 import com.nphil.marquee.ui.components.RetryButton
 import com.nphil.marquee.ui.components.SectionHeader
 import com.nphil.marquee.ui.components.ShelfRow
 import com.nphil.marquee.ui.components.cardHeight
+import com.nphil.marquee.ui.components.pageScroll
 import com.nphil.marquee.ui.components.pressable
 import com.nphil.marquee.ui.theme.Radius
 import com.nphil.marquee.ui.theme.Space
-import com.nphil.marquee.ui.components.BrowseList
-import com.nphil.marquee.ui.components.BrowseScaffold
-import com.nphil.marquee.ui.components.pageScroll
 import com.nphil.marquee.ui.theme.lucent
 import java.text.DateFormat
 
@@ -207,7 +209,15 @@ private fun DiscoverContent(
 			},
 			modifier = Modifier.fillMaxSize(),
 		) {
+			val list = rememberLazyListState()
+			// Rows answer in any order. One landing above the first must not push a list still at its top down.
+			remember(shelves) {
+				Snapshot.withoutReadObservation {
+					if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+				}
+			}
 			BrowseList(
+				state = list,
 				modifier = Modifier.fillMaxSize(),
 				contentPadding = PaddingValues(top = Space.s2, bottom = bottom + Space.inset),
 				verticalArrangement = Arrangement.spacedBy(Space.s3),
