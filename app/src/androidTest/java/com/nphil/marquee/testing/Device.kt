@@ -1,5 +1,6 @@
 package com.nphil.marquee.testing
 
+import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.util.DisplayMetrics
@@ -70,8 +71,19 @@ class DeviceDisplay(private val device: Device, private val fontScale: Float = 1
 			val real = DisplayMetrics().also { @Suppress("DEPRECATION") display.getRealMetrics(it) }
 			real.widthPixels == width && real.heightPixels == height
 		}) { "the display did not become $width x $height" }
-		// An activity started before the new values arrive would be started over, without its content.
-		holds { context.resources.configuration.let { it.densityDpi == device.dpi && it.fontScale == fontScale } }
+		// Size, density and text size reach the app one by one, and each starts an open activity over without the test's
+		// content, so the test begins once nothing has changed for a while.
+		var seen = Configuration(context.resources.configuration)
+		var since = SystemClock.uptimeMillis()
+		check(holds {
+			val now = context.resources.configuration
+			if (now != seen) {
+				seen = Configuration(now)
+				since = SystemClock.uptimeMillis()
+			}
+			now.densityDpi == device.dpi && now.fontScale == fontScale && now.screenWidthDp == device.size.width.value.roundToInt() &&
+				SystemClock.uptimeMillis() - since > STEADY_MS
+		}) { "the app was not told of the display: ${context.resources.configuration}" }
 	}
 
 	override fun after() {
@@ -95,6 +107,7 @@ class DeviceDisplay(private val device: Device, private val fontScale: Float = 1
 
 	private companion object {
 		const val DISPLAY_MS = 10_000L
+		const val STEADY_MS = 1_500L
 	}
 }
 

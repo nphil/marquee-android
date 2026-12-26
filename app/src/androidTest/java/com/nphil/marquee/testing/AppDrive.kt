@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.core.ArrKind
 import com.nphil.marquee.core.ArrLink
 import com.nphil.marquee.core.NzbGetLink
+import com.nphil.marquee.fakeplex.router.FakeReply
 import kotlinx.coroutines.runBlocking
 import kotlin.math.roundToInt
 
@@ -119,6 +120,16 @@ class AppDrive(private val rule: ComposeTestRule, var device: Device) {
 
 fun hasClickLabel(label: String) = SemanticsMatcher("clicks to \"$label\"") {
 	it.config.getOrNull(SemanticsActions.OnClick)?.label == label
+}
+
+/** Caminandes as a server that matched it holds it: with the number Seerr knows it by. */
+fun SignedInToFake.matchTheSeries() {
+	fake.stand = { request ->
+		if (request.path != "/library/metadata/201") null else fake.router.answer(request)?.let { reply ->
+			val matched = reply.body.decodeToString().replaceFirst(Regex("\"title\"\\s*:\\s*\"Caminandes\""), "$0,\"Guid\":[{\"id\":\"tmdb://9201\"}]")
+			FakeReply(reply.status, matched.toByteArray(), reply.contentType)
+		}
+	}
 }
 
 /** Seerr as a person has set it up, from the fixtures. */

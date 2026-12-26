@@ -13,6 +13,7 @@ import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
+import com.nphil.marquee.testing.matchTheSeries
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -44,6 +45,7 @@ class DiscoverLooksTest(private val look: Look) {
 	@Before
 	fun setUp() {
 		app.connectServices()
+		app.matchTheSeries()
 		app.prefer {
 			setTabLayout(TabLayout.standard)
 			setSidebarExpanded(false)

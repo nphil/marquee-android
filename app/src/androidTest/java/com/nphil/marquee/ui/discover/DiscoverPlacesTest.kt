@@ -1,6 +1,7 @@
 package com.nphil.marquee.ui.discover
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -8,14 +9,17 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.core.NzbGetLink
 import com.nphil.marquee.core.TabLayout
+import com.nphil.marquee.fakeplex.router.FakeReply
 import com.nphil.marquee.testing.AppDrive
 import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceDisplay
 import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectSeerr
 import com.nphil.marquee.testing.disconnectServices
+import com.nphil.marquee.testing.hasClickLabel
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -61,12 +65,35 @@ class DiscoverPlacesTest(private val device: Device) {
 	@Test
 	fun everyPlaceOpens() = with(drive) {
 		app.connectSeerr()
+		val libraries = InstrumentationRegistry.getInstrumentation().context.assets.open("pms/library/moreSections.json").use { it.readBytes() }
+		app.fake.stand = { request -> if (request.path == "/library/sections") FakeReply(200, libraries, "application/json") else null }
 		show()
 		await(hasText("Continue Watching"))
 		for ((place, shows) in places) {
 			place(place)
 			await(shows)
 		}
+		// What the Library tab held is under Movies and TV Shows.
+		place("Movies")
+		click(hasText("Recommended") and hasClickAction())
+		await(hasText("Top Rated"))
+		click(hasText("Collections") and hasClickAction())
+		await(hasContentDescription("Blender Open Movies", substring = true) or hasText("Blender Open Movies"))
+		click(hasText("All") and hasClickAction())
+		for (library in listOf("Family Films", "Movies")) {
+			click(hasClickLabel("Choose library"))
+			click(hasText(library) and hasClickAction() and !hasClickLabel("Choose library") and !tab)
+			await(hasText(library) and hasClickLabel("Choose library"))
+		}
+		place("Home")
+		if (device == Device.Phone) {
+			click(hasContentDescription("Your places and Settings"))
+			click(hasText("Edit Home") and hasClickAction())
+		} else {
+			click(hasContentDescription("Edit Home"))
+		}
+		await(hasText("Home Rows"))
+		click(hasText("Done") and hasClickAction())
 		if (device == Device.Phone) {
 			place("Home")
 			click(hasContentDescription("Your places and Settings"))
@@ -135,6 +162,7 @@ class DiscoverPlacesTest(private val device: Device) {
 	}
 
 	companion object {
+		private val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
 		private val services = listOf("seerr", "radarr", "sonarr", "nzbget", "mdblist")
 
 		private val places = listOf(

@@ -22,6 +22,7 @@ import com.nphil.marquee.testing.SignedInToFake
 import com.nphil.marquee.testing.connectServices
 import com.nphil.marquee.testing.disconnectServices
 import com.nphil.marquee.testing.hasClickLabel
+import com.nphil.marquee.testing.matchTheSeries
 import com.nphil.marquee.testing.saveWindow
 import com.nphil.marquee.testing.WholeWindow
 import com.nphil.marquee.ui.MarqueeApp
@@ -144,7 +145,7 @@ class TitlePageTest(private val device: Device) {
 		save("to-download-lower")
 		click(hasText("Space") and hasClickAction())
 		await(hasText("Space") and heading)
-		await(hasContentDescription("Cosmos Laundromat", substring = true))
+		reveal(hasContentDescription("Signal from Ceres", substring = true))
 		back()
 		reveal(hasText("Download") and hasClickAction())
 		click(hasText("Download") and hasClickAction())
@@ -183,13 +184,14 @@ class TitlePageTest(private val device: Device) {
 
 	@Test
 	fun aLibrarySeriesOffersTheSeasonsItLacks() = with(drive) {
+		app.matchTheSeries()
 		show()
 		place("TV Shows")
 		click(hasContentDescription("Caminandes", substring = true) and hasClickAction())
 		await((hasText("Play") or hasText("Resume")) and hasClickAction())
 		save("library-series")
 		reveal(hasText("More to download"))
-		await(hasTestTag("title.season.3"))
+		await(hasTestTag("title.season.2"))
 		save("library-series-more")
 	}
 
