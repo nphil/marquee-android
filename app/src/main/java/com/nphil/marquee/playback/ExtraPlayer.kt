@@ -1,5 +1,6 @@
 package com.nphil.marquee.playback
 
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,7 +116,12 @@ internal fun TrailerScreen(player: ExoPlayer, title: String, onClose: () -> Unit
 			window ?: return@LaunchedEffect
 			window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
 			window.attributes = window.attributes.apply {
-				layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+				// A tablet on its side can have its camera on a long edge, which short edges leave out.
+				layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+					WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+				} else {
+					WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+				}
 			}
 		}
 		HideSystemBars()
