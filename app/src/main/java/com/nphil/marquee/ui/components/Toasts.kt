@@ -140,7 +140,7 @@ private fun ToastBar(toast: Toast, onUndo: () -> Unit) {
 		modifier = Modifier
 			.widthIn(max = 560.dp)
 			.fillMaxWidth()
-			.background(lucent.sheet, shape)
+			.background(lucent.panel, shape)
 			.border(1.dp, lucent.edgeRaised, shape)
 			.heightIn(min = Size.target)
 			.padding(start = Space.s4, end = if (toast.undo != null) Space.s1 else Space.s4, top = Space.s1, bottom = Space.s1)

@@ -33,7 +33,7 @@ fun ActionMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<MenuActio
 		onDismissRequest = onDismiss,
 		modifier = modifier,
 		shape = RoundedCornerShape(Radius.row),
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 		tonalElevation = 0.dp,
 		border = BorderStroke(1.dp, lucent.edge),
 	) {

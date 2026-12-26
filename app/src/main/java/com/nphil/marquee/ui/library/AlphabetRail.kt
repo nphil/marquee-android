@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -130,7 +129,7 @@ internal fun AlphabetRail(entries: List<AlphabetEntry>, onSelect: (AlphabetEntry
 	// them, so a moving finger redraws the letters without recomposing the rail.
 	val fingerY = remember { Animatable(0f) }
 	val strength = remember { Animatable(0f) }
-	val panel = lucent.sheet.compositeOver(lucent.canvas)
+	val panel = lucent.panel
 	val screen = LocalDensity.current
 	val type = remember(screen) { Density(screen.density, min(screen.fontScale, MAX_FONT_SCALE)) }
 	val rest = MaterialTheme.typography.labelSmall

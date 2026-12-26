@@ -90,7 +90,7 @@ internal fun DvrCancelDialog(model: DvrModel, airing: DvrAiring, dismiss: () -> 
 internal fun DvrConfirm(action: String, busy: Boolean, dismiss: () -> Unit, confirm: () -> Unit, content: @Composable () -> Unit) {
 	AlertDialog(
 		onDismissRequest = dismiss,
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 		title = { Text("$action?") },
 		text = { Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) { content() } },
 		confirmButton = {

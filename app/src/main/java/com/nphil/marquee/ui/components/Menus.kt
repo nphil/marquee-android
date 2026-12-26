@@ -39,7 +39,7 @@ internal fun AppMenu(
 		offset = offset,
 		scrollState = scroll,
 		shape = RoundedCornerShape(Radius.row),
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 		tonalElevation = 0.dp,
 		border = BorderStroke(1.dp, lucent.edge),
 		content = content,

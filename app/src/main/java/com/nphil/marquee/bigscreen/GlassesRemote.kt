@@ -218,7 +218,7 @@ internal fun GlassesAskDialog(center: GlassesCenter) {
 				TextButton(onClick = { center.answer(null) }) { Text("Mirror") }
 			}
 		},
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 	)
 }
 

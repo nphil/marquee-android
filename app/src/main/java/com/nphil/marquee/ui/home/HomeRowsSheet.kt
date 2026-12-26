@@ -79,7 +79,7 @@ fun HomeRowsSheet(env: BrowseEnvironment, place: BrowsePlace, onSignIn: () -> Un
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 		contentColor = lucent.ink,
 	) {
 		HomeRowsContent(

@@ -167,7 +167,7 @@ private fun RefineSheet(finder: FinderModel, onDismiss: () -> Unit) {
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-		containerColor = lucent.sheet,
+		containerColor = lucent.panel,
 		contentColor = lucent.ink,
 		scrimColor = Color.Transparent,
 	) {

@@ -204,7 +204,7 @@ private fun ThemePreview(theme: LucentTheme, modifier: Modifier) {
 			val h = size.height
 			val pad = w * 0.1f
 			val line = h * 0.05f
-			val sheet = theme.sheet.compositeOver(theme.canvas)
+			val sheet = theme.panel
 			val poster = theme.trackOff.compositeOver(sheet)
 			val sheetTop = h * 0.5f
 			val gap = w * 0.05f

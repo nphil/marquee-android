@@ -282,7 +282,7 @@ internal fun ProgrammeDetails(
 	channel: GuideChannel, programme: GuideProgramme, now: Double, dismiss: () -> Unit, watch: () -> Unit,
 	dvr: DvrModel? = null,
 ) {
-	ModalBottomSheet(onDismissRequest = dismiss, containerColor = lucent.sheet) {
+	ModalBottomSheet(onDismissRequest = dismiss, containerColor = lucent.panel) {
 		Column(
 			Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
 				.padding(start = Space.inset, end = Space.inset, bottom = Space.s8),

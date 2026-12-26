@@ -218,7 +218,7 @@ internal fun TracksRow(part: PlexPart?, onClick: () -> Unit) {
 @Composable
 internal fun TracksSheet(part: PlexPart, onDismiss: () -> Unit) {
 	val tracks = part.tracks ?: return
-	ModalBottomSheet(onDismissRequest = onDismiss, containerColor = lucent.sheet, contentColor = lucent.ink) {
+	ModalBottomSheet(onDismissRequest = onDismiss, containerColor = lucent.panel, contentColor = lucent.ink) {
 		LazyColumn(
 			contentPadding = PaddingValues(start = Space.inset, end = Space.inset, bottom = Space.s6),
 			verticalArrangement = Arrangement.spacedBy(Space.s3),

@@ -12,7 +12,6 @@ class ResolvedTheme(val lucent: LucentTheme, val scheme: ColorScheme)
  * canvas first; the containers step up from canvas through sheet to glassRaised, as Lucent's surfaces do.
  */
 fun LucentTheme.colorScheme(): ColorScheme {
-	val sheetSolid = sheet.compositeOver(canvas)
 	val raised = glassRaised.compositeOver(canvas)
 	val track = trackOff.compositeOver(canvas)
 	val ink2Solid = ink2.compositeOver(canvas)
@@ -50,10 +49,10 @@ fun LucentTheme.colorScheme(): ColorScheme {
 		scrim = scrim.copy(alpha = 1f),
 		surfaceBright = raised,
 		surfaceDim = canvas,
-		surfaceContainer = sheetSolid,
-		surfaceContainerHigh = mix(sheetSolid, raised, 0.5f),
+		surfaceContainer = panel,
+		surfaceContainerHigh = mix(panel, raised, 0.5f),
 		surfaceContainerHighest = raised,
-		surfaceContainerLow = mix(canvas, sheetSolid, 0.5f),
+		surfaceContainerLow = mix(canvas, panel, 0.5f),
 		surfaceContainerLowest = canvas,
 		primaryFixed = accent,
 		primaryFixedDim = accent,

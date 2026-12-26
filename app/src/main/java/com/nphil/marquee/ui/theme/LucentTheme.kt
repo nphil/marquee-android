@@ -50,6 +50,9 @@ class LucentTheme(
 		.firstOrNull { contrast(it.compositeOver(canvas), canvas) >= 4.5f }
 		?: ink
 
+	/** What floats over content (a menu, a sheet, a toast): [sheet] made solid, so nothing shows through behind the words. */
+	val panel: Color = sheet.compositeOver(canvas)
+
 	val isDark: Boolean get() = mode == ThemeMode.Dark
 
 	companion object {
