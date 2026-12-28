@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.unit.DpSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nphil.marquee.core.MRayLink
@@ -29,7 +32,9 @@ import com.nphil.marquee.testing.Device
 import com.nphil.marquee.testing.DeviceWindow
 import com.nphil.marquee.testing.FakePerformers
 import com.nphil.marquee.testing.SignedInToFake
+import com.nphil.marquee.testing.deviceWindow
 import com.nphil.marquee.testing.saveWindow
+import com.nphil.marquee.testing.shell
 import com.nphil.marquee.ui.AppNavigation
 import com.nphil.marquee.ui.components.ProvidePlexImages
 import com.nphil.marquee.ui.settings.MRayPage
@@ -69,6 +74,8 @@ class MRayPauseTest {
 	private var finding = false
 	private val people by lazy { FakePerformers(app.fake) }
 	private val ada = hasContentDescription("Ada North, The Pilot")
+	private val trivia = hasContentDescription("Trivia from Reddit: The storm was drawn in one night.")
+	private val back = hasContentDescription("M-Ray") and hasClickAction()
 
 	@Before
 	fun standIn() {
@@ -84,13 +91,14 @@ class MRayPauseTest {
 	@Test
 	fun offThePausedPlayerIsAsBeforeAndTheServerIsNotAsked() {
 		runBlocking { app.container.mray.save(MRayLink(SERVER, "fake-mray-token")) }
-		pauseTheFilm(Device.Tablet)
+		pauseTheFilm(Device.Tablet.size)
 		// Past the second after which M-Ray would have come up.
 		val end = System.currentTimeMillis() + 3_000
 		rule.waitUntil(LoadMillis) { System.currentTimeMillis() > end }
 		assertEquals(emptyList<String>(), asked())
-		// "Controls" is the way back to the usual controls, which only M-Ray's screen needs.
+		// The ways to the usual controls and back, which only M-Ray's screen needs.
 		assertFalse(shows(hasContentDescription("Controls")))
+		assertFalse(shows(back))
 	}
 
 	@Test
@@ -102,7 +110,7 @@ class MRayPauseTest {
 	private fun names(device: Device) {
 		finding = true
 		turnOn()
-		pauseTheFilm(device)
+		pauseTheFilm(device.size)
 		await("the note that M-Ray is looking") { shows(hasText("Finding", substring = true)) }
 		assertFalse(shows(hasText("Cast")))
 		rule.waitForIdle()
@@ -112,8 +120,14 @@ class MRayPauseTest {
 		await("Ada's name") { shows(ada) }
 		rule.waitForIdle()
 		assertEquals("Play moved when the names came", before, playBounds())
-		assertTrue(shows(hasContentDescription("Trivia from Reddit: The storm was drawn in one night.")))
+		assertTrue(shows(trivia))
 		rule.saveWindow("mray-ready-${device.file}")
+
+		rule.onAllNodes(hasContentDescription("Controls")).onFirst().performClick()
+		await("the usual controls") { shows(back) && !shows(ada) }
+		rule.saveWindow("mray-behind-${device.file}")
+		rule.onAllNodes(back).onFirst().performClick()
+		await("the names again") { shows(ada) && shows(trivia) && !shows(back) }
 
 		rule.onAllNodes(ada).onFirst().performClick()
 		await("Ada's titles") { shows(hasContentDescription("Sprite Fright")) }
@@ -138,10 +152,41 @@ class MRayPauseTest {
 	}
 
 	@Test
+	fun onItsSideAPhoneOpensTheTriviaAndATapOnThePictureKeepsAWayBack() {
+		turnOn()
+		pauseTheFilm(SIDEWAYS)
+		await("the trivia and the names") { shows(trivia) && shows(ada) }
+		rule.saveWindow("mray-ready-phone-sideways")
+
+		// The top of the picture, beside every name.
+		touch(0.5f, 0.1f)
+		await("the usual controls") { shows(back) && !shows(ada) }
+		rule.saveWindow("mray-behind-phone-sideways")
+		rule.onAllNodes(back).onFirst().performClick()
+		await("the trivia and the names again") { shows(trivia) && shows(ada) }
+
+		// Its button closes it, and it stays closed.
+		rule.onAllNodes(hasContentDescription("Trivia")).onFirst().performClick()
+		await("the trivia gone") { !shows(trivia) }
+		assertTrue(shows(ada))
+	}
+
+	@Test
+	fun atTheLargestTextTheTriviaWaitsForItsButton() {
+		turnOn()
+		pauseTheFilm(SIDEWAYS, fontScale = 2f)
+		await("the names") { shows(ada) }
+		rule.saveWindow("mray-ready-phone-sideways-largest")
+		assertFalse(shows(trivia))
+		rule.onAllNodes(hasContentDescription("Trivia")).onFirst().performClick()
+		await("the trivia") { shows(trivia) }
+	}
+
+	@Test
 	fun aServerThatFailsLeavesTheTitlesOwnCast() {
 		broken = true
 		turnOn()
-		pauseTheFilm(Device.Tablet)
+		pauseTheFilm(Device.Tablet.size)
 		await("the title's own cast") { shows(hasContentDescription("Ada North, Pilot in Plex")) }
 		rule.saveWindow("mray-own-cast-tablet")
 		assertTrue(shows(hasContentDescription("Play") and hasClickAction()))
@@ -150,12 +195,22 @@ class MRayPauseTest {
 	@Test
 	fun theSettingsPageShowsWhatTheServerSays() {
 		turnOn()
-		show(Device.Tablet) { MRayPage(PaddingValues()) }
+		show(Device.Tablet.size) { MRayPage(PaddingValues()) }
 		await("what the server said") { shows(hasText("40 of 900", substring = true)) }
 		rule.saveWindow("mray-settings-tablet")
 	}
 
 	private fun playBounds() = rule.onAllNodes(hasContentDescription("Play") and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot
+
+	/**
+	 * A touch from the system, at a part of the window's width and height. The picture tells a tap from a hold by the
+	 * system's clock, which a test's own touches do not follow.
+	 */
+	private fun touch(x: Float, y: Float) {
+		val window = rule.deviceWindow().fetchSemanticsNode().boundsInWindow
+		val origin = IntArray(2).also { rule.activity.window.decorView.getLocationOnScreen(it) }
+		shell("input tap ${origin[0] + window.left + window.width * x} ${origin[1] + window.top + window.height * y}")
+	}
 
 	private fun turnOn() {
 		runBlocking {
@@ -164,8 +219,8 @@ class MRayPauseTest {
 		}
 	}
 
-	private fun pauseTheFilm(device: Device) {
-		show(device) {
+	private fun pauseTheFilm(size: DpSize, fontScale: Float = 1f) {
+		show(size, fontScale) {
 			AppNavigation(app.container) { navigator -> LaunchedEffect(Unit) { navigator.openPlayer(PlexItem(ratingKey = ELEPHANTS_DREAM), fromStart = true) } }
 		}
 		await("the film playing") { onMain { app.container.playback.session?.player?.isPlaying == true } }
@@ -193,15 +248,17 @@ class MRayPauseTest {
 		}
 	}
 
-	private fun show(device: Device, content: @Composable () -> Unit) {
+	private fun show(size: DpSize, fontScale: Float = 1f, content: @Composable () -> Unit) {
 		val container = app.container
 		val theme = container.themes.resolve(LucentTheme.DEFAULT_DARK, ThemeMode.Dark)
 		rule.setContent {
 			// The app's own client cannot reach the fake server; the fake's can.
 			CompositionLocalProvider(LocalPlaybackHttp provides app.fake.client) {
-				DeviceWindow(device) {
-					MarqueeTheme(theme, container.typography) {
-						ProvidePlexImages(container) { Box(Modifier.fillMaxSize().background(lucent.canvas)) { content() } }
+				DeviceWindow(size) {
+					DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) {
+						MarqueeTheme(theme, container.typography) {
+							ProvidePlexImages(container) { Box(Modifier.fillMaxSize().background(lucent.canvas)) { content() } }
+						}
 					}
 				}
 			}
@@ -232,6 +289,7 @@ class MRayPauseTest {
 	private companion object {
 		/** Long enough for the emulator's first frames, the fixtures' answers and the audio's start. */
 		const val LoadMillis = 40_000L
+		val SIDEWAYS = DpSize(Device.Phone.size.height, Device.Phone.size.width)
 		const val ELEPHANTS_DREAM = "105"
 		const val SERVER = "http://mray.local:8080"
 

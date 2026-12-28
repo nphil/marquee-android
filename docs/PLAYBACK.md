@@ -47,8 +47,11 @@ owns each part on Android and where Android differs.
 
 - With M-Ray on, its layer takes the place of the controls a second after a pause: names on the faces, the cast, the
   trivia, the time bar and Play, which nothing covers. Playing again removes it at once. ⋯ or a tap on the picture
-  brings the usual controls back until the next pause. While the server cannot answer, the title's own cast stands
-  there; with no cast either, the usual controls stay.
+  brings the usual controls back, with a lightbulb in them that returns to M-Ray, in the aspect button's place on a
+  narrow screen. While the server cannot answer, the title's own cast stands there; with no cast either, the usual
+  controls stay.
+- The trivia is always there on a tablet and on a phone held upright. On a phone's side it opens by itself once each
+  time the layer comes up, except from 1.5 times the normal text size, where it waits for its button.
 - It is there only for a title this screen plays: not in picture in picture, in the mini bar, on a receiver, or for a
   downloaded title. With M-Ray off the player reports nothing and nothing is asked.
 - While faces are looked for, the cast stands with a note beside its heading; with nobody known yet there is only the

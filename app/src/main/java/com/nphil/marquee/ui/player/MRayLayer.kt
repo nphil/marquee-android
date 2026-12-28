@@ -175,10 +175,10 @@ internal fun MRayLayer(
 	val cardOpen = person != null
 	val sideCard = cardOpen && !upright
 
-	val rowBottom = window.height - frame.safe.bottom + if (frame.tablet) Space.s2.value else 0f
+	val rowBottom = window.height - frame.safe.bottom + Space.s2.value
 	val rowTop = if (upright) frame.film.bottom + Space.s2.value else window.height - rowBottom - Size.target.value
 	// A phone on its side has no height to spare: the cards sit closer to the time bar and leave Play its place.
-	val gap = if (frame.tablet) Space.s3 else Space.s1
+	val gap = if (frame.tablet) Space.s3 else Space.s2
 	val cardsTop = if (cardsHeight > 0f) rowTop - gap.value - cardsHeight else rowTop
 	val half = (if (frame.tablet) TABLET_PLAY else PHONE_PLAY) / 2
 	val castCard = castCardShape(room = rowTop - gap.value - frame.film.center.y - half - Space.s2.value)
@@ -235,6 +235,16 @@ internal fun MRayLayer(
 		}
 	}
 
+	// On a phone's side the first fact opens by itself, once: a tablet has room to show it always, and large text would
+	// cover the picture with it.
+	var offered by remember { mutableStateOf(false) }
+	val offers = !frame.tablet && !upright && density.fontScale < LARGE_TEXT && state.trivia.isNotEmpty()
+	LaunchedEffect(offers) {
+		if (!offers || offered) return@LaunchedEffect
+		offered = true
+		if (opened == null) opened = Opened.Trivia
+	}
+
 	Box(Modifier.fillMaxSize()) {
 		Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((window.height * 0.4f).coerceAtMost(260f).dp).background(PlayerInk.bottomScrim))
 
@@ -283,6 +293,7 @@ internal fun MRayLayer(
 					sideCard -> {}
 					castUp -> CastCard(state, people, finding, castCard, actions.pick, Modifier.weight(1f))
 					opened == Opened.Trivia && hasTrivia -> {
+						if (state.phase == MRayPhase.Finding) FindingChip(finding)
 						Spacer(Modifier.weight(1f))
 						// Beside Play, which stays where it is.
 						val beside = frame.safe.right - Space.s4.value - (frame.film.center.x + half + Space.s4.value)
@@ -296,13 +307,14 @@ internal fun MRayLayer(
 		if (cardOpen) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { actions.pick(null) }) })
 		TimeRow(
 			chrome, scrub, accent, actions, onBounds = { bar = it },
-			modifier = Modifier.absoluteOffset(y = rowTop.dp).absolutePadding(
+			// The bar's touch area is taller than the buttons beside it, which stand at rowTop.
+			modifier = Modifier.absoluteOffset(y = rowTop.dp - (BAR_HIT - Size.target) / 2).absolutePadding(
 				left = (frame.safe.left + Space.s4.value).dp,
 				right = animateDpAsState((if (sideCard) window.width - cardLeft + Space.s4.value else window.width - frame.safe.right + Space.s4.value).dp, glide(), label = "bar end").value,
 			),
 		) {
 			if (!frame.tablet && !upright && !sideCard) {
-				if (tagged && people.isNotEmpty()) CastPill(people, if (people.size > PILL_HEADS) "+${people.size - PILL_HEADS}" else null) {
+				if ((tagged || opened == Opened.Trivia) && people.isNotEmpty()) CastPill(people, if (people.size > PILL_HEADS) "+${people.size - PILL_HEADS}" else null) {
 					opened = if (opened == Opened.Cast) null else Opened.Cast
 				}
 				if (state.trivia.isNotEmpty()) GlassButton(

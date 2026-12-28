@@ -93,6 +93,8 @@ internal class ChromeState(
 	/** A show's episode is playing and the server can list its season. */
 	val hasEpisodes: Boolean = false,
 	val hasNext: Boolean = false,
+	/** M-Ray waits behind these controls with who is on screen and the trivia. */
+	val hasMRay: Boolean = false,
 	val casting: Boolean = false,
 )
 
@@ -114,6 +116,7 @@ internal class ChromeActions(
 	val episodes: () -> Unit,
 	val next: () -> Unit,
 	val remaining: () -> Unit,
+	val mray: () -> Unit = {},
 	val cast: (() -> Unit)? = null,
 	/** Brings the picture down into the bar; null where the player cannot dock. */
 	val minimise: (() -> Unit)? = null,
@@ -329,12 +332,14 @@ private fun BottomRow(state: ChromeState, actions: ChromeActions, accent: Color,
 		GlassButton(R.drawable.ic_lock, "Lock controls", actions.lock)
 		if (!wide) CastButton(state, actions.cast, accent)
 		Spacer(Modifier.weight(1f))
+		if (state.hasMRay) GlassButton(R.drawable.ic_lightbulb, "M-Ray", actions.mray)
 		// A narrow screen keeps the chapters in the seek bar and its preview; the list is for a wide one.
 		if (state.hasChapters && wide) GlassButton(R.drawable.ic_chapters, "Chapters", actions.chapters)
 		if (state.hasEpisodes) GlassButton(R.drawable.ic_video_library, "Episodes", actions.episodes)
 		if (!state.casting) {
 			if (wide) GlassPill(state.aspect.label, actions.aspect, icon = R.drawable.ic_aspect_ratio)
-			else GlassButton(R.drawable.ic_aspect_ratio, "Aspect: ${state.aspect.label}", actions.aspect)
+			// A narrow row has no room for one more: M-Ray's button takes the aspect's place, which More also has.
+			else if (!state.hasMRay) GlassButton(R.drawable.ic_aspect_ratio, "Aspect: ${state.aspect.label}", actions.aspect)
 		}
 		if (state.hasNext) {
 			if (wide) {

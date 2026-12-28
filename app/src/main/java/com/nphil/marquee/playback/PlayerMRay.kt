@@ -66,7 +66,10 @@ internal class PlayerMRay(
 	var up by mutableStateOf(false)
 		private set
 
-	/** The person asked for the usual controls; M-Ray stays away until the next pause. */
+	/** It has something to show behind the usual controls, whose button brings it back. */
+	val waits get() = !up && state.phase != MRayPhase.Hidden
+
+	/** The person asked for the usual controls; M-Ray stays behind them until its button or the next pause. */
 	private var dismissed = false
 	private var settling = false
 	private var settled: Job? = null
@@ -86,11 +89,16 @@ internal class PlayerMRay(
 		}
 	}
 
-	/** Brings the usual controls back for the rest of this pause. */
+	/** Brings the usual controls back, until [comeBack] or the next pause. */
 	fun dismiss() {
 		dismissed = true
-		clear()
-		scope.launch { report(MRayEvent.Seeking) }
+		up = false
+	}
+
+	fun comeBack() {
+		if (!waits) return
+		dismissed = false
+		up = true
 	}
 
 	suspend fun place(revision: Int, request: MRayLayoutRequest): MRayPlacement? = attempt("place") { core.mrayPlace(revision, request) }
@@ -110,11 +118,11 @@ internal class PlayerMRay(
 				begin()
 				report(MRayEvent.Playing, moment.session)
 			}
-			Moment.Moving -> if (!dismissed) {
+			Moment.Moving -> {
 				settle()
 				report(MRayEvent.Seeking)
 			}
-			is Moment.Paused -> if (!dismissed) {
+			is Moment.Paused -> {
 				settle()
 				// A short seek can be over before it was seen: Core is told of each new frame as one.
 				report(MRayEvent.Seeking)
@@ -138,11 +146,11 @@ internal class PlayerMRay(
 				continue
 			}
 			seen = next.revision
-			if (dismissed || moment() !is Moment.Paused) continue
+			if (moment() !is Moment.Paused) continue
 			state = next
 			if (next.phase != MRayPhase.Hidden) {
 				settling = false
-				up = true
+				up = !dismissed
 			} else if (!settling) {
 				up = false
 			}

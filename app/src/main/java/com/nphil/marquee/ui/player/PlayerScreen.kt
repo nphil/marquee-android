@@ -666,6 +666,7 @@ internal fun PlayerScreen(
 					chapters = plan?.chapters.orEmpty(),
 					hasEpisodes = !model.isOffline && plan?.item?.let { it.type == MediaType.Episode && it.grandparentRatingKey != null } == true,
 					hasNext = model.next != null,
+					hasMRay = model.mray.waits,
 					casting = receiver != null,
 				)
 			}
@@ -747,6 +748,10 @@ internal fun PlayerScreen(
 					remaining = {
 						touches++
 						showsRemaining = !showsRemaining
+					},
+					mray = {
+						touches++
+						model.mray.comeBack()
 					},
 					cast = if (cast?.enabled == true && (model.canControl || receiver != null || pendingReceiver != null)) {
 						{ pages = emptyList(); choosingCast = true }
