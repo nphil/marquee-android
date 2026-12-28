@@ -168,6 +168,14 @@ quiet_system() {
 	adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 }
 
+# Leaves Wi-Fi as the only network. When Android's own internet check fails on the emulator's Wi-Fi it moves to mobile data,
+# which is metered, and no trailer plays there: every trailer test failed that way on 2026-12-28.
+stay_on_wifi() {
+	adb shell settings put global captive_portal_mode 0
+	adb shell svc wifi enable
+	adb shell svc data disable
+}
+
 # Starts the AVD again with the flags the runner gave it, and waits until it has booted. Its data is wiped: after the
 # emulator was killed, rm answered "Bad address" for the screenshots the first run had left on the card.
 revive_emulator() {
@@ -185,6 +193,7 @@ revive_emulator() {
 		adb shell settings put global "$scale" 0.0
 	done
 	quiet_system
+	stay_on_wifi
 }
 
 # Runs a phase in a shell of its own, so that its `set -e` holds, and again on a restarted emulator when that is what failed.
@@ -210,6 +219,7 @@ case "${1:-}" in
 		capture_logcat first
 		watch_host
 		quiet_system
+	stay_on_wifi
 		phase tests
 		phase walk
 		profile=0
