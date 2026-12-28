@@ -576,39 +576,36 @@ private fun CastPill(people: List<MRayPerson>, label: String?, onClick: () -> Un
 	}
 }
 
-/** One fact and where it is from; a tap goes to the next when there are two. A [short] card scrolls past six lines. */
+/** One fact with its source cited under it; a tap goes to the next when there are two. A [short] card scrolls past six lines. */
 @Composable
 private fun TriviaCard(trivia: List<MRayTrivia>, short: Boolean, modifier: Modifier) {
 	var index by remember(trivia) { mutableIntStateOf(0) }
 	val fact = trivia.getOrNull(index) ?: return
-	val source = if (fact.badge == "F") "Fandom" else "Wikipedia"
 	val shape = RoundedCornerShape(Radius.row)
-	Row(
+	Column(
 		modifier
 			.clip(shape)
 			.background(ON_PICTURE)
 			.border(1.dp, PlayerInk.edge, shape)
 			.then(if (trivia.size > 1) Modifier.clickable(role = Role.Button, onClickLabel = "Next trivia") { index = (index + 1) % trivia.size } else Modifier)
 			.clearAndSetSemantics {
-				contentDescription = "Trivia from $source: ${fact.text}"
+				contentDescription = (fact.source?.let { "Trivia from $it: " } ?: "Trivia: ") + fact.text
 				liveRegion = LiveRegionMode.Polite
 			}
 			.padding(horizontal = Space.s4, vertical = Space.s3),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(Space.s3),
+		verticalArrangement = Arrangement.spacedBy(Space.s1),
 	) {
 		val style = MaterialTheme.typography.bodyMedium
 		val most = with(LocalDensity.current) { style.lineHeight.toDp() * 6 }
 		Text(
 			fact.text, style = style, color = PlayerInk.ink,
-			modifier = Modifier.weight(1f).then(if (short) Modifier.heightIn(max = most).verticalScroll(key(fact) { rememberScrollState() }) else Modifier),
+			modifier = Modifier.fillMaxWidth().then(if (short) Modifier.heightIn(max = most).verticalScroll(key(fact) { rememberScrollState() }) else Modifier),
 		)
-		Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			Box(Modifier.size(24.dp).border(1.5.dp, PlayerInk.ink2, CircleShape), contentAlignment = Alignment.Center) {
-				Text(fact.badge, style = MaterialTheme.typography.bodySmall, color = PlayerInk.ink2)
-			}
-			if (trivia.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
-				repeat(trivia.size) { Box(Modifier.size(5.dp).clip(CircleShape).background(if (it == index) PlayerInk.ink else PlayerInk.ink3)) }
+		if (fact.source != null || trivia.size > 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+			// Empty for a fact without a source: the dots stay on their line.
+			Text(fact.source.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = PlayerInk.ink2, maxLines = 1)
+			if (trivia.size > 1) repeat(trivia.size) {
+				Box(Modifier.size(5.dp).clip(CircleShape).background(if (it == index) PlayerInk.ink else PlayerInk.ink3))
 			}
 		}
 	}

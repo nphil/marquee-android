@@ -63,8 +63,9 @@ internal data class MRayInsets(val top: Double, val left: Double, val bottom: Do
 @Serializable
 internal data class MRayFace(val person: MRayPerson, val box: MRayRect)
 
+/** A fact; [source] is the name to cite, or null for one without. */
 @Serializable
-internal data class MRayTrivia(val text: String, val badge: String, val url: String? = null)
+internal data class MRayTrivia(val text: String, val source: String? = null, val url: String? = null)
 
 @Serializable
 internal enum class MRayPhase {

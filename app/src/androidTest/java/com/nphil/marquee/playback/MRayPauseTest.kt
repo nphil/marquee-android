@@ -112,6 +112,7 @@ class MRayPauseTest {
 		await("Ada's name") { shows(ada) }
 		rule.waitForIdle()
 		assertEquals("Play moved when the names came", before, playBounds())
+		assertTrue(shows(hasContentDescription("Trivia from Reddit: The storm was drawn in one night.")))
 		rule.saveWindow("mray-ready-${device.file}")
 
 		rule.onAllNodes(ada).onFirst().performClick()
@@ -244,7 +245,7 @@ class MRayPauseTest {
 			{"tmdb_person_id":1,"name":"Ada North","character":"The Pilot","headshot_url":"https://image.tmdb.org/t/p/h632/a.jpg","confidence":0.99,"box":{"x":0.15,"y":0.15,"w":0.1,"h":0.24},"voice":false},
 			{"tmdb_person_id":2,"name":"Ben Okoro","character":"The Navigator","headshot_url":"https://image.tmdb.org/t/p/h632/b.jpg","confidence":0.97,"box":{"x":0.7,"y":0.3,"w":0.1,"h":0.24},"voice":false}],
 			"cast":[{"tmdb_person_id":3,"name":"Cleo Marsh","character":"The Mechanic","headshot_url":"https://image.tmdb.org/t/p/h632/c.jpg","order":2,"voice":false}],
-			"trivia":[{"text":"The storm was drawn in one night.","source":"wikipedia","url":"https://en.wikipedia.org/wiki/Storm"}]}"""
+			"trivia":[{"text":"The storm was drawn in one night.","source":"reddit","url":"https://www.reddit.com/r/storms"},{"text":"A line of the owner's.","source":"mine","url":""}]}"""
 
 		/** Silence as an 8 kHz mono 16-bit PCM WAV, which Media3 plays without a video decoder. */
 		fun silence(seconds: Int): ByteArray {

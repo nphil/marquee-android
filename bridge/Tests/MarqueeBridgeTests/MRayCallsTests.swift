@@ -114,7 +114,7 @@ import Testing
         let face = try #require((state["faces"] as? [[String: Any]])?.first)
         let person = try #require(face["person"] as? [String: Any])
         #expect(person["firstName"] as? String == "Ada" && person["personID"] as? String == "77")
-        #expect((state["trivia"] as? [[String: Any]])?.first?["badge"] as? String == "F")
+        #expect((state["trivia"] as? [[String: Any]])?.first?["source"] as? String == "Fandom")
 
         // No room for a tag anywhere: Ada joins the row.
         let size: [String: Any] = ["width": 5000, "height": 50]

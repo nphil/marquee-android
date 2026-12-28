@@ -214,7 +214,7 @@ struct MRayStateWire: Encodable {
 
     struct Trivia: Encodable {
         let text: String
-        let badge: String
+        let source: String?
         let url: String?
     }
 
@@ -223,7 +223,7 @@ struct MRayStateWire: Encodable {
         phase = state.phase
         faces = state.faces.map { Face(person: MRayPersonWire($0.person), box: $0.box) }
         cast = state.castRow(unplaced: []).map(MRayPersonWire.init)
-        trivia = state.trivia.map { Trivia(text: $0.text, badge: $0.badge, url: $0.url) }
+        trivia = state.trivia.map { Trivia(text: $0.text, source: $0.sourceName, url: $0.url) }
         frame = state.frame
         isVoiceCast = state.isVoiceCast
     }
