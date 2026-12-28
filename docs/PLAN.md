@@ -375,7 +375,9 @@ their titles and their photos and words every line; `person.*` bridge calls carr
   that link is removed. Linking needs the native build system and `-Xlinker -L` to the SDK's
   `swift_static-aarch64/android` directory for `_CFURLSessionInterface`.
 - The Swift runtime, Foundation (ICU alone 40 MB stripped) and Core come to about 30 MB zipped per ABI.
-  The 0.1.0 release APK (arm64-v8a only, R8, baseline profile) is 31,927,921 bytes.
+  The 0.1.0 release APK (arm64-v8a only, R8, baseline profile) is 31,927,921 bytes. Since 0.22.1 the APK holds
+  its libraries unzipped, so a device keeps them once: 97 MB installed and downloaded, where 0.22.0 took 128 MB
+  installed from a download of 43 MB.
 - CI emulator (API 34, x86_64): the Swift libraries load in 15 ms and Core's connection probe runs
   through the bridge (a refused port in 15 ms, a local server in 24 ms). Cold start to first frame
   (`am start -W`, profile compiled) 604–629 ms over five launches, median 613 ms. Not yet run on the

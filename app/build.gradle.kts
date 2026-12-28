@@ -97,9 +97,10 @@ android {
 	}
 
 	packaging {
-		// The Swift libraries are 75 MB per ABI and zip to 28 MB. Stored compressed, the APK Obtainium
-		// downloads on every release is under half the size; the installer unpacks them once.
-		jniLibs.useLegacyPackaging = true
+		// The libraries are 86 MB, 31 MB zipped. Zipped, a device keeps them twice: in the APK, and unpacked beside it.
+		// Stored as they are they load from the APK, so the app takes 97 MB in place of 128, for a download of 97 MB
+		// in place of 43.
+		jniLibs.useLegacyPackaging = false
 		resources.excludes += setOf(
 			"/META-INF/{AL2.0,LGPL2.1}",
 			"/META-INF/*.kotlin_module",

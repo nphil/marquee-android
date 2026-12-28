@@ -1,6 +1,7 @@
 package com.nphil.marquee.diagnostics
 
 import android.app.ActivityManager
+import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -11,6 +12,8 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
 import android.os.PowerManager
+import android.os.Process
+import android.os.storage.StorageManager
 import android.view.accessibility.AccessibilityManager
 
 /** What a report says about the tablet, read when it is sent. */
@@ -22,6 +25,7 @@ internal object DiagFacts {
 		power = power(context),
 		network = network(context),
 		memory = memory(context),
+		storage = storage(context),
 		server = server,
 		theme = theme,
 		diagnostics = DiagReportText.diagnostics(config),
@@ -75,6 +79,21 @@ internal object DiagFacts {
 		return "app ${(runtime.totalMemory() - runtime.freeMemory()) / MB} MB of ${runtime.maxMemory() / MB} MB · " +
 			"native ${Debug.getNativeHeapAllocatedSize() / MB} MB · " +
 			"device ${info.availMem / MB} MB free of ${info.totalMem / MB} MB${if (info.lowMemory) " (low)" else ""}"
+	}
+
+	/** What the app takes on the device, and its folders of 1 MB or more. */
+	fun storage(context: Context): String {
+		val stats = runCatching {
+			context.getSystemService(StorageStatsManager::class.java)
+				.queryStatsForPackage(StorageManager.UUID_DEFAULT, context.packageName, Process.myUserHandle())
+		}.getOrNull()
+		val whole = stats?.let { "app ${it.appBytes / MB} MB · data ${it.dataBytes / MB} MB" } ?: "unknown"
+		val folders = listOf(context.cacheDir, context.noBackupFilesDir)
+			.flatMap { it.listFiles().orEmpty().asList() }
+			.map { folder -> folder.name to folder.walkTopDown().sumOf { it.length() } / MB }
+			.filter { it.second > 0 }
+			.sortedByDescending { it.second }
+		return (listOf(whole) + folders.map { (name, size) -> "$name $size MB" }).joinToString(" · ")
 	}
 
 	fun accessibility(context: Context): String {

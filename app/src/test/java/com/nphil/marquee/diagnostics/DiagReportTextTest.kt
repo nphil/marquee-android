@@ -14,6 +14,7 @@ class DiagReportTextTest {
 		power = "battery 80% · not charging",
 		network = "wifi",
 		memory = "Java 40 MB",
+		storage = "app 97 MB · data 12 MB",
 		server = "local · http · version 1.41.0",
 		theme = "dark slate only",
 		diagnostics = "live on · Standard · floating button off",
@@ -44,6 +45,7 @@ class DiagReportTextTest {
 				"Power: battery 80% · not charging",
 				"Network: wifi",
 				"Memory: Java 40 MB",
+				"Storage: app 97 MB · data 12 MB",
 				"Note: it froze",
 				"  after login",
 				"",
@@ -57,7 +59,7 @@ class DiagReportTextTest {
 			),
 			text.lines(),
 		)
-		assertEquals("Note: -", DiagReportText.details(facts, "  ", "s").lines()[4])
+		assertEquals("Note: -", DiagReportText.details(facts, "  ", "s").lines()[5])
 	}
 
 	@Test
