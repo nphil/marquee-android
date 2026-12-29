@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * The M-Ray plugin: off until its switch in Settings is turned on with a server and token saved. They belong to this
@@ -26,6 +27,8 @@ internal class MRayStore(
 	private val core: MarqueeCore,
 	private val settings: AppSettings,
 	private val secrets: SecretStore,
+	/** Where Core keeps the numbers of the facts read on this device. */
+	private val readFile: File,
 	scope: CoroutineScope,
 ) {
 	private val saved = MutableStateFlow<MRayLink?>(null)
@@ -47,7 +50,7 @@ internal class MRayStore(
 			changing.withLock {
 				val link = current()
 				if (link != null && settings.mrayEnabled.first()) {
-					core.mrayApply(true, link)
+					apply(true, link)
 					active.value = true
 				}
 			}
@@ -65,7 +68,7 @@ internal class MRayStore(
 		withContext(Dispatchers.IO) { secrets.write(KEY, link?.let { CoreJson.encodeToString(MRayLink.serializer(), it) }) }
 		saved.value = link
 		if (!active.value) return@withLock
-		if (link == null) off() else core.mrayApply(true, link)
+		if (link == null) off() else apply(true, link)
 	}
 
 	/** Turns M-Ray on here and on its server. A server that does not answer now is asked again at the next pause. */
@@ -73,7 +76,7 @@ internal class MRayStore(
 		val link = changing.withLock {
 			current()?.also {
 				settings.setMRayEnabled(true)
-				core.mrayApply(true, it)
+				apply(true, it)
 				active.value = true
 			}
 		}
@@ -87,8 +90,10 @@ internal class MRayStore(
 	private suspend fun off() {
 		active.value = false
 		settings.setMRayEnabled(false)
-		core.mrayApply(false, null)
+		apply(false, null)
 	}
+
+	private suspend fun apply(on: Boolean, link: MRayLink?) = core.mrayApply(on, link, readFile.path)
 
 	private companion object {
 		const val KEY = "mray"

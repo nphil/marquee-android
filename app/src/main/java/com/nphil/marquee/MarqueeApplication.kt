@@ -87,7 +87,7 @@ class AppContainer(
 	internal val homeLabber = HomeLabberStore(SecretStore(context, "homelabber"), scope)
 
 	/** M-Ray, who is on screen while a title is paused: off until Settings › Integrations › M-Ray turns it on. */
-	internal val mray = MRayStore(core, settings, SecretStore(context, "mray"), scope)
+	internal val mray = MRayStore(core, settings, SecretStore(context, "mray"), context.noBackupFilesDir.resolve("mray-read.json"), scope)
 
 	/** YouTube trailers from the Yattee server: off until Settings › Integrations › YouTube Trailers turns them on. */
 	internal val yattee = YatteeStore(core, settings, SecretStore(context, "yattee"), scope)

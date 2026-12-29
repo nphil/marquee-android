@@ -76,6 +76,8 @@ class MRayPauseTest {
 	private val ada = hasContentDescription("Ada North, The Pilot")
 	private val trivia = hasContentDescription("Trivia from Reddit: The storm was drawn in one night.")
 	private val back = hasContentDescription("M-Ray") and hasClickAction()
+	/** New numbers for each test: the app keeps the ones it has read. */
+	private val firstFact = (System.nanoTime() % 1_000_000_000).toInt()
 
 	@Before
 	fun standIn() {
@@ -172,6 +174,32 @@ class MRayPauseTest {
 	}
 
 	@Test
+	fun aFactReadIsGoneAtTheNextPauseAndWithNoneLeftThereIsNoButton() {
+		val second = hasContentDescription("Trivia from Wikipedia: The mill was built twice.")
+		val third = hasContentDescription("Trivia: A line of the owner's.")
+		turnOn()
+		pauseTheFilm(SIDEWAYS)
+		await("the first fact") { shows(trivia) && shows(ada) }
+		rule.saveWindow("mray-trivia-first-phone-sideways")
+		awaitReports(1)
+		assertTrue("a read fact stays until the film plays", shows(trivia))
+
+		playAndPause()
+		await("the second fact") { shows(second) }
+		assertFalse(shows(trivia))
+		awaitReports(2)
+		rule.onAllNodes(second).onFirst().performClick()
+		await("the third fact") { shows(third) }
+		awaitReports(3)
+
+		playAndPause()
+		await("the names") { shows(ada) }
+		rule.waitForIdle()
+		assertFalse(shows(hasContentDescription("Trivia", substring = true)))
+		rule.saveWindow("mray-trivia-none-phone-sideways")
+	}
+
+	@Test
 	fun atTheLargestTextTheTriviaWaitsForItsButton() {
 		turnOn()
 		pauseTheFilm(SIDEWAYS, fontScale = 2f)
@@ -201,6 +229,15 @@ class MRayPauseTest {
 	}
 
 	private fun playBounds() = rule.onAllNodes(hasContentDescription("Play") and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot
+
+	private fun playAndPause() {
+		rule.onAllNodes(hasContentDescription("Play") and hasClickAction()).onFirst().performClick()
+		await("the film playing with M-Ray gone") { !shows(ada) && onMain { app.container.playback.session?.player?.isPlaying == true } }
+		onMain { app.container.playback.session?.player?.pause() }
+	}
+
+	/** The server is told of a fact once it was in view for three seconds. */
+	private fun awaitReports(count: Int) = await("report $count of a read fact") { asked().count { "/v1/trivia/shown" in it } == count }
 
 	/**
 	 * A touch from the system, at a part of the window's width and height. The picture tells a tap from a hold by the
@@ -273,7 +310,8 @@ class MRayPauseTest {
 				finding -> json("""{"status":"loading"}""")
 				else -> json(SCENE)
 			}
-			request.path == "/v1/prepare" -> json("{}")
+			request.path == "/v1/prepare" || request.path == "/v1/trivia/shown" -> json("{}")
+			request.path == "/v1/trivia" -> json(facts())
 			else -> json(STATUS)
 		}
 		// The fixture's film has no cast.
@@ -285,6 +323,13 @@ class MRayPauseTest {
 		app.fake.router.answer(request)!!.body.decodeToString().replaceFirst("\"ratingKey\"", "$ROLES,\"ratingKey\"")
 
 	private fun json(body: String, status: Int = 200) = FakeReply(status, body.toByteArray(), "application/json")
+
+	/** Three facts to read and one that another screen showed lately. */
+	private fun facts() = """{"status":"ready","trivia":[
+		{"id":$firstFact,"text":"The storm was drawn in one night.","source":"reddit","url":"https://www.reddit.com/r/storms","fresh":true},
+		{"id":${firstFact + 1},"text":"The mill was built twice.","source":"wikipedia","url":"","fresh":true},
+		{"id":${firstFact + 2},"text":"A line of the owner's.","source":"mine","url":"","fresh":true},
+		{"id":${firstFact + 3},"text":"Shown elsewhere lately.","source":"fandom","url":"","fresh":false}]}"""
 
 	private companion object {
 		/** Long enough for the emulator's first frames, the fixtures' answers and the audio's start. */

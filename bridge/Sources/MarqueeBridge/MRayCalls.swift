@@ -26,6 +26,7 @@ enum MRayCalls {
         case "mray.apply":
             let call = try read(SettingsCall.self)
             let config = try? MRayConfig.parse(address: call.address, token: call.token).get()
+            if let path = call.readFile { await hub.remember(in: URL(fileURLWithPath: path)) }
             await hub.apply(MRaySettings(isOn: call.isOn, config: config))
             return try Reply.ok(Empty())
         case "mray.turnOn":
@@ -37,6 +38,9 @@ enum MRayCalls {
         case "mray.player":
             let call = try read(PlayerCall.self)
             await hub.report(call, session: call.session.flatMap { try? services.session($0) })
+            return try Reply.ok(Empty())
+        case "mray.read":
+            await hub.read(try read(ReadCall.self).id)
             return try Reply.ok(Empty())
         case "mray.next":
             return try Reply.ok(try await hub.next(after: read(NextCall.self).seen))
@@ -65,6 +69,12 @@ enum MRayCalls {
         let isOn: Bool
         let address: String
         let token: String
+        /// Where Core keeps the numbers of the facts read on this device.
+        let readFile: String?
+    }
+
+    private struct ReadCall: Decodable {
+        let id: Int
     }
 
     struct PlayerCall: Decodable {
@@ -107,11 +117,24 @@ actor MRayHub {
     private var revision = 0
     private var pump: Task<Void, Never>?
     private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
+    private var remembers = false
     /// Counts the player's reports, so a late answer about an earlier pause is dropped.
     private var reports = 0
 
     init(transport: any PlexTransport, clock: MRayClock = .steady()) {
         engine = MRayEngine(transport: OriginRestrictedTransport(upstream: transport), clock: clock)
+    }
+
+    /// Core takes the file once, before the first settings.
+    func remember(in file: URL) async {
+        guard !remembers else { return }
+        remembers = true
+        await engine.remember(in: file)
+    }
+
+    /// A fact was in view long enough to read.
+    func read(_ fact: Int) async {
+        await engine.read(fact)
     }
 
     func apply(_ settings: MRaySettings) async {
@@ -213,6 +236,7 @@ struct MRayStateWire: Encodable {
     }
 
     struct Trivia: Encodable {
+        let id: Int?
         let text: String
         let source: String?
         let url: String?
@@ -223,7 +247,7 @@ struct MRayStateWire: Encodable {
         phase = state.phase
         faces = state.faces.map { Face(person: MRayPersonWire($0.person), box: $0.box) }
         cast = state.castRow(unplaced: []).map(MRayPersonWire.init)
-        trivia = state.trivia.map { Trivia(text: $0.text, source: $0.sourceName, url: $0.url) }
+        trivia = state.trivia.map { Trivia(id: $0.id, text: $0.text, source: $0.sourceName, url: $0.url) }
         frame = state.frame
         isVoiceCast = state.isVoiceCast
     }

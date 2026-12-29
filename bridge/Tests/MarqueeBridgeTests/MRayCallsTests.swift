@@ -25,6 +25,12 @@ import Testing
                 ["tmdb_person_id": id, "name": name, "character": "Role \(id)", "headshot_url": "https://img.example/\(id).jpg"]
             }
             let body: [String: Any] = switch request.url.path {
+            case "/v1/trivia":
+                ["status": "ready", "trivia": [
+                    ["id": 11, "text": "First.", "source": "fandom", "fresh": true],
+                    ["id": 12, "text": "Second.", "source": "reddit", "fresh": true],
+                    ["id": 13, "text": "Old.", "source": "reddit", "fresh": false],
+                ]]
             case "/v1/scene":
                 [
                     "status": "ready", "frame": ["position_ms": 1000, "width": 1920, "height": 800],
@@ -75,12 +81,26 @@ import Testing
             return (try #require(ok), String(decoding: reply, as: UTF8.self))
         }
 
-        func apply(on: Bool) async throws {
-            try await call("mray.apply", ["isOn": on, "address": MRayCallsTests.address, "token": MRayCallsTests.token])
+        func apply(on: Bool, readFile: URL? = nil) async throws {
+            var fields: [String: Any] = ["isOn": on, "address": MRayCallsTests.address, "token": MRayCallsTests.token]
+            fields["readFile"] = readFile?.path
+            try await call("mray.apply", fields)
         }
 
         func pause() async throws {
             try await call("mray.player", ["event": "paused", "session": session.id, "positionMs": 1000])
+        }
+
+        /// The numbers of the facts in the pause's state, once the list is in.
+        func facts() async throws -> [Int] {
+            var seen = 0
+            while true {
+                let state = try await call("mray.next", ["seen": seen]).ok
+                if state["phase"] as? String == "ready", let trivia = state["trivia"] as? [[String: Any]], !trivia.isEmpty {
+                    return trivia.compactMap { $0["id"] as? Int }
+                }
+                seen = try #require(state["revision"] as? Int)
+            }
         }
 
         /// States from the first on, until one is in `phase`.
@@ -134,6 +154,45 @@ import Testing
         let hidden = try await screen.call("mray.next", ["seen": revision]).ok
         #expect(hidden["phase"] as? String == "hidden")
         #expect(server.requests.allSatisfy { $0.restrictToOrigin && $0.headers["Authorization"] == "Bearer \(Self.token)" })
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aReadFactIsGoneAtTheNextPauseAndTheServerIsTold() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("mray-read.json")
+        let server = Server()
+        let screen = try await Screen(server)
+        try await screen.apply(on: true, readFile: file)
+        try await screen.pause()
+        #expect(try await screen.facts() == [11, 12])
+
+        try await screen.call("mray.read", ["id": 11])
+        var told: PlexRequest?
+        while told == nil {
+            try await Task.sleep(for: .milliseconds(10))
+            told = server.requests.first { $0.url.path == "/v1/trivia/shown" }
+        }
+        #expect(told?.method == .post)
+        let body = try JSONSerialization.jsonObject(with: try #require(told?.body)) as? [String: [Int]]
+        #expect(body == ["ids": [11]])
+        #expect(FileManager.default.fileExists(atPath: file.path))
+
+        try await screen.call("mray.player", ["event": "playing", "session": screen.session.id])
+        _ = try await screen.state("hidden")
+        try await screen.pause()
+        #expect(try await screen.facts() == [12])
+    }
+
+    @Test func offReadsNothingSendsNothingAndWritesNothing() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let server = Server()
+        let screen = try await Screen(server)
+        try await screen.apply(on: false, readFile: folder.appendingPathComponent("mray-read.json"))
+        try await screen.call("mray.read", ["id": 11])
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(server.requests.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 
     @Test func aServerThatDoesNotAnswerGivesTheTitlesOwnCast() async throws {

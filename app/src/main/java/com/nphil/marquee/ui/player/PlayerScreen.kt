@@ -698,6 +698,7 @@ internal fun PlayerScreen(
 						minimise = dock::minimise,
 						pick = { mrayPerson = it },
 						place = model.mray::place,
+						read = model.mray::read,
 						titlesOf = { who -> titlesWith(container, who).filter { it.ratingKey != item?.ratingKey && it.ratingKey != item?.grandparentRatingKey } },
 						openTitle = { key ->
 							dock.minimise()

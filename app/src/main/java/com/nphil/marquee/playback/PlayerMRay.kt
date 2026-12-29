@@ -13,6 +13,7 @@ import com.nphil.marquee.core.MRayState
 import com.nphil.marquee.core.MarqueeCore
 import com.nphil.marquee.core.mrayNext
 import com.nphil.marquee.core.mrayPlace
+import com.nphil.marquee.core.mrayRead
 import com.nphil.marquee.core.mrayReport
 import com.nphil.marquee.core.mrayWords
 import com.nphil.marquee.diagnostics.Diag
@@ -73,6 +74,8 @@ internal class PlayerMRay(
 	private var dismissed = false
 	private var settling = false
 	private var settled: Job? = null
+	/** The facts already reported as read: a card that comes round again is not reported twice. */
+	private val read = mutableSetOf<Int>()
 
 	init {
 		scope.launch {
@@ -102,6 +105,11 @@ internal class PlayerMRay(
 	}
 
 	suspend fun place(revision: Int, request: MRayLayoutRequest): MRayPlacement? = attempt("place") { core.mrayPlace(revision, request) }
+
+	/** The fact numbered [id] was in view long enough to read. */
+	fun read(id: Int) {
+		if (on.value && read.add(id)) scope.launch { attempt("read") { core.mrayRead(id) } }
+	}
 
 	/** The player closed. The last report outlives the player's own scope. */
 	fun closed(app: CoroutineScope) {

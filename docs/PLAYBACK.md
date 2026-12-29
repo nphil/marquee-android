@@ -52,6 +52,10 @@ owns each part on Android and where Android differs.
   controls stay.
 - The trivia is always there on a tablet and on a phone held upright. On a phone's side it opens by itself once each
   time the layer comes up, except from 1.5 times the normal text size, where it waits for its button.
+- A card shows one of up to 12 facts and a tap goes to the next. A fact in view for 3 seconds without a break (most of
+  the card on screen, nothing over it) counts as read: it stays until play, is gone from the next pause on, and the
+  server is told. The read numbers are kept in `mray-read.json` in the app's no-backup files, which signing out leaves.
+  With nothing left there is no card and no trivia button.
 - It is there only for a title this screen plays: not in picture in picture, in the mini bar, on a receiver, or for a
   downloaded title. With M-Ray off the player reports nothing and nothing is asked.
 - While faces are looked for, the cast stands with a note beside its heading; with nobody known yet there is only the

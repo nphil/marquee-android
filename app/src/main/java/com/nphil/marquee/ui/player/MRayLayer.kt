@@ -69,6 +69,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.layoutBounds
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -87,6 +90,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.nphil.marquee.R
 import com.nphil.marquee.core.MRayFace
 import com.nphil.marquee.core.MRayInsets
@@ -121,6 +127,8 @@ internal class MRayActions(
 	val pick: (MRayPerson?) -> Unit,
 	/** Where Core puts the names of the state with this number; null once that state has passed. */
 	val place: suspend (Int, MRayLayoutRequest) -> MRayPlacement?,
+	/** The trivia fact with this number was in view long enough to read. */
+	val read: (Int) -> Unit,
 	/** What else a person is in on the owner's server. */
 	val titlesOf: suspend (MRayPerson) -> List<PlexItem>,
 	val openTitle: (String) -> Unit,
@@ -261,7 +269,7 @@ internal fun MRayLayer(
 
 		if (upright) {
 			TitleRow(chrome, actions.minimise, frame)
-			PeopleList(state, finding, frame, top = rowTop + Size.target.value + Space.s2.value, actions.pick)
+			PeopleList(state, finding, frame, top = rowTop + Size.target.value + Space.s2.value, covered = cardOpen, actions.read, actions.pick)
 		} else {
 			Row(
 				Modifier
@@ -286,8 +294,9 @@ internal fun MRayLayer(
 						else if (people.isNotEmpty()) CastPill(people, "Cast · ${people.size}") { opened = Opened.Cast }
 						if (!castUp) Spacer(Modifier.weight(1f))
 						if (hasTrivia) {
-							val clear by animateFade(!(sideCard && frame.safe.top + Space.s3.value + cardHeight + Space.s2.value > cardsTop))
-							TriviaCard(state.trivia, short = true, Modifier.width(TRIVIA_CARD.dp).graphicsLayer { alpha = clear })
+							val covered = sideCard && frame.safe.top + Space.s3.value + cardHeight + Space.s2.value > cardsTop
+							val clear by animateFade(!covered)
+							TriviaCard(state.trivia, short = true, covered, actions.read, Modifier.width(TRIVIA_CARD.dp).graphicsLayer { alpha = clear })
 						}
 					}
 					sideCard -> {}
@@ -297,7 +306,7 @@ internal fun MRayLayer(
 						Spacer(Modifier.weight(1f))
 						// Beside Play, which stays where it is.
 						val beside = frame.safe.right - Space.s4.value - (frame.film.center.x + half + Space.s4.value)
-						TriviaCard(state.trivia, short = true, Modifier.widthIn(max = beside.dp))
+						TriviaCard(state.trivia, short = true, covered = false, actions.read, Modifier.widthIn(max = beside.dp))
 					}
 					searching -> FindingChip(finding)
 				}
@@ -441,15 +450,19 @@ private fun BoxScope.TitleRow(state: ChromeState, onMinimise: () -> Unit, frame:
 
 /** Upright: the people in the scene, the trivia and the rest of the cast, under the picture and its time bar. */
 @Composable
-private fun PeopleList(state: MRayState, finding: String, frame: MRayFrame, top: Float, onPick: (MRayPerson) -> Unit) {
+private fun PeopleList(
+	state: MRayState, finding: String, frame: MRayFrame, top: Float, covered: Boolean, onRead: (Int) -> Unit, onPick: (MRayPerson) -> Unit,
+) {
 	val left = (frame.safe.left + Space.s4.value).dp
 	val right = (frame.window.width - frame.safe.right + Space.s4.value).dp
 	val inset = Modifier.absolutePadding(left = left, right = right)
+	val viewport = remember { LayoutBoundsHolder() }
 	Column(
 		Modifier
 			.absoluteOffset(y = top.dp)
 			.fillMaxWidth()
 			.height((frame.window.height - top).coerceAtLeast(0f).dp)
+			.layoutBounds(viewport)
 			.verticalScroll(rememberScrollState())
 			.padding(top = Space.s3, bottom = (frame.window.height - frame.safe.bottom + Space.s4.value).dp),
 		verticalArrangement = Arrangement.spacedBy(Space.s4),
@@ -465,7 +478,7 @@ private fun PeopleList(state: MRayState, finding: String, frame: MRayFrame, top:
 				}
 			}
 		}
-		if (state.trivia.isNotEmpty()) TriviaCard(state.trivia, short = false, inset.fillMaxWidth().arrives(1))
+		if (state.trivia.isNotEmpty()) TriviaCard(state.trivia, short = false, covered, onRead, inset.fillMaxWidth().arrives(1), viewport)
 		if (state.cast.isNotEmpty()) Column(Modifier.arrives(2), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
 			CastHeading(state, finding, inset)
 			CastRow(state.cast, onPick, PaddingValues.Absolute(left = left, right = Space.s4))
@@ -588,14 +601,30 @@ private fun CastPill(people: List<MRayPerson>, label: String?, onClick: () -> Un
 	}
 }
 
-/** One fact with its source cited under it; a tap goes to the next when there are two. A [short] card scrolls past six lines. */
+/**
+ * One fact with its source cited under it; a tap goes to the next when there are two. A [short] card scrolls past six
+ * lines. A fact that was in view for [READING_MS] without a break is reported to [onRead]: not while [covered], nor
+ * while most of the card is outside [viewport] (the window when null).
+ */
 @Composable
-private fun TriviaCard(trivia: List<MRayTrivia>, short: Boolean, modifier: Modifier) {
+private fun TriviaCard(
+	trivia: List<MRayTrivia>, short: Boolean, covered: Boolean, onRead: (Int) -> Unit, modifier: Modifier, viewport: LayoutBoundsHolder? = null,
+) {
 	var index by remember(trivia) { mutableIntStateOf(0) }
 	val fact = trivia.getOrNull(index) ?: return
+	var onScreen by remember { mutableStateOf(false) }
+	val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+	val inView = onScreen && resumed && !covered
+	LaunchedEffect(fact, inView) {
+		val id = fact.id
+		if (!inView || id == null) return@LaunchedEffect
+		delay(READING_MS)
+		onRead(id)
+	}
 	val shape = RoundedCornerShape(Radius.row)
 	Column(
 		modifier
+			.onVisibilityChanged(minFractionVisible = READING_PART, viewportBounds = viewport) { onScreen = it }
 			.clip(shape)
 			.background(ON_PICTURE)
 			.border(1.dp, PlayerInk.edge, shape)
@@ -758,6 +787,8 @@ private const val PHONE_CARD = 360f
 private const val UPRIGHT_CARD = 640f
 private const val SHEET_PART = 0.85f
 private const val TRIVIA_CARD = 360f
+private const val READING_MS = 3_000L
+private const val READING_PART = 0.8f
 private const val TITLE_ROW_MIN = 48f
 private const val TITLE_ROW_MAX = 160f
 private const val CHIP = 22f

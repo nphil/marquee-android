@@ -63,9 +63,9 @@ internal data class MRayInsets(val top: Double, val left: Double, val bottom: Do
 @Serializable
 internal data class MRayFace(val person: MRayPerson, val box: MRayRect)
 
-/** A fact; [source] is the name to cite, or null for one without. */
+/** A fact; [id] is the server's number, to report it as read, and [source] the name to cite. Either can be missing. */
 @Serializable
-internal data class MRayTrivia(val text: String, val source: String? = null, val url: String? = null)
+internal data class MRayTrivia(val id: Int? = null, val text: String, val source: String? = null, val url: String? = null)
 
 @Serializable
 internal enum class MRayPhase {
@@ -136,13 +136,19 @@ internal suspend fun MarqueeCore.mrayWords(): MRayWords = call("mray.words", bui
 internal suspend fun MarqueeCore.mrayAddress(address: String, token: String): MRayAddress =
 	call("mray.address", linkParams(address, token))
 
-/** Hands Core the saved settings. Nothing is sent. */
-internal suspend fun MarqueeCore.mrayApply(on: Boolean, link: MRayLink?) {
+/** Hands Core the saved settings and the file it keeps the read facts in. Nothing is sent. */
+internal suspend fun MarqueeCore.mrayApply(on: Boolean, link: MRayLink?, readFile: String) {
 	call<JsonElement>("mray.apply", buildJsonObject {
 		put("isOn", on)
 		put("address", link?.address.orEmpty())
 		put("token", link?.token.orEmpty())
+		put("readFile", readFile)
 	})
+}
+
+/** The fact numbered [id] was in view long enough: it is not shown again. */
+internal suspend fun MarqueeCore.mrayRead(id: Int) {
+	call<JsonElement>("mray.read", buildJsonObject { put("id", id) })
 }
 
 /** Turns M-Ray on here and on its server, and says how it stands. */
