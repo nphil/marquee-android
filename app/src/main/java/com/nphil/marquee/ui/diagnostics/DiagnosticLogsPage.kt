@@ -126,7 +126,7 @@ fun DiagnosticLogsPage(contentPadding: PaddingValues) {
 	) {
 		item(key = "server") {
 			FieldRow(
-				0, 3, "Server", draft.server, "https://ntfy.nateshome.net",
+				0, 3, "Server", draft.server, "https://ntfy.example.com",
 				onChange = { model.edit(DiagField.Server, it) },
 				onFocus = track(DiagField.Server),
 				keyboardType = KeyboardType.Uri,
