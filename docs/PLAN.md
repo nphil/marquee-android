@@ -7,15 +7,14 @@ how the Android app meets it and what differs.
 ## Goals
 
 - **Parity, then more.** Every iPhone feature, and Android-only extras (section 6).
-- **Tablet first, good on phones.** The owner's Xiaomi Pad 8 Pro is the only test device. Phone layouts
-  are checked with emulator screenshots and in a phone-width split-screen window on the tablet; phone
-  hardware stays untested.
+- **Tablet first, good on phones.** The owner's tablet is the main test device. Phone layouts are checked
+  with emulator screenshots and in a phone-width split-screen window on the tablet.
 - **Native and themed.** Material 3 Expressive components, shapes and motion, on phones and tablets alike
   (Google's large-screen guidance: navigation rail, side-by-side panes). Colour and type come from
   Marquee's themes (`core/Resources/themes.json`), so every iPhone theme exists here, plus a Wallpaper
   theme from Android's dynamic colour.
 - **Smooth at the panel's refresh rate.** No dropped frames in scrolling, transitions or the player.
-  NatePad acceptance covers Home and Library flings, sidebar toggles and opening a title. Compare the
+  Tablet acceptance covers Home and Library flings, sidebar toggles and opening a title. Compare the
   same gestures with warm artwork. `ui window.frames` records the display rate at report time, missed
   rendering deadlines and the slowest UI frame; the display rate alone is not the app's frame rate.
 - **Robust video and audio.** Direct play of what the device can decode, including MKV, with the server
@@ -61,8 +60,8 @@ core/       git submodule: nphil/marquee-ios, pinned; MarqueeCore and the shared
   on phones; list-detail and supporting-pane layouts on wide windows; shared-element transitions and
   predictive back.
 - **Performance.** Baseline profiles, R8, stable list keys, derived state for anything ticking, video on
-  a `SurfaceView`. A macrobenchmark in CI measures frame timing on scrolling and the main transitions,
-  and a regression fails the build.
+  a `SurfaceView`. `BrowseFrameBenchmark` (`baselineprofile/`) measures frame timing while browsing;
+  CI does not run it.
 - **Icon.** The iPhone app's mark as an adaptive icon with a monochrome layer, so Android's themed icons
   tint it.
 - **Icons.** In-app icons are Material Symbols, Rounded style, converted from the SVGs to 24 dp vector
@@ -92,13 +91,11 @@ core/       git submodule: nphil/marquee-ios, pinned; MarqueeCore and the shared
   `ANDROID_KEYSTORE_PASSWORD`; losing it means no in-place updates.
 - The release APK carries arm64-v8a only; x86_64 builds exist for the CI emulator.
 
-## 4. Phases
-
-Each phase ends with a release installed on the tablet.
+## 4. How each part works
 
 1. **Foundations.** Project, Swift bridge build, CI and signed releases, icon, theme engine and theme
    picker, adaptive app shell, sign-in, server and profile choice; diagnostics and Report a Problem
-   (the iPhone's DESIGN §8.12) in the release right after.
+   (the iPhone's DESIGN §8.12).
    - Diagnostics: `bridge/Sources/MarqueeDiagnostics` runs the iPhone's log (redaction, journal, live ntfy
      batches, reports) behind the `diag.*` calls, with its Swift tests run in CI. The app side is
      `diagnostics/` (the `Diag` facade, Logcat, the crash handler, last run's exit reasons, the request
@@ -175,7 +172,7 @@ Each phase ends with a release installed on the tablet.
      `TrailerPreview` plays them on both title pages. `docs/PLAYBACK.md` has the rules. YouTube Trailers (Settings >
      Integrations, off by default) add a Yattee server: `data/YatteeStore.kt` keeps its address and login, and while it
      is off nothing asks it.
-   - Big Screen (Settings > Integrations, off by default) follows the iPhone's v0.1.70 plugin: a connected external
+   - Big Screen (Settings > Integrations, off by default) follows the iPhone's plugin: a connected external
      display (DisplayManager, shown through `Presentation`) gets Marquee's own 1080-high canvas, with the player's
      picture, Subtitles/Audio options and Next Episode, and the phone becomes the remote (touchpad, hold-to-scrub,
      tilt, haptic cues). Per-display answers are remembered; Mirror leaves the system's mirroring alone.
@@ -248,9 +245,10 @@ Each phase ends with a release installed on the tablet.
 
 ## 5. Verification
 
-- Kotlin unit tests and MarqueeCore's tests run in CI, Core's in an optimised build as the app holds it; Core's tests also run on an Android emulator.
+- Kotlin unit tests, the bridge's and diagnostics' Swift tests and MarqueeCore's tests run in CI, Core's in an
+  optimised build as the app holds it. The bridge also has a test on the emulator.
 - Screenshot tests at phone and tablet sizes, in light and dark, against FakePlex fixtures from `core`.
-- Frame-timing benchmark as above.
+- `ReleaseWalk` goes through the R8-optimised build on the emulator, and release cold starts are timed.
 - **Downloads fixtures.** `PlexOriginPolicyTest` covers the same-origin rule for Plex credentials.
   `AppSessionIdentityTest` covers an interrupted profile switch, a blank owner, the first legacy
   launch offline and recovery on reconnect, and a verified offline relaunch. Unverified records
@@ -258,16 +256,13 @@ Each phase ends with a release installed on the tablet.
   deleted file leaves its title identity and pending progress behind; `DownloadWatchSyncTests`
   covers key reuse, a resume retry after a watched acknowledgment, and newer viewing on another
   device. These checks use synthetic Plex replies and are separate from device acceptance.
-- Acceptance on the Xiaomi Pad 8 Pro only, with its receipt recorded; phone hardware is listed as
-  untested.
+- Acceptance on the owner's devices, with its receipt recorded; anything else is listed as untested.
 
 ## 6. Android extras
 
 - Picture-in-Picture actions (above), the in-app mini player and the free-form window player.
 - Background playback with full system media controls.
-- Home-screen widgets (Continue Watching, Up Next), app shortcuts.
 - Downloads through the system's background work scheduler, surviving restarts.
-- Later: a Google TV build from the same code.
 
 ### Backup & Sync
 
@@ -368,21 +363,29 @@ their titles and their photos and words every line; `person.*` bridge calls carr
   the ids are plex.tv's, not the server's.
 - Other titles open the title page (`Discover` route).
 
-## 7. Facts measured
+## 7. Open
 
-- 2026-11-21: MarqueeCore builds unchanged for `aarch64-unknown-linux-android28` (Swift 6.4.1 with its
+- Home-screen widgets (Continue Watching, Up Next) and app shortcuts are not built.
+- Parked by the owner: the Google TV build from the same code, until he says to resume it; downloading while the
+  server still converts (the app takes a conversion from Plex's download queue); a swappable FFmpeg, before the
+  app is sold.
+- Not yet checked on a device: Linked Phones between two phones, the LumaTV remote, Enhance Picture, and Backup &
+  Sync's folder, file-manager and iPhone round trips.
+
+## 8. Facts measured
+
+- MarqueeCore builds unchanged for `aarch64-unknown-linux-android28` (Swift 6.4.1 with its
   Android SDK, NDK r30). The SDK's setup script stops on the bundle's dangling `clang` link and runs once
   that link is removed. Linking needs the native build system and `-Xlinker -L` to the SDK's
   `swift_static-aarch64/android` directory for `_CFURLSessionInterface`.
 - The Swift runtime, Foundation (ICU alone 40 MB stripped) and Core come to about 30 MB zipped per ABI.
-  The 0.1.0 release APK (arm64-v8a only, R8, baseline profile) is 31,927,921 bytes. Since 0.22.1 the APK holds
-  its libraries unzipped, so a device keeps them once: 97 MB installed and downloaded, where 0.22.0 took 128 MB
-  installed from a download of 43 MB.
+  The APK carries arm64-v8a only and holds its libraries unzipped, so a device keeps them once: about 97 MB,
+  downloaded and installed (measured 2026-12-28).
 - CI emulator (API 34, x86_64): the Swift libraries load in 15 ms and Core's connection probe runs
   through the bridge (a refused port in 15 ms, a local server in 24 ms). Cold start to first frame
-  (`am start -W`, profile compiled) 604–629 ms over five launches, median 613 ms. Not yet run on the
+  (`am start -W`, profile compiled) 604–629 ms over five launches, median 613 ms. Not measured on the
   tablet.
 - Compose 1.13 needs compileSdk 37.1 or later, so the app builds against `android-37.2`
   (`compileSdkMinor = 2`). AGP 9 makes unit tests for the debug build type only.
-- 2026-11-21: Footnote text in Settings read too thin on the tablet at Regular weight, so the body styles
-  (`bodyLarge`, `bodyMedium`, `bodySmall`) use Medium app-wide. Not yet looked at on the tablet since.
+- Footnote text in Settings read too thin on the tablet at Regular weight, so the body styles (`bodyLarge`,
+  `bodyMedium`, `bodySmall`) use Medium app-wide.

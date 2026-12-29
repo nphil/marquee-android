@@ -5,7 +5,7 @@ A native Plex client for Android tablets and phones: the Android sibling of
 (MarqueeCore, in the `core` submodule) and draws its own Material 3 Expressive interface in Jetpack
 Compose.
 
-Plan and status: [docs/PLAN.md](docs/PLAN.md).
+How it works and what is open: [docs/PLAN.md](docs/PLAN.md). Building and contributing: [AGENTS.md](AGENTS.md).
 
 Home, Movies, TV Shows, Discover and Live TV are the main places: a bar on a phone, a rail on a
 tablet, which adds the Watchlist and Saved (titles kept on the device). Search, Refine and Moods
@@ -38,7 +38,7 @@ at the resume position, seek, pause and disconnect back to the phone.
 ## Install
 
 Add this repository to [Obtainium](https://github.com/ImranR98/Obtainium):
-`https://github.com/nphil/marquee-android`. Each push to `main` publishes a signed APK as a release.
+`https://github.com/nphil/marquee-android`. Each push to `main` that changes more than docs publishes a signed APK as a release (arm64, Android 10 or later).
 
 ## Clone
 
